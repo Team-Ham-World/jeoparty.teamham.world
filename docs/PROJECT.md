@@ -12,8 +12,8 @@ Labels: **Agreed** (owner decided), **Implemented** (code exists), **Verified** 
 |---|---|
 | Name HAM Quiz; slug `quiz` | Agreed 2026-11-07 |
 | Full game: up to two 6×5 rounds, wager clues, final round, server timers, pause, reconnect, restart recovery, pack editor | Agreed, implemented, verified by engine, server integration, smoke and e2e tests |
-| Host and players sign in with TeamHam.world; the TV uses a host-issued display link | Agreed, implemented, verified against the local fixture. Live HAM is unverified until the client is registered |
-| Runtime: one persistent Node 24 service (Next.js + `/api` + `/ws`) with SQLite, deployed with Docker behind the shared Caddy on the Oracle host | Agreed, implemented. Not deployed |
+| Host and players sign in with TeamHam.world; the TV uses a host-issued display link | Agreed, implemented, verified against the local fixture. The production client is registered; the [deployment record](DEPLOYMENT.md#current-deployment) says what was checked live |
+| Runtime: one persistent Node 24 service (Next.js + `/api` + `/ws`) with SQLite, deployed with Docker behind the shared Caddy on the Oracle host | Agreed, implemented, deployed; see the [deployment record](DEPLOYMENT.md#current-deployment) |
 | Introspection: fresh on every HTTP request, WebSocket connect and `startGame`; ≤ 30 s lease for other in-socket commands | Agreed; see [security decisions](SECURITY.md) |
 | Its own look, "The Floor", unique to this game; no imitation of the TV show or of other HAM apps | Agreed 2026-12-24, implemented. Replaces HAM's "Cut & Paste" look here |
 | Picture clues have one optional JPEG; bytes live in SQLite, URLs are public and unguessable, phones show pictures where there is no buzzer | Agreed, implemented; verified by content, engine, HTTP, socket, screen and end-to-end tests |
