@@ -7,14 +7,18 @@ import {
   type HostView,
   type PlayerId,
 } from "@/features/engine/contract";
+import type { QuestionPack } from "@/features/content";
 import type { PackSummary } from "@/features/network/protocol";
-import { ConfirmDialog } from "@/features/ui/dialog";
-import { plural } from "@/features/ui/format";
-import { QrCode } from "@/features/ui/qr-code";
 import { CopyField } from "@/features/ui/copy-field";
+import { ConfirmDialog } from "@/features/ui/dialog";
+import { FitText } from "@/features/ui/fit-text";
+import { plural } from "@/features/ui/format";
+import { Icon } from "@/features/ui/icons";
+import { QrCode } from "@/features/ui/qr-code";
 import type { HostActions } from "./host-screen";
-import { DisplayLinkPanel } from "./display-link";
-import { PingChip, pingStatus } from "./ping";
+import { DisplayLinkPanel, type TvLink } from "./display-link";
+import { pingStatus } from "./ping";
+import { RosterRow } from "./roster-row";
 
 export function HostLobby({
   view,
@@ -22,8 +26,7 @@ export function HostLobby({
   joinUrl,
   pings,
   actions,
-  onCreateDisplayLink,
-  displayLink,
+  tvLink,
 }: {
   view: HostView;
   packs: PackSummary[];
@@ -31,8 +34,7 @@ export function HostLobby({
   /** Server-measured median ping per player (host only). */
   pings: Record<string, number | null>;
   actions: HostActions;
-  onCreateDisplayLink: () => Promise<string>;
-  displayLink: string | null;
+  tvLink: TvLink;
 }) {
   const [removing, setRemoving] = useState<{ id: PlayerId; name: string } | null>(null);
   // Unsaved settings would be dropped by Start, so they block it until saved or undone.
@@ -47,87 +49,96 @@ export function HostLobby({
   return (
     <>
       <div className="host-lobby">
-        <section className="panel host-lobby__players" aria-labelledby="lobby-players">
-          <div className="panel__title">
+        <section className="host-invite on-paper" aria-labelledby="lobby-invite">
+          <h2 id="lobby-invite" className="sr-only">
+            Invite players
+          </h2>
+          <p>
+            <strong>Room code.</strong> Players scan it or type it on the home page.
+          </p>
+          <strong className="host-invite__letters">
+            <FitText text={view.roomCode} fill spread />
+          </strong>
+          <CopyField value={joinUrl} label="Join link" hideLabel />
+          <QrCode
+            value={joinUrl}
+            label={`QR code to join room ${view.roomCode}`}
+            className="host-invite__qr"
+          />
+        </section>
+
+        <section className="host-lobby__players" aria-labelledby="lobby-players">
+          <div className="host-side__head">
             <h2 id="lobby-players">Players</h2>
-            <span className="eyebrow num">
+            <span className="muted num">
               {view.players.length} of {MAX_PLAYERS}
             </span>
           </div>
+          <ul className="host-roster">
+            {view.players.map((player) => (
+              <RosterRow key={player.id} view={view} player={player} ping={pings[player.id]}>
+                <button
+                  type="button"
+                  className="btn host-roster__button"
+                  disabled={!actions.can("removePlayer")}
+                  onClick={() => setRemoving({ id: player.id, name: player.name })}
+                  aria-label={`Remove ${player.name}`}
+                  title="Remove"
+                >
+                  <Icon name="cross" />
+                </button>
+              </RosterRow>
+            ))}
+          </ul>
+          <div className="host-open-seats" aria-hidden="true">
+            {Array.from({ length: MAX_PLAYERS - view.players.length }, (_, index) => (
+              <span key={index} data-seat={view.players.length + index + 1} />
+            ))}
+          </div>
           {view.players.length === 0 ? (
-            <p className="muted">Nobody yet. Share the room code and they&apos;ll pop in here.</p>
-          ) : (
-            <ul className="host-roster">
-              {view.players.map((player) => (
-                <li key={player.id}>
-                  <span className="name">{player.name}</span>
-                  {!player.connected ? <span className="host-away">away</span> : null}
-                  <PingChip ms={pings[player.id]} connected={player.connected} />
-                  <button
-                    type="button"
-                    className="btn btn--small"
-                    disabled={!actions.can("removePlayer")}
-                    onClick={() => setRemoving({ id: player.id, name: player.name })}
-                    aria-label={`Remove ${player.name}`}
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+            <p className="muted">Nobody yet. Share the room code and they’ll pop in here.</p>
+          ) : null}
           {anySlowPing ? (
-            <p className="host-ping-note">
+            <p className="muted">
               <strong>Slow ping:</strong> fair buzzing can only make up for so much lag. Moving
               closer to the Wi-Fi helps.
             </p>
           ) : null}
           {view.waitingPlayers.length > 0 ? (
-            <p className="muted" style={{ marginTop: "0.75rem" }}>
+            <p className="muted">
               Waiting for a seat: {view.waitingPlayers.map((w) => w.name).join(", ")}
             </p>
           ) : null}
-        </section>
-
-        <section className="panel host-lobby__invite" aria-labelledby="lobby-invite">
-          <div className="panel__title">
-            <h2 id="lobby-invite">Invite players</h2>
-          </div>
-          <div className="host-invite">
-            <div className="host-invite__code">
-              <span className="eyebrow">Room code</span>
-              <strong className="room-code host-invite__letters">{view.roomCode}</strong>
-              <p className="muted">
-                Players sign in with HAM, then scan the code or enter it on the home page.
-              </p>
-            </div>
-            <QrCode
-              value={joinUrl}
-              label={`QR code to join room ${view.roomCode}`}
-              className="host-invite__qr"
-            />
-          </div>
-          <CopyField value={joinUrl} label="Join link" />
         </section>
 
         <section className="panel host-lobby__display" aria-labelledby="lobby-display">
           <div className="panel__title">
             <h2 id="lobby-display">Big screen</h2>
           </div>
-          <DisplayLinkPanel onCreate={onCreateDisplayLink} link={displayLink} />
+          <DisplayLinkPanel link={tvLink} />
         </section>
 
-        <section className="panel host-lobby__setup" aria-labelledby="lobby-setup">
-          <div className="panel__title">
-            <h2 id="lobby-setup">Pack &amp; settings</h2>
-          </div>
+        <div className="panel host-lobby__pack">
           <PackChooser view={view} packs={packs} actions={actions} />
+          {/* The settings themselves are further down, often out of sight. */}
+          <div className="host-setup">
+            <p>{describeSettings(view.settings)}</p>
+            <a className="btn btn--small" href="#lobby-settings">
+              Settings
+            </a>
+          </div>
+        </div>
+
+        <section className="panel host-lobby__settings" aria-labelledby="lobby-settings">
+          <div className="panel__title">
+            <h2 id="lobby-settings">Settings</h2>
+          </div>
           <SettingsEditor
-            key={JSON.stringify(view.settings) + (view.pack?.id ?? "")}
+            key={JSON.stringify([view.pack, view.settings])}
             formId={settingsFormId}
             onDirtyChange={setSettingsDirty}
             settings={view.settings}
-            pack={packs.find((p) => p.id === view.pack?.id) ?? null}
+            pack={view.pack?.dimensions ?? null}
             disabled={!actions.can("updateSettings")}
             busy={actions.pending === "updateSettings"}
             onSave={(patch) => actions.run({ type: "updateSettings", patch })}
@@ -142,7 +153,7 @@ export function HostLobby({
         {blocked ? (
           <ul className="host-blockers" aria-label="Before you can start">
             {settingsDirty ? (
-              <li className="host-blockers__unsaved">
+              <li>
                 Save or undo your settings changes first.{" "}
                 <button
                   type="submit"
@@ -160,9 +171,9 @@ export function HostLobby({
             ))}
           </ul>
         ) : (
-          <p className="host-ready">
-            <span className="stamp stamp--good stamp--flat">Ready</span>{" "}
-            {plural(view.players.length, "player")} in. Start when everyone can see the big screen.
+          <p>
+            <strong>Ready.</strong> {plural(view.players.length, "player")} in. Start when everyone
+            can see the big screen.
           </p>
         )}
         <button
@@ -190,6 +201,17 @@ export function HostLobby({
       />
     </>
   );
+}
+
+/** "2 rounds · 6 categories each · Final round · Timers on" */
+function describeSettings(settings: GameSettings): string {
+  const { rounds, categoriesPerRound: categories, finalRound, timers } = settings;
+  return [
+    plural(rounds, "round"),
+    `${categories} ${categories === 1 ? "category" : "categories"}${rounds > 1 ? " each" : ""}`,
+    finalRound ? "Final round" : "No final round",
+    timers.enabled ? "Timers on" : "Timers off",
+  ].join(" · ");
 }
 
 function PackChooser({
@@ -222,11 +244,11 @@ function PackChooser({
   }
 
   return (
-    <form className="host-pack" onSubmit={submit}>
+    <form className="stack" onSubmit={submit}>
+      <h2>
+        <label htmlFor={id}>Question pack</label>
+      </h2>
       <div className="field">
-        <label className="field__label" htmlFor={id}>
-          Question pack
-        </label>
         <select
           id={id}
           className="input"
@@ -283,7 +305,7 @@ function PackChooser({
         </button>
       ) : null}
       {reloadable ? (
-        <div className="host-pack__reload">
+        <div className="field">
           <button
             type="button"
             className="btn"
@@ -295,7 +317,7 @@ function PackChooser({
             Reload this pack
           </button>
           <span id={`${id}-reload`} className="field__hint">
-            Picks up your latest edits. This resets the settings to the pack&apos;s defaults.
+            Picks up your latest edits. This resets the settings to the pack’s defaults.
           </span>
         </div>
       ) : null}
@@ -355,16 +377,19 @@ const BUZZ_OPTIONS = [
   },
 ] as const satisfies readonly { key: keyof Draft; label: string; hint: string }[];
 
-function maxCategoriesPerRound(rounds: number, pack: PackSummary | null): number {
+/** The board shape of the room's own copy of the pack, which later edits to the pack don't change. */
+type PackSize = QuestionPack["dimensions"] | null;
+
+function maxCategoriesPerRound(rounds: number, pack: PackSize): number {
   return Math.max(1, Math.min(6, pack ? Math.floor(pack.categories / rounds) : 6));
 }
 
-function maxWagerClues(categoriesPerRound: number, pack: PackSummary | null): number {
+function maxWagerClues(categoriesPerRound: number, pack: PackSize): number {
   return Math.min(3, pack ? categoriesPerRound * pack.cluesPerCategory : 3);
 }
 
 /** Shrinks the category and wager counts to what the board's shape can hold. */
-function fitBoard(draft: Draft, pack: PackSummary | null): Draft {
+function fitBoard(draft: Draft, pack: PackSize): Draft {
   const categoriesPerRound = Math.min(
     draft.categoriesPerRound,
     maxCategoriesPerRound(draft.rounds, pack),
@@ -406,8 +431,7 @@ function SettingsEditor({
   /** Tells the lobby whether there are unsaved changes. */
   onDirtyChange: (dirty: boolean) => void;
   settings: GameSettings;
-  /** The list entry for the pack in use; null until the list has it. */
-  pack: PackSummary | null;
+  pack: PackSize;
   disabled: boolean;
   busy: boolean;
   onSave: (patch: Partial<GameSettings>) => void;
@@ -420,15 +444,8 @@ function SettingsEditor({
   useEffect(() => {
     onDirtyChange(dirty);
   }, [dirty, onDirtyChange]);
-  // fitBoard keeps the draft within these limits. A draft can only start above
-  // them when the pack was edited after the room loaded it, and the selects
-  // still include that saved value so they don't show the wrong number.
-  const categoryChoices = countTo(
-    Math.max(maxCategoriesPerRound(draft.rounds, pack), draft.categoriesPerRound),
-  ).slice(1);
-  const wagerChoices = countTo(
-    Math.max(maxWagerClues(draft.categoriesPerRound, pack), draft.wager1, draft.wager2),
-  );
+  const categoryChoices = countTo(maxCategoriesPerRound(draft.rounds, pack)).slice(1);
+  const wagerChoices = countTo(maxWagerClues(draft.categoriesPerRound, pack));
 
   function set<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((d) => ({ ...d, [key]: value }));

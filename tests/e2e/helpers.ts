@@ -101,7 +101,7 @@ export async function joinAsPlayer(
     .click();
   await expect(
     player.page.getByRole("heading", {
-      name: nextGame ? "You're in for the next game" : "Waiting for the host to start",
+      name: nextGame ? "You’re in for the next game" : "You’re in!",
     }),
   ).toBeVisible();
 }
@@ -159,6 +159,11 @@ export async function revealAndReturn(host: Page): Promise<void> {
 /** Name of the player the host's screen says picks next. */
 export async function controllerName(host: Page): Promise<string> {
   return (await host.locator(".host-picker strong.name").innerText()).trim();
+}
+
+/** What a phone shows when its player has the floor. Big words draw a curly apostrophe. */
+export function yourTurn(page: Page): Locator {
+  return page.getByRole("region", { name: "You’re up!" });
 }
 
 /** The phone's own score as shown in its header. */

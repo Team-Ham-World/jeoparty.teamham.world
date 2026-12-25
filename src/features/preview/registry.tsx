@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { QuestionPack } from "@/features/content";
 import type { PlayerId, PlayerView } from "@/features/engine/contract";
 import type { ConnectionStatus } from "@/features/network/connection";
-import type { CloseReason } from "@/features/network/protocol";
+import type { CloseReason, RoomSummary } from "@/features/network/protocol";
 import { DisplayScreen } from "@/features/display/display-screen";
 import { packDraftKey, writeStoredDraft } from "@/features/editor/pack-autosave";
 import { PackEditor } from "@/features/editor/pack-editor";
@@ -14,6 +14,7 @@ import { PacksList } from "@/features/editor/packs-list";
 import { HostScreen } from "@/features/host/host-screen";
 import { HomeScreen } from "@/features/lobby/home-screen";
 import { PinnedBuzzerTiming } from "@/features/player/buzz-button";
+import { JoinGate, SignInGate } from "@/features/player/join-gate";
 import { PlayerScreen } from "@/features/player/player-screen";
 import { ErrorNotice, LoadingNotice, PageHeader, SignInNotice } from "@/features/ui/page-chrome";
 import { ToastProvider } from "@/features/ui/toasts";
@@ -89,6 +90,39 @@ function player(
   };
 }
 
+function gate(
+  id: string,
+  title: string,
+  room: Partial<RoomSummary>,
+  state: { isFull?: boolean; problem?: string } = {},
+): PreviewEntry {
+  return {
+    id: `player-gate-${id}`,
+    group: "Player",
+    title,
+    viewport: "phone",
+    render: () => (
+      <JoinGate
+        code={ROOM}
+        summary={{
+          code: ROOM,
+          status: "lobby",
+          hostName: "quizmaster",
+          playerCount: 0,
+          maxPlayers: 6,
+          myRole: null,
+          ...room,
+        }}
+        isFull={state.isFull ?? false}
+        isBusy={false}
+        problem={state.problem ?? null}
+        onJoin={() => console.info("[preview] join")}
+        onCheckAgain={() => console.info("[preview] check again")}
+      />
+    ),
+  };
+}
+
 const DISPLAY_LINK = `https://quiz.teamham.world/display/${ROOM}#key=preview-only-key`;
 
 /** Clicks these buttons, in order, to reach a state that only exists after a press. */
@@ -112,11 +146,7 @@ function host(
   id: string,
   title: string,
   spec: SpecId,
-  {
-    displayLink,
-    press = [],
-    ...conn
-  }: ConnOpts & { displayLink?: string; press?: readonly string[] } = {},
+  { press = [], ...conn }: ConnOpts & { press?: readonly string[] } = {},
 ): PreviewEntry {
   return {
     id: `host-${id}`,
@@ -136,7 +166,6 @@ function host(
           packs={PACKS}
           joinUrl={JOIN_URL}
           onCreateDisplayLink={async () => DISPLAY_LINK}
-          displayLink={displayLink}
           onCloseRoom={async () => {}}
         />
       </PressOnOpen>
@@ -200,7 +229,7 @@ function LightUpPreview() {
     const timer = window.setTimeout(() => {
       const open = playerOf(SPECS.open, ME, { can: { buzz: true } });
       const opensAt = Date.now() + CLOCK_OFFSET + 2000;
-      setView(atRevision({ ...open, clue: { ...open.clue!, opensAt } }, 61));
+      setView(atRevision({ ...open, clue: { ...open.clue!, opensAt, openingId: 61 } }, 61));
     }, 800);
     return () => window.clearTimeout(timer);
   }, []);
@@ -209,6 +238,21 @@ function LightUpPreview() {
       code={ROOM}
       connection={mockConnection(view, { clockOffsetMs: CLOCK_OFFSET, onSend: log("player") })}
     />
+  );
+}
+
+/** Plays one player's phone through a clue, so the color can be seen moving. */
+function PlayerSequence({ me, specs }: { me: PlayerId; specs: SpecId[] }) {
+  return (
+    <Sequenced
+      steps={specs.map((id, index) => ({
+        at: [0, 700, 2700][index],
+        view: atRevision(playerOf(SPECS[id], me, { can: { buzz: id === "open" } }), 60 + index),
+      }))}
+      clockOffsetMs={CLOCK_OFFSET}
+    >
+      {(connection) => <PlayerScreen code={ROOM} connection={connection} />}
+    </Sequenced>
   );
 }
 
@@ -368,6 +412,20 @@ export const PREVIEWS: PreviewEntry[] = [
     viewport: "phone",
     render: () => <LightUpPreview />,
   },
+  {
+    id: "player-floor",
+    group: "Player",
+    title: "Clue: you buzz in, then miss (plays the motion)",
+    viewport: "phone",
+    render: () => <PlayerSequence me="p-scarlet" specs={["open", "answeringFirst", "closed"]} />,
+  },
+  {
+    id: "player-floor-other",
+    group: "Player",
+    title: "Clue: someone else gets there first (plays the motion)",
+    viewport: "phone",
+    render: () => <PlayerSequence me="p-ivvy" specs={["open", "answeringRace", "judgedCorrect"]} />,
+  },
   pinnedBuzzer("too-early", "Clue: too early (250 ms lockout, held)", {
     lit: true,
     lockedOut: true,
@@ -441,6 +499,16 @@ export const PREVIEWS: PreviewEntry[] = [
   player("final-done", "Final: done", SPECS.finalDone, ME, {
     myFinal: { wager: 800, answer: "Deep Blue" },
   }),
+  player("six-lobby", "Six long names: lobby", SPECS.sixLobby, "p6"),
+  player("six-open", "500-character prompt: buzzers open", SPECS.sixOpen, "p4", {
+    can: { buzz: true },
+  }),
+  player("six-answering-you", "500-character prompt: you're up", SPECS.sixAnswering, "p2"),
+  player("six-answering-other", "500-character prompt: longest name", SPECS.sixAnswering, "p5"),
+  player("six-revealed", "500-character prompt and answer", SPECS.sixRevealed, "p5"),
+  player("six-judging", "Six long names: final answers", SPECS.sixJudging, "p1"),
+  player("six-results", "Six long names: results", SPECS.sixResults, "p5"),
+  player("millions", "Board with the highest values", SPECS.millions, ME),
   player("results-win", "Results: shared win", SPECS.results, ME),
   player("results-lose", "Results: 3rd place", SPECS.results, "p-ivvy"),
   player("paused", "Paused by host", SPECS.paused, ME),
@@ -508,15 +576,21 @@ export const PREVIEWS: PreviewEntry[] = [
     group: "Player",
     title: "Gate: sign in to join",
     viewport: "phone",
-    render: () => (
-      <SignInNotice
-        returnTo={`/r/${ROOM}`}
-        authMode="fixture"
-        title={`Join room ${ROOM}`}
-        body="Sign in with your HAM account to grab a buzzer. You'll come straight back here."
-      />
-    ),
+    render: () => <SignInGate code={ROOM} authMode="fixture" />,
   },
+  gate("join", "Gate: join a lobby", { playerCount: 3 }),
+  gate("join-long", "Gate: join, longest host name", {
+    playerCount: 0,
+    hostName: "bartholomewfeatherstonehaughthe3",
+  }),
+  gate("full", "Gate: the room is full", { playerCount: 6 }, { isFull: true }),
+  gate("next", "Gate: join the next game", { playerCount: 4, status: "playing" }),
+  gate(
+    "failed",
+    "Gate: joining failed",
+    { playerCount: 3 },
+    { problem: "The quiz server didn’t answer. Check your connection and try again." },
+  ),
   {
     id: "player-gate-loading",
     group: "Player",
@@ -566,8 +640,7 @@ export const PREVIEWS: PreviewEntry[] = [
   host("restored", "Restored after restart", "restored"),
   host("close-confirm", "Close room: confirm", "lobby", { press: ["Close room"] }),
   host("tv-link-confirm", "TV link: confirm replacing it", "board", {
-    displayLink: DISPLAY_LINK,
-    press: ["TV link", "Make a new link"],
+    press: ["TV link", "Get display link", "Yes, make a new link", "Make a new link"],
   }),
   host("tv-link-confirm-unknown", "TV link: confirm, link not remembered", "board", {
     press: ["TV link", "Get display link"],
@@ -603,6 +676,24 @@ export const PREVIEWS: PreviewEntry[] = [
   display("answering-race", "Clue: buzzed in, won by 0.04 s", "answeringRace"),
   display("answering-race-close", "Clue: buzzed in, won by a hair", "answeringRaceClose"),
   {
+    id: "display-floor",
+    group: "Display",
+    title: "Clue: someone takes the floor, then misses (plays the motion)",
+    viewport: "tv",
+    render: () => (
+      <Sequenced
+        steps={[
+          { at: 0, view: displayFixture("open") },
+          { at: 600, view: atRevision(displayFixture("answeringRace"), 61) },
+          { at: 2600, view: atRevision(displayFixture("closed"), 62) },
+        ]}
+        clockOffsetMs={CLOCK_OFFSET}
+      >
+        {(connection) => <DisplayScreen connection={connection} joinUrl={JOIN_URL} />}
+      </Sequenced>
+    ),
+  },
+  {
     id: "display-judged",
     group: "Display",
     title: "Clue: judged correct (plays the effect)",
@@ -624,6 +715,14 @@ export const PREVIEWS: PreviewEntry[] = [
   display("wager", "Wager clue: Hot HAM!", "wager"),
   display("wager-answering", "Wager clue: answering", "wagerAnswering"),
   display("long", "Long name + 300-character prompt", "longClue"),
+  display("six-lobby", "Six long names: lobby", "sixLobby"),
+  display("six-board", "Six long names: board", "sixBoard"),
+  display("six-open", "Six long names, 500-character prompt: buzzers open", "sixOpen"),
+  display("six-answering", "Six long names, 500-character prompt: answering", "sixAnswering"),
+  display("six-revealed", "Six long names, 500-character answer", "sixRevealed"),
+  display("six-judging", "Six long names: final judging", "sixJudging"),
+  display("six-results", "Six long names: results", "sixResults"),
+  display("millions", "Board with the highest values", "millions"),
   display("picture-reading", "Picture clue: reading", "pictureReading"),
   display("picture-wager", "Picture clue: wager, answering", "pictureWagerAnswering"),
   display("picture-final", "Picture clue: final, answering", "pictureFinal"),

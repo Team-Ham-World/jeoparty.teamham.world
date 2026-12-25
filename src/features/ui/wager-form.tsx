@@ -13,6 +13,7 @@ export function WagerForm({
   max,
   initial,
   disabled,
+  note,
   busy,
   submitLabel,
   label = "Your wager",
@@ -22,6 +23,8 @@ export function WagerForm({
   max: number;
   initial?: number | null;
   disabled: boolean;
+  /** Right above the button, for example why it is off. */
+  note?: string | null;
   busy?: boolean;
   submitLabel: string;
   label?: string;
@@ -35,7 +38,12 @@ export function WagerForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     const amount = Number(text.trim());
-    if (text.trim() === "" || !Number.isInteger(amount) || amount < min || amount > max) {
+    if (
+      !/^\d+$/.test(text.trim()) ||
+      !Number.isSafeInteger(amount) ||
+      amount < min ||
+      amount > max
+    ) {
       setError(`Enter a whole number from ${range}.`);
       return;
     }
@@ -64,7 +72,7 @@ export function WagerForm({
           pattern="[0-9]*"
           autoComplete="off"
           value={text}
-          onChange={(event) => setText(event.target.value.replace(/[^0-9]/g, ""))}
+          onChange={(event) => setText(event.target.value)}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-hint ${error ? `${id}-error` : ""}`}
@@ -94,6 +102,7 @@ export function WagerForm({
           </button>
         ))}
       </div>
+      {note ? <p className="form-note">{note}</p> : null}
       <button
         type="submit"
         className="btn btn--primary btn--big btn--block"

@@ -52,7 +52,7 @@ describe("storePicture", () => {
     fakeBrowserImages({ decodes: false });
     const notes = new File(["hello"], "notes.txt", { type: "text/plain" });
     await expect(storePicture(notes, async () => ID)).rejects.toThrow(
-      "notes.txt isn't a picture this browser can open.",
+      "notes.txt isn’t a picture this browser can open.",
     );
   });
 });

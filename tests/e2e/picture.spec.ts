@@ -59,7 +59,7 @@ test("pictures from the editor show with their clues on the TV and host, and on 
 
   await signIn(H, host.name, "/packs/new");
   await H.getByLabel("Title", { exact: true }).fill("Picture Night");
-  await H.getByLabel("Category title").fill("Cut Paper");
+  await H.getByLabel("Category title").fill("Shape Up");
   for (const n of [5, 4, 3]) await H.getByRole("button", { name: `Remove clue ${n}` }).click();
   await H.getByLabel("Clue 1", { exact: true }).fill("The blue shape in this picture is this.");
   await H.getByLabel("Answer", { exact: true }).nth(0).fill("What is a circle?");

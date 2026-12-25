@@ -24,7 +24,7 @@ export function describeEvent(
       return "Buzzers are opening.";
     case "buzzAccepted":
       return event.playerId === meId
-        ? "You buzzed in first. You're up!"
+        ? "You buzzed in first. You’re up!"
         : `${who(event.playerId)} buzzed in.`;
     case "wagerSubmitted":
       return `${who(event.playerId)} wagered ${formatScore(event.amount)}.`;
@@ -36,7 +36,7 @@ export function describeEvent(
       return "The answer is revealed.";
     case "timerExpired":
       return event.timer === "buzz"
-        ? "Time's up. Buzzers closed."
+        ? "Time’s up. Buzzers closed."
         : event.timer === "answer"
           ? "Answer time is up."
           : "Final answers are locked.";
@@ -45,13 +45,13 @@ export function describeEvent(
     case "finalClueShown":
       return "The final clue is up.";
     case "finalResponseRevealed":
-      return `Revealing ${event.playerId === meId ? "your" : `${nameOf(players, event.playerId)}'s`} response.`;
+      return `Revealing ${event.playerId === meId ? "your" : `${nameOf(players, event.playerId)}’s`} response.`;
     case "finalJudged":
       return `${who(event.playerId)}: ${event.correct ? "correct" : "incorrect"}, ${formatDelta(event.delta)}.`;
     case "scoreAdjusted":
       return event.playerId === meId
         ? `The host changed your score by ${formatDelta(event.delta)}.`
-        : `The host changed ${nameOf(players, event.playerId)}'s score by ${formatDelta(event.delta)}.`;
+        : `The host changed ${nameOf(players, event.playerId)}’s score by ${formatDelta(event.delta)}.`;
     case "paused":
       return "The game is paused.";
     case "resumed":
@@ -84,7 +84,7 @@ export function pauseMessage(reason: "host" | "hostOffline" | "restored"): {
       return {
         title: "Paused: host offline",
         headline: "Waiting for the host",
-        body: "The host lost their connection. The game waits until they're back.",
+        body: "The host lost their connection. The game waits until they’re back.",
       };
     case "restored":
       return {

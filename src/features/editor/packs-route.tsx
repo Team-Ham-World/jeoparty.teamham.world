@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { QuestionPack } from "@/features/content";
 import {
   createPack,
@@ -31,14 +31,14 @@ function WithSession({
   children,
 }: {
   returnTo: string;
-  children: (session: SignedIn, signOut: () => void) => React.ReactNode;
+  children: (session: SignedIn) => React.ReactNode;
 }) {
   const session = useSession();
   if (session.status === "loading") return <LoadingNotice />;
   if (session.status === "error")
     return (
       <ErrorNotice
-        title="Can't reach the quiz server"
+        title="Can’t reach the quiz server"
         body={session.message}
         onRetry={session.reload}
       />
@@ -64,7 +64,7 @@ function WithSession({
   return (
     <ToastProvider>
       <PageHeader session={signed} onSignOut={signOut} />
-      {children(signed, signOut)}
+      {children(signed)}
     </ToastProvider>
   );
 }
@@ -72,7 +72,7 @@ function WithSession({
 export function PacksRoute() {
   return (
     <WithSession returnTo="/packs">
-      {(session) => <PacksPage csrf={session.csrfToken} />}
+      {(session) => <PacksPage key={session.user.id} csrf={session.csrfToken} />}
     </WithSession>
   );
 }
@@ -98,7 +98,7 @@ function PacksPage({ csrf }: { csrf: string }) {
     load();
   }, [load]);
 
-  if (error && !packs) return <ErrorNotice title="Can't load packs" body={error} onRetry={load} />;
+  if (error && !packs) return <ErrorNotice title="Can’t load packs" body={error} onRetry={load} />;
   if (!packs) return <LoadingNotice label="Loading packs" />;
 
   return (
@@ -122,8 +122,8 @@ function PacksPage({ csrf }: { csrf: string }) {
           setBusyId(id);
           try {
             await deletePack(csrf, id);
+            setPacks((current) => current?.filter((pack) => pack.id !== id) ?? null);
             toast("Pack deleted.", "info");
-            load();
           } catch (e) {
             toast(errorMessage(e));
           } finally {
@@ -137,8 +137,15 @@ function PacksPage({ csrf }: { csrf: string }) {
 
 export function PackEditorRoute({ id }: { id: string | null }) {
   return (
-    <WithSession returnTo={id ? `/packs/${id}` : "/packs"}>
-      {(session) => <EditorPage id={id} csrf={session.csrfToken} accountId={session.user.id} />}
+    <WithSession returnTo={id ? `/packs/${id}` : "/packs/new"}>
+      {(session) => (
+        <EditorPage
+          key={packDraftKey(session.user.id, id)}
+          id={id}
+          csrf={session.csrfToken}
+          accountId={session.user.id}
+        />
+      )}
     </WithSession>
   );
 }
@@ -153,14 +160,11 @@ function EditorPage({
   accountId: string;
 }) {
   const router = useRouter();
-  // The version of the pack this editor last loaded or saved. The server refuses a
-  // save if the stored pack has moved on, so two tabs can't silently overwrite each other.
-  const baseUpdatedAt = useRef<string | undefined>(undefined);
   const [state, setState] = useState<
     | { status: "loading" }
-    | { status: "ready"; pack: QuestionPack }
+    | { status: "ready"; pack: QuestionPack; updatedAt: string | null }
     | { status: "error"; message: string }
-  >(() => (id ? { status: "loading" } : { status: "ready", pack: blankPack() }));
+  >(() => (id ? { status: "loading" } : { status: "ready", pack: blankPack(), updatedAt: null }));
 
   useEffect(() => {
     if (!id) return;
@@ -168,8 +172,7 @@ function EditorPage({
     getPack(id).then(
       (doc) => {
         if (cancelled) return;
-        baseUpdatedAt.current = doc.updatedAt;
-        setState({ status: "ready", pack: { ...doc.pack, id: doc.id } });
+        setState({ status: "ready", pack: { ...doc.pack, id: doc.id }, updatedAt: doc.updatedAt });
       },
       (e: unknown) => !cancelled && setState({ status: "error", message: errorMessage(e) }),
     );
@@ -182,24 +185,24 @@ function EditorPage({
   if (state.status === "error")
     return (
       <ErrorNotice
-        title="Can't open this pack"
-        body={`${state.message} Built-in packs can't be edited directly; copy one to your packs first.`}
+        title="Can’t open this pack"
+        body={`${state.message} Built-in packs can’t be edited directly; copy one to your packs first.`}
       />
     );
 
   return (
     <main id="main-content" className="page">
       <PackEditor
-        key={id ?? "new"}
         initial={state.pack}
         isNew={id === null}
+        savedUpdatedAt={state.updatedAt}
         draftKey={packDraftKey(accountId, id)}
         onNavigate={(href) => router.push(href)}
         onUploadPicture={async (jpeg) => (await uploadPicture(csrf, jpeg)).id}
         onSave={async (pack) => {
-          if (id) {
-            const doc = await updatePack(csrf, id, pack, baseUpdatedAt.current);
-            baseUpdatedAt.current = doc.updatedAt;
+          if (state.updatedAt !== null) {
+            const doc = await updatePack(csrf, state.pack.id, pack, state.updatedAt);
+            setState({ ...state, updatedAt: doc.updatedAt });
           } else {
             const doc = await createPack(csrf, pack);
             router.replace(`/packs/${doc.id}`);

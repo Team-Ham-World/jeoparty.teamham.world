@@ -56,6 +56,21 @@ describe("nextCell", () => {
     expect(nextCell(GRID, { col: 1, row: 1 }, "Home")).toEqual({ col: 0, row: 0 });
     expect(nextCell(GRID, { col: 0, row: 0 }, "End")).toEqual({ col: 0, row: 2 });
   });
+
+  it("follows what you see when the board is turned on its side", () => {
+    // Alpha   100    ·    300
+    // Beta     ·    200    ·
+    // Gamma   100   200    ·
+    const move = (col: number, row: number, key: string) => nextCell(GRID, { col, row }, key, true);
+    expect(move(0, 0, "ArrowRight")).toEqual({ col: 0, row: 2 });
+    expect(move(0, 0, "ArrowDown")).toEqual({ col: 2, row: 0 });
+    expect(move(1, 1, "ArrowDown")).toEqual({ col: 2, row: 1 });
+    // Nothing else is open in that row, so → goes to the next value along: Alpha's 300.
+    expect(move(2, 1, "ArrowRight")).toEqual({ col: 0, row: 2 });
+    expect(move(0, 2, "ArrowRight")).toBeNull();
+    expect(move(1, 1, "Home")).toEqual({ col: 0, row: 0 });
+    expect(move(0, 0, "End")).toEqual({ col: 2, row: 1 });
+  });
 });
 
 describe("BoardGrid keyboard (host)", () => {
@@ -93,6 +108,15 @@ describe("BoardGrid keyboard (host)", () => {
     expect(screen.getByRole("button", { name: "Alpha for 300" })).toHaveFocus();
   });
 
+  it("turns the arrow keys along with the board", () => {
+    renderHost();
+    const start = screen.getByRole("button", { name: "Alpha for 100" });
+    start.style.setProperty("--turned", "1"); // board.css sets it where the board is narrow
+    start.focus();
+    fireEvent.keyDown(start, { key: "ArrowRight" });
+    expect(screen.getByRole("button", { name: "Alpha for 300" })).toHaveFocus();
+  });
+
   it("leaves Enter, Space and clicks to the button, which picks the clue", () => {
     const onSelect = renderHost();
     const cellButton = screen.getByRole("button", { name: "Gamma for 200" });
@@ -112,6 +136,21 @@ describe("BoardGrid keyboard (host)", () => {
 });
 
 describe("BoardGrid (read-only)", () => {
+  it("lines up the values on a phone: each has room for the longest one in its place", () => {
+    const [alpha, beta, gamma] = BOARD.categories;
+    const dear = { ...beta, cells: beta.cells.map((c) => ({ ...c, value: c.value * 10 })) };
+    const board = { ...BOARD, categories: [alpha, dear, gamma] };
+    const { container } = render(<BoardGrid board={board} variant="phone" />);
+    const rows = [...container.querySelectorAll(".board__values")];
+    expect(rows).toHaveLength(3);
+    for (const row of rows)
+      expect([...row.children].map((value) => value.getAttribute("data-longest"))).toEqual([
+        "1,000",
+        "2,000",
+        "3,000",
+      ]);
+  });
+
   it("has no buttons or tab stops on the TV, and played cells still say done", () => {
     const { container } = render(<BoardGrid board={BOARD} variant="stage" />);
     expect(container.querySelector("button, [tabindex]")).toBeNull();

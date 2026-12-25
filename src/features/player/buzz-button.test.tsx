@@ -14,12 +14,14 @@ const unsuccessfulOutcomes = [
   { reason: "a null result", outcome: null },
   {
     reason: "a failed command",
-    outcome: { ok: false, error: "timeout", message: "The server didn't answer." },
+    outcome: { ok: false, error: "timeout", message: "The server didn’t answer." },
   },
 ] satisfies { reason: string; outcome: CommandOutcome | null }[];
 
-function mockButtonBounds(button: HTMLElement) {
+/** 200 px square from (100, 200), its top corners round like on a phone held upright. */
+function mockButtonBounds(button: HTMLElement, round = ["border-top-left", "border-top-right"]) {
   vi.spyOn(button, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 200, 200, 200));
+  for (const corner of round) button.style.setProperty(`${corner}-radius`, "44px");
 }
 
 function renderPlayer(
@@ -35,7 +37,7 @@ function renderPlayer(
 }
 
 describe("buzz button", () => {
-  it("sends { type: 'buzz', clueId } on press when the view allows it", async () => {
+  it("sends the clue and opening IDs on press when the view allows it", async () => {
     const { sent } = renderPlayer(true);
     const button = await screen.findByRole("button", { name: "Buzz!" });
     expect(button).toBeEnabled();
@@ -43,7 +45,13 @@ describe("buzz button", () => {
       fireEvent.pointerDown(button, { button: 0 });
     });
     expect(sent).toEqual([
-      { type: "buzz", clueId: "clue-0-3-2", reactionMs: expect.any(Number), falseStart: false },
+      {
+        type: "buzz",
+        clueId: "clue-0-3-2",
+        openingId: SPECS.open.clue.openingId,
+        reactionMs: expect.any(Number),
+        falseStart: false,
+      },
     ]);
     expect(screen.getByRole("button", { name: "Sent!" })).toBeInTheDocument();
     await act(async () => {
@@ -61,7 +69,13 @@ describe("buzz button", () => {
       fireEvent.click(button, { detail: 0 });
     });
     expect(sent).toEqual([
-      { type: "buzz", clueId: "clue-0-3-2", reactionMs: expect.any(Number), falseStart: false },
+      {
+        type: "buzz",
+        clueId: "clue-0-3-2",
+        openingId: SPECS.open.clue.openingId,
+        reactionMs: expect.any(Number),
+        falseStart: false,
+      },
     ]);
   });
 
@@ -86,6 +100,63 @@ describe("buzz button", () => {
       fireEvent.pointerDown(button, { button: 0 });
     });
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it("stops the countdown while the connection is stale", () => {
+    renderPlayer(true, "reconnecting");
+    expect(screen.queryByRole("timer")).toBeNull();
+    expect(screen.queryByText("Buzzers close in")).toBeNull();
+  });
+
+  it("has its words fitted before the buzzers open, and only shows another one then", async () => {
+    const reading = playerOf(SPECS.reading, "p-medchu");
+    const open = playerOf(SPECS.open, "p-medchu", { can: { buzz: true } });
+    const run = vi.fn().mockResolvedValue({ ok: true, revision: 1 });
+    const { rerender } = render(
+      <BuzzButton view={reading} clue={reading.clue!} stale={false} run={run} />,
+    );
+    const words = ["Wait", "Buzz!", "Too early!", "Sent!"].map((word) => screen.getByText(word));
+    const seen = () => words.filter((word) => word.closest('[style*="hidden"]') === null);
+    expect(seen()).toEqual([words[0]]);
+
+    rerender(<BuzzButton view={open} clue={open.clue!} stale={false} run={run} />);
+    const button = await screen.findByRole("button", { name: "Buzz!" });
+    expect(seen()).toEqual([words[1]]);
+    await act(async () => fireEvent.pointerDown(button, { button: 0 }));
+    expect(seen()).toEqual([words[3]]);
+    for (const word of words) expect(word).toBeInTheDocument();
+  });
+
+  it("keeps its color after sending, also once the server has the buzz", async () => {
+    const view = playerOf(SPECS.open, "p-medchu", { can: { buzz: true } });
+    const run = vi.fn().mockResolvedValue({ ok: true, revision: 1 });
+    const buzzer = (can: boolean, extra: Partial<typeof view> = {}, stale = false) => (
+      <BuzzButton
+        view={{ ...view, ...extra, can: { ...view.can, buzz: can } }}
+        clue={view.clue!}
+        stale={stale}
+        run={run}
+      />
+    );
+    const { container, rerender } = render(buzzer(true));
+    const button = await screen.findByRole("button", { name: "Buzz!" });
+    await act(async () => fireEvent.pointerDown(button, { button: 0 }));
+
+    rerender(buzzer(false));
+    expect(screen.getByRole("button", { name: "Sent!" })).toHaveClass("buzz--live", "buzz--sent");
+    expect(container.querySelector(".buzz-zone")).toHaveClass("on-seat");
+
+    // A pause or a lost connection is bigger news than the buzz.
+    rerender(buzzer(false, { paused: { reason: "host" } as typeof view.paused }));
+    expect(screen.getByRole("button", { name: "Paused" })).toBeDisabled();
+    rerender(buzzer(true, {}, true));
+    expect(screen.getByRole("button", { name: "Offline" })).toBeDisabled();
+    expect(container.querySelector(".buzz-zone")).not.toHaveClass("on-seat");
+
+    // Still one buzz for one opening.
+    rerender(buzzer(true));
+    await act(async () => fireEvent.pointerDown(button, { button: 0 }));
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it("says who won the race, and by how much", () => {
@@ -146,18 +217,23 @@ describe("buzz button", () => {
         );
       const { rerender } = render(buzzer(view.clue));
       act(() => vi.advanceTimersByTime(0));
+      act(() => vi.advanceTimersByTime(200));
       await press();
       expect(screen.getByRole("button", { name: "Sent!" })).toBeInTheDocument();
-      rerender(buzzer({ ...view.clue!, opensAt: 1200 }));
-      act(() => vi.advanceTimersByTime(200));
+      const newId = view.clue!.openingId! + 1;
+      rerender(buzzer({ ...view.clue!, openingId: newId }));
+      act(() => vi.advanceTimersByTime(0));
       await press();
       expect(send).toHaveBeenCalledTimes(1);
       expect(screen.getByRole("button", { name: "Buzz!" })).toBeEnabled();
       await act(async () =>
-        old.resolve({ ok: false, error: "timeout", message: "The server didn't answer." }),
+        old.resolve({ ok: false, error: "timeout", message: "The server didn’t answer." }),
       );
       await press();
       expect(send).toHaveBeenCalledTimes(2);
+      expect(send).toHaveBeenLastCalledWith(
+        expect.objectContaining({ openingId: newId, reactionMs: 0 }),
+      );
       expect(screen.getByRole("button", { name: "Sent!" })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
@@ -237,7 +313,13 @@ it.each(["mouse", "touch"])(
       expect(live).toHaveAccessibleDescription("Go! You were held back for tapping early.");
       await act(async () => fireEvent.pointerDown(live, { button: 0 }));
       expect(run).toHaveBeenCalledWith(
-        { type: "buzz", clueId: open.clue!.clueId, reactionMs: 250, falseStart: true },
+        {
+          type: "buzz",
+          clueId: open.clue!.clueId,
+          openingId: open.clue!.openingId,
+          reactionMs: 250,
+          falseStart: true,
+        },
         expect.anything(),
       );
     } finally {
@@ -301,7 +383,7 @@ it.each([
 });
 
 describe("early taps that aren't real presses", () => {
-  function tapThenOpen(gesture: (zone: HTMLElement) => void) {
+  function tapThenOpen(gesture: (zone: HTMLElement) => void, roundCorners?: string[]) {
     vi.useFakeTimers();
     vi.setSystemTime(1000);
     const reading = playerOf(SPECS.reading, "p-medchu");
@@ -312,7 +394,7 @@ describe("early taps that aren't real presses", () => {
       <BuzzButton view={reading} clue={reading.clue!} stale={false} run={run} />,
     );
     const button = screen.getByRole("button", { name: "Wait" });
-    mockButtonBounds(button);
+    mockButtonBounds(button, roundCorners);
     gesture(button.parentElement!);
     rerender(<BuzzButton view={open} clue={open.clue!} stale={false} run={run} />);
     act(() => vi.advanceTimersByTime(200));
@@ -344,6 +426,20 @@ describe("early taps that aren't real presses", () => {
       fireEvent.pointerCancel(zone, { pointerId: 5 });
     });
     expect(screen.getByRole("button", { name: "Too early!" })).toBeDisabled();
+  });
+
+  it.each([
+    { corner: "top right, round when upright", x: 296, y: 204, counts: false },
+    { corner: "bottom left, square when upright", x: 104, y: 396, counts: true },
+    { corner: "top right, square when sideways", x: 296, y: 204, counts: true, sideways: true },
+    { corner: "bottom left, round when sideways", x: 104, y: 396, counts: false, sideways: true },
+  ])("knows which corners are round: $corner", ({ x, y, counts, sideways }) => {
+    tapThenOpen(
+      (zone) => fireEvent.pointerDown(zone, { ...inside, clientX: x, clientY: y }),
+      sideways ? ["border-top-left", "border-bottom-left"] : undefined,
+    );
+    const name = counts ? "Too early!" : "Buzz!";
+    expect(screen.getByRole("button", { name })).toBeInTheDocument();
   });
 
   it("counts a real tap from a second finger while a thumb rests on the screen", () => {

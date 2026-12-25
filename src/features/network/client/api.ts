@@ -82,7 +82,7 @@ async function request<T>(
     throw new ApiError(
       0,
       "network",
-      "Can't reach the quiz server. Check your connection and try again.",
+      "Can’t reach the quiz server. Check your connection and try again.",
     );
   }
 

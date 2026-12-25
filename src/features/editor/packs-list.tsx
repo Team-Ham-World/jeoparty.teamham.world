@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { PackSummary } from "@/features/network/protocol";
 import { ConfirmDialog } from "@/features/ui/dialog";
 import { plural } from "@/features/ui/format";
+import { Icon } from "@/features/ui/icons";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -30,21 +31,21 @@ export function PacksList({
   return (
     <div className="packs">
       <div className="packs-head">
-        <div className="stack stack--tight">
-          <h1 className="marker">Question packs</h1>
+        <div>
+          <h1>Question packs</h1>
           <p className="muted">
             Write your own categories and clues, or copy a built-in pack and remix it.
           </p>
         </div>
         <Link className="btn btn--primary btn--big" href="/packs/new">
-          + New pack
+          <Icon name="plus" /> New pack
         </Link>
       </div>
 
-      <section aria-labelledby="mine-title" className="stack">
+      <section aria-labelledby="mine-title" className="packs-group">
         <h2 id="mine-title">My packs</h2>
         {mine.length === 0 ? (
-          <p className="panel panel--sunk">
+          <p className="packs-none">
             No packs yet. Start a new one, or copy a built-in pack below.
           </p>
         ) : (
@@ -76,7 +77,7 @@ export function PacksList({
         )}
       </section>
 
-      <section aria-labelledby="builtin-title" className="stack">
+      <section aria-labelledby="builtin-title" className="packs-group">
         <h2 id="builtin-title">Built in</h2>
         <ul className="packs-grid">
           {builtIn.map((pack) => (
@@ -97,7 +98,7 @@ export function PacksList({
       <ConfirmDialog
         open={deleting !== null}
         title={`Delete “${deleting?.title ?? ""}”?`}
-        description="This can't be undone. Games already running keep their own copy."
+        description="This can’t be undone. Games already running keep their own copy."
         confirmLabel="Delete pack"
         cancelLabel="Keep it"
         onCancel={() => setDeleting(null)}
@@ -121,22 +122,23 @@ function PackCard({
 }) {
   return (
     <li className="panel pack-card" aria-busy={busy || undefined}>
-      <div className="pack-card__meta">
-        <span
-          className={`stamp stamp--flat ${pack.source === "mine" ? "stamp--blue" : "stamp--dashed"}`}
-        >
-          {pack.source === "mine" ? "Mine" : "Built in"}
-        </span>
-        <span className="muted num">
+      {/* The pack's board, one cell per clue, so its size shows at a glance. */}
+      <span
+        className="pack-card__board"
+        style={
+          { "--cols": pack.categories, "--rows": pack.cluesPerCategory } as React.CSSProperties
+        }
+        aria-hidden="true"
+      />
+      <h3 className="pack-card__title name">{pack.title}</h3>
+      {pack.description ? <p className="pack-card__desc">{pack.description}</p> : null}
+      <p className="pack-card__facts">
+        <span className="num">
           {plural(pack.categories, "category", "categories")} ×{" "}
           {plural(pack.cluesPerCategory, "clue")}
         </span>
-      </div>
-      <h3 className="pack-card__title name">{pack.title}</h3>
-      {pack.description ? <p className="muted pack-card__desc">{pack.description}</p> : null}
-      {pack.updatedAt ? (
-        <p className="field__hint">Updated {dateFormat.format(new Date(pack.updatedAt))}</p>
-      ) : null}
+        {pack.updatedAt ? <span>Updated {dateFormat.format(new Date(pack.updatedAt))}</span> : null}
+      </p>
       <div className="row pack-card__actions">{children}</div>
     </li>
   );

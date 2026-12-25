@@ -22,48 +22,43 @@ export function readTokens(css: string): Record<string, string> {
   return tokens;
 }
 
+interface Pair {
+  fg: string;
+  bg: string;
+  min: number;
+  use: string;
+}
+
+/** The six seat colors, by the number in `data-seat`. */
+const SEATS = [1, 2, 3, 4, 5, 6];
+
 /**
  * Every text/background pair the screens use, with the WCAG minimum it must
- * meet: 4.5 for body text, 3 for large display text and non-text UI (focus
- * rings, borders that carry meaning).
+ * meet: 4.5 for text, 3 for very large letters and for things that aren't text
+ * (input edges, switches).
  */
-export const CONTRAST_PAIRS: { fg: string; bg: string; min: number; use: string }[] = [
-  { fg: "ink", bg: "paper", min: 4.5, use: "body text" },
-  { fg: "ink", bg: "surface", min: 4.5, use: "panel text" },
-  { fg: "ink", bg: "shade", min: 4.5, use: "sunken panel / disabled buzzer" },
-  { fg: "ink", bg: "highlight", min: 4.5, use: "answers, warnings, 'you'" },
-  { fg: "ink", bg: "hot", min: 4.5, use: "Hot HAM / wager stamps" },
-  { fg: "ink", bg: "blue-tint", min: 4.5, use: "hover, answering row" },
-  { fg: "ink", bg: "good-tint", min: 4.5, use: "correct row" },
-  { fg: "ink", bg: "bad-tint", min: 4.5, use: "incorrect row" },
-  { fg: "muted", bg: "good-tint", min: 4.5, use: "ping beside the answering player (host)" },
-  { fg: "muted", bg: "paper", min: 4.5, use: "secondary text" },
-  { fg: "muted", bg: "surface", min: 4.5, use: "secondary text on panels" },
-  { fg: "muted", bg: "shade", min: 4.5, use: "disabled buzzer label" },
-  { fg: "muted", bg: "highlight", min: 4.5, use: "'Waiting' on your own final-round row" },
-  { fg: "blue", bg: "paper", min: 4.5, use: "links" },
-  { fg: "blue", bg: "surface", min: 4.5, use: "links on panels" },
-  { fg: "ink", bg: "hot-tint", min: 4.5, use: "host wager cell" },
-  { fg: "muted", bg: "hot-tint", min: 4.5, use: "host wager cell while selecting is off" },
-  { fg: "surface", bg: "blue", min: 4.5, use: "primary buttons, buzz" },
-  { fg: "surface", bg: "blue-press", min: 4.5, use: "primary button hover" },
-  { fg: "surface", bg: "good", min: 4.5, use: "Correct button / stamp" },
-  { fg: "surface", bg: "good-press", min: 4.5, use: "Correct button hover" },
-  { fg: "surface", bg: "bad", min: 4.5, use: "Incorrect button / stamp" },
-  { fg: "surface", bg: "bad-press", min: 4.5, use: "Incorrect button hover" },
-  { fg: "surface", bg: "ink", min: 4.5, use: "ink headers, stamps" },
-  { fg: "good", bg: "paper", min: 4.5, use: "correct text" },
-  { fg: "bad", bg: "paper", min: 4.5, use: "negative scores, errors" },
-  { fg: "bad", bg: "surface", min: 4.5, use: "errors on panels" },
-  { fg: "bad", bg: "bad-tint", min: 4.5, use: "error banner text" },
-  { fg: "blue", bg: "paper", min: 3, use: "focus ring (non-text)" },
-  { fg: "stage-text", bg: "stage", min: 4.5, use: "TV text" },
-  { fg: "stage-text", bg: "stage-raise", min: 4.5, use: "TV score tiles" },
-  { fg: "stage-muted", bg: "stage", min: 4.5, use: "TV secondary text" },
-  { fg: "stage-muted", bg: "stage-raise", min: 4.5, use: "away player tile" },
-  { fg: "stage-faint", bg: "stage", min: 4.5, use: "completed board cells" },
-  { fg: "stage-bad", bg: "stage-raise", min: 4.5, use: "TV negative scores" },
-  { fg: "ink", bg: "stage-blue", min: 4.5, use: "'Picks' tag" },
-  { fg: "stage-text", bg: "blue", min: 4.5, use: "answering tile, active cell" },
-  { fg: "stage-blue", bg: "stage", min: 3, use: "TV focus/outline (non-text)" },
+export const CONTRAST_PAIRS: Pair[] = [
+  { fg: "paper", bg: "dark", min: 4.5, use: "text on the open floor" },
+  { fg: "paper", bg: "raise", min: 4.5, use: "text on panels" },
+  { fg: "paper", bg: "lift", min: 4.5, use: "buttons" },
+  { fg: "paper", bg: "line", min: 4.5, use: "buttons on panels" },
+  { fg: "dim", bg: "dark", min: 4.5, use: "quieter text" },
+  { fg: "dim", bg: "raise", min: 4.5, use: "quieter text on panels" },
+  { fg: "dim", bg: "lift", min: 4.5, use: "quieter text on sunken rows" },
+  { fg: "dark", bg: "paper", min: 4.5, use: "the main button, banners" },
+  { fg: "dark", bg: "press", min: 4.5, use: "the main button, pressed" },
+  { fg: "paper-dim", bg: "paper", min: 4.5, use: "quieter text on paper" },
+  { fg: "paper-dim", bg: "press", min: 4.5, use: "quieter text on sunken paper" },
+  { fg: "paper-alert", bg: "paper", min: 4.5, use: "error text on paper" },
+  { fg: "alert", bg: "dark", min: 4.5, use: "error text" },
+  { fg: "alert", bg: "raise", min: 4.5, use: "error text on panels" },
+  { fg: "dark", bg: "alert", min: 4.5, use: "destructive buttons, error messages" },
+  { fg: "edge", bg: "dark", min: 3, use: "input edges and switches (non-text)" },
+  { fg: "edge", bg: "raise", min: 3, use: "input edges on panels; the word on the unlit buzzer" },
+  ...SEATS.flatMap((n): Pair[] => [
+    { fg: `seat-${n}-ink`, bg: `seat-${n}`, min: 4.5, use: "text and buttons on a seat's color" },
+    { fg: `seat-${n}-ink`, bg: `seat-${n}-well`, min: 4.5, use: "board values, buttons, inputs" },
+    { fg: `seat-${n}-soft`, bg: `seat-${n}`, min: 4.5, use: "quieter text on a seat's color" },
+    { fg: "paper", bg: `seat-${n}-low`, min: 4.5, use: "a player who is out of this clue" },
+  ]),
 ];

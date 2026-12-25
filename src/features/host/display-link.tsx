@@ -4,49 +4,63 @@ import { useRef, useState } from "react";
 import { CopyField } from "@/features/ui/copy-field";
 import { QrCode } from "@/features/ui/qr-code";
 
+/** The newest TV link made during this visit, and how making it is going. */
+export interface TvLink {
+  url: string | null;
+  isMaking: boolean;
+  error: string | null;
+  /** Asks the server for a new link. Screens on the old one drop off. */
+  make: () => void;
+}
+
 /**
- * Makes a fresh TV link (POST /api/rooms/:code/display-link). The key lives
- * in the link's #fragment; making a new link disconnects older displays.
- *
- * `link` is the newest link the host page remembers. `confirmFirst` asks for a
- * second click before replacing a link, for when a game is on the TV.
+ * The lobby and the "TV link" dialog both show the link, so the page keeps it
+ * here once: only one can be in the making, and both show the same one. In
+ * memory only: the link is a key, so it never goes in browser storage.
+ */
+export function useTvLink(create: () => Promise<string>): TvLink {
+  const [url, setUrl] = useState<string | null>(null);
+  const [isMaking, setIsMaking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function make() {
+    setIsMaking(true);
+    setError(null);
+    try {
+      setUrl(await create());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Couldn’t make a display link.");
+    }
+    setIsMaking(false);
+  }
+
+  return { url, isMaking, error, make: () => void make() };
+}
+
+/**
+ * Shows the TV link, or a button to make one. `confirmFirst` asks for a second
+ * click before replacing a link, for when a game is on the TV.
  */
 export function DisplayLinkPanel({
-  onCreate,
-  link = null,
+  link,
   confirmFirst = false,
 }: {
-  onCreate: () => Promise<string>;
-  link?: string | null;
+  link: TvLink;
   confirmFirst?: boolean;
 }) {
-  const [state, setState] = useState<{
-    status: "idle" | "loading" | "ready" | "error";
-    url?: string;
-    message?: string;
-  }>({ status: "idle" });
   const [confirming, setConfirming] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   // Hidden while a new link is being made: the old one is about to stop working.
-  const url = state.status === "loading" ? null : (state.url ?? link);
+  const url = link.isMaking ? null : link.url;
 
-  async function create() {
+  function make() {
     setConfirming(false);
-    setState({ status: "loading" });
-    try {
-      const created = await onCreate();
-      setState({ status: "ready", url: created });
-    } catch (error) {
-      setState({
-        status: "error",
-        message: error instanceof Error ? error.message : "Couldn't make a display link.",
-      });
-    }
+    link.make();
   }
 
   function request() {
     if (confirmFirst) setConfirming(true);
-    else void create();
+    else make();
   }
 
   function cancel() {
@@ -56,10 +70,6 @@ export function DisplayLinkPanel({
 
   return (
     <div className="stack">
-      <p className="muted">
-        Open the board on a TV or projector. The link works without signing in, so only share it
-        with the screen.
-      </p>
       {url ? (
         <div className="host-display-link">
           <QrCode
@@ -87,9 +97,12 @@ export function DisplayLinkPanel({
         </div>
       ) : (
         <>
-          <p>
-            <strong>Already on a screen?</strong> A new link disconnects any screen using the old
-            one.
+          <p className="muted">
+            Shows the board on a TV or projector. It works without signing in, so only open it
+            there.
+          </p>
+          <p className="field__hint">
+            Already on a screen? A new link disconnects any screen using the old one.
           </p>
           <div className="row">
             <button
@@ -97,10 +110,10 @@ export function DisplayLinkPanel({
               type="button"
               className="btn btn--primary"
               onClick={request}
-              aria-busy={state.status === "loading" || undefined}
-              disabled={state.status === "loading"}
+              aria-busy={link.isMaking || undefined}
+              disabled={link.isMaking}
             >
-              {state.status === "loading" ? "Making link…" : "Get display link"}
+              {link.isMaking ? "Making link…" : "Get display link"}
             </button>
           </div>
         </>
@@ -115,15 +128,15 @@ export function DisplayLinkPanel({
             <button type="button" className="btn" onClick={cancel} autoFocus>
               Cancel
             </button>
-            <button type="button" className="btn btn--bad" onClick={() => void create()}>
+            <button type="button" className="btn btn--bad" onClick={make}>
               Yes, make a new link
             </button>
           </div>
         </div>
       ) : null}
-      {state.status === "error" ? (
+      {link.error ? (
         <p className="field__error" role="alert">
-          {state.message}
+          {link.error}
         </p>
       ) : null}
     </div>

@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { socialMetadata } from "./social-metadata";
-import "@fontsource-variable/bricolage-grotesque/opsz.css";
-import "@fontsource/atkinson-hyperlegible/400.css";
-import "@fontsource/atkinson-hyperlegible/700.css";
+import "@fontsource-variable/georama/standard.css";
 import "./globals.css";
 import "@/features/board/board.css";
 import "@/features/player/player.css";
@@ -12,7 +10,7 @@ import "@/features/lobby/home.css";
 import "@/features/editor/editor.css";
 
 /*
-  App shell: fonts (self-hosted, no runtime font requests), the design
+  App shell: the typeface (self-hosted, no runtime font requests), the design
   system, page title and the skip link. Each page owns its own <main>.
 */
 
@@ -22,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f6f1e5",
+  themeColor: "#121017",
   viewportFit: "cover",
 };
 

@@ -23,4 +23,5 @@ dist/
 # UI polish working files (audit reports, before/after screenshots)
 /.polish/
 /.impeccable/critique/
+/.impeccable/review/
 /.impeccable/hook.cache.json

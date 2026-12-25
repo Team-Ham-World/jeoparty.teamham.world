@@ -49,6 +49,16 @@ afterEach(() => {
 });
 
 describe("player join gate", () => {
+  it.each([
+    { status: "playing", title: "A game is in progress" },
+    { status: "finished", title: "This game just finished" },
+  ] as const)("says what they would join when the room is $status", async ({ status, title }) => {
+    stubServer([summary({ status, playerCount: 4 })]);
+    render(<PlayerRoute code="BCDFG" />);
+    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Join the next game" })).toBeEnabled();
+  });
+
   it("a full room swaps Join for Check again, and Join returns once a seat frees up", async () => {
     const calls = stubServer([
       summary({ playerCount: 5 }), // first look: a seat seems free
@@ -65,7 +75,7 @@ describe("player join gate", () => {
     expect(alert).toHaveTextContent("This game is full");
     expect(screen.queryByRole("button", { name: "Join game" })).toBeNull();
     const check = screen.getByRole("button", { name: "Check again" });
-    expect(check).not.toHaveClass("btn--primary");
+    expect(check.closest(".pl-block")).not.toHaveClass("on-seat");
     await waitFor(() => expect(screen.getByText("6 of 6")).toBeInTheDocument());
 
     fireEvent.click(check);
@@ -74,7 +84,10 @@ describe("player join gate", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("This game is full");
 
     fireEvent.click(screen.getByRole("button", { name: "Check again" }));
-    expect(await screen.findByRole("button", { name: "Join game" })).toHaveClass("btn--primary");
+    // The join button has the color of the next free seat.
+    const joinAgain = await screen.findByRole("button", { name: "Join game" });
+    expect(joinAgain.closest(".pl-block")).toHaveClass("on-seat");
+    expect(joinAgain.closest(".pl-block")).toHaveAttribute("data-seat", "6");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("5 of 6")).toBeInTheDocument();
   });
@@ -91,7 +104,7 @@ describe("player join gate", () => {
     stubServer([summary({ myRole: "host", playerCount: 2 })]);
     render(<PlayerRoute code="BCDFG" />);
     expect(
-      await screen.findByRole("heading", { name: "You're hosting room BCDFG" }),
+      await screen.findByRole("heading", { name: "You’re hosting room BCDFG" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the control room" })).toHaveAttribute(
       "href",

@@ -1,9 +1,11 @@
-/* Pack list and pack editor. */
-
+/*
+  The pack list and the pack editor: the quiet part of the app. No seat colors
+  here, because nobody is playing; just panels on the dark room.
+*/
 @layer components {
   .packs {
     display: grid;
-    gap: 2rem;
+    gap: 2.75rem;
   }
 
   .packs-head {
@@ -11,17 +13,39 @@
     flex-wrap: wrap;
     align-items: end;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 1.5rem 2rem;
   }
 
   .packs-head h1 {
-    justify-self: start;
+    font-size: clamp(var(--fs-4xl), 8vw, var(--fs-8xl));
+    font-weight: 900;
+    font-stretch: 88%;
+    line-height: 0.95;
+    letter-spacing: -0.012em;
+  }
+
+  .packs-head p {
+    margin-top: 0.75rem;
+    font-size: var(--fs-lg);
+  }
+
+  .packs-group {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .packs-none {
+    padding: 1.4rem 1.6rem;
+    font-weight: 600;
+    color: var(--soft);
+    border: 2px solid var(--lift);
+    border-radius: var(--r-lg);
   }
 
   .packs-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-    gap: 1.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+    gap: 1.25rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -29,39 +53,70 @@
 
   .pack-card {
     display: grid;
-    grid-template-rows: auto auto 1fr auto auto;
-    gap: 0.5rem;
+    grid-template-rows: 4.125rem auto 1fr auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
   }
 
-  .pack-card__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    font-size: var(--fs-sm);
+  /* One cell per clue: --cols categories by --rows clues. */
+  .pack-card__board {
+    align-self: end;
+    width: calc(var(--cols) * 20px - 4px);
+    max-width: 100%;
+    height: calc(var(--rows) * 14px - 4px);
+    max-height: 100%;
+    margin-bottom: 0.4rem;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='14'%3E%3Crect width='16' height='10' rx='3' fill='%23847d99'/%3E%3C/svg%3E");
   }
 
   .pack-card__title {
-    font-family: var(--font-display);
     font-size: var(--fs-xl);
-    font-weight: 800;
+    font-weight: 900;
+    letter-spacing: -0.015em;
   }
 
   .pack-card__desc {
+    color: var(--soft);
     overflow-wrap: anywhere;
   }
 
-  .pack-card__actions {
-    gap: 0.5rem;
-    padding-top: 0.5rem;
-    border-top: 2px dashed var(--rule);
+  .pack-card__facts {
+    display: flex;
+    flex-wrap: wrap;
+    grid-row: 4;
+    gap: 0.1rem 1rem;
+    font-size: var(--fs-sm);
+    font-weight: 650;
   }
 
-  /* -------------------------------------------------------------- editor */
+  .pack-card__facts > :not(:first-child) {
+    color: var(--soft);
+  }
+
+  .pack-card__actions {
+    grid-row: 5;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+  }
+
+  /* ----------------------------------------------------------------- editor */
+  /* Margins, not gaps: the index beside the form spans rows that may be empty. */
   .ed {
+    --ed-gap: 1.25rem;
     display: grid;
-    gap: 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ed > * + :not(dialog) {
+    margin-top: var(--ed-gap);
+  }
+
+  /* Everything you can write in; locked while a new pack is being saved. */
+  .ed-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ed-gap);
+    min-width: 0;
   }
 
   .ed-bar {
@@ -75,33 +130,33 @@
     gap: 0.75rem;
     margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
     padding: 0.6rem var(--gutter-r) 0.6rem var(--gutter-l);
-    background: var(--paper);
-    border-bottom: 2px solid var(--ink);
+    background: var(--dark);
   }
 
-  /* Zero basis: the bar stays one row while the stamp's longest word still fits. */
+  /* What scrolls under the bar fades out below it. */
+  .ed-bar::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 1.25rem;
+    background: linear-gradient(var(--dark), transparent);
+    pointer-events: none;
+  }
+
+  /* Its arrow lines up with the page, not its padding. */
+  .ed-bar > .btn--quiet {
+    padding-left: 0.6rem;
+    margin-left: -0.6rem;
+  }
+
+  /* Zero basis: the bar stays one row while the state's longest word still fits. */
   .ed-bar__status {
     flex: 1 1 0;
   }
 
-  /* On a phone a long state ("Unsaved changes") stacks into a two-line stamp. */
-  .ed-bar__status .stamp {
+  .ed-bar__status .tag {
+    font-size: var(--fs-sm);
     white-space: normal;
-    text-align: center;
-  }
-
-  @media (max-width: 30rem) {
-    .ed-bar {
-      gap: 0.5rem;
-    }
-
-    .ed-bar > .btn--quiet {
-      padding-inline: 0.35rem;
-    }
-
-    .ed-bar > .btn--primary {
-      padding-inline: 0.75rem;
-    }
   }
 
   /* Title with the file actions beside it; they wrap under it on narrow screens. */
@@ -110,11 +165,16 @@
     flex-wrap: wrap;
     align-items: end;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 1rem 2rem;
+    margin-block: 1.5rem 0.75rem;
   }
 
   .ed-title {
-    font-size: var(--fs-3xl);
+    flex: 1 1 20rem;
+    font-size: clamp(var(--fs-3xl), 5vw, var(--fs-6xl));
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.015em;
     overflow-wrap: anywhere;
   }
 
@@ -122,34 +182,116 @@
     gap: 0.5rem;
   }
 
-  .ed-errors {
-    display: grid;
-    gap: 0.5rem;
+  .ed-conflict {
+    gap: 0.75rem 0.6rem;
+    align-items: center;
   }
 
-  .ed-errors h2 {
-    font-size: var(--fs-lg);
+  .ed-conflict p {
+    flex: 1 1 20rem;
+  }
+
+  .ed-errors {
+    display: grid;
+    gap: 0.6rem;
+    padding: 1.25rem 1.5rem 1.4rem;
+    border-radius: var(--r-lg);
   }
 
   .ed-errors ul {
     display: grid;
-    gap: 0.25rem;
+    gap: 0.3rem;
     margin: 0;
-    padding-left: 1.2rem;
-    font-weight: 400;
+    padding: 0;
+    font-weight: 550;
+    list-style: none;
   }
 
-  .ed-section {
+  .ed-errors a {
+    font-weight: 800;
+  }
+
+  /* Jump to a part of the pack. Only where there is room beside the form. */
+  .ed-index {
+    display: none;
+  }
+
+  @media (min-width: 1100px) {
+    .ed {
+      grid-template-columns: 14rem minmax(0, 1fr);
+      column-gap: 1.75rem;
+    }
+
+    .ed > :is(.ed-bar, .ed-head) {
+      grid-column: 1 / -1;
+    }
+
+    .ed > * {
+      grid-column: 2;
+    }
+
+    .ed > .ed-index {
+      position: sticky;
+      top: 5rem;
+      grid-row: 3 / span 8;
+      grid-column: 1;
+      display: grid;
+      align-self: start;
+      max-height: calc(100dvh - 6rem);
+      margin-left: -0.75rem;
+      overflow-y: auto;
+    }
+  }
+
+  .ed-index ol {
     display: grid;
-    gap: 0.75rem;
+    margin: 0.5rem 0 0;
+    padding: 0.5rem 0 0;
+    list-style: none;
+    border-top: 1.5px solid var(--lift);
+  }
+
+  .ed-index a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.75rem;
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--soft);
+    text-decoration: none;
+    border-radius: 10px;
+  }
+
+  .ed-index a:hover {
+    color: var(--ink);
+    background: var(--raise);
+  }
+
+  .ed-index a:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .ed-index__name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Jumping there stops below the bar. */
+  .ed :is(h2, h3, .input, .btn, .field__error) {
+    scroll-margin-top: 6rem;
   }
 
   .ed-help {
     max-width: 65ch;
+    margin-bottom: 1rem;
+    color: var(--soft);
   }
 
   .ed-warn {
-    color: var(--bad);
+    color: var(--warn);
   }
 
   .ed-grid {
@@ -158,12 +300,17 @@
     gap: 1rem;
   }
 
+  .ed .input::placeholder {
+    color: var(--soft);
+    opacity: 0.75;
+  }
+
   .ed-table-wrap {
     /* Containing block for the visually hidden "Remove" header, so it scrolls with the table. */
     position: relative;
+    margin: 0 -0.35rem;
+    padding: 0.25rem 0;
     overflow-x: auto;
-    margin-inline: -0.25rem;
-    padding: 0.25rem;
   }
 
   .ed-table {
@@ -175,6 +322,7 @@
   .ed-table th {
     padding: 0 0.35rem 0.35rem;
     font-size: var(--fs-sm);
+    font-weight: 750;
     text-align: left;
   }
 
@@ -183,8 +331,7 @@
     vertical-align: middle;
   }
 
-  .ed-table th:first-child,
-  .ed-table td:first-child {
+  .ed-table :is(th, td):first-child {
     min-width: 9rem;
   }
 
@@ -192,10 +339,19 @@
     text-align: center;
   }
 
+  /* Easier to tap than the small circle in it. */
+  .ed-center label {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    cursor: pointer;
+  }
+
   .ed-center input {
-    width: 1.25rem;
-    height: 1.25rem;
-    accent-color: var(--blue);
+    width: 1.375rem;
+    height: 1.375rem;
+    accent-color: var(--ink);
   }
 
   .ed-points {
@@ -204,56 +360,76 @@
 
   .ed-cats {
     display: grid;
-    gap: 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    padding-top: 1.5rem;
   }
 
   .ed-cats > .panel__title {
-    margin-bottom: 0;
+    margin-bottom: -0.5rem;
+  }
+
+  .ed-cats > .panel__title h2 {
+    font-size: var(--fs-3xl);
+    font-weight: 900;
+    letter-spacing: -0.015em;
+  }
+
+  .ed-cats > .ed-help {
+    margin-bottom: 0.25rem;
   }
 
   .ed-cat {
     display: grid;
-    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
   }
 
   .ed-cat__head {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 1rem;
+    grid-template: "number tools" auto "title title" auto / minmax(0, 1fr) auto;
+    gap: 0.75rem 1rem;
+    align-items: center;
   }
 
-  /* Centred on the title input, not on the label + input block: (44 px input − 22 px chip) / 2. */
   .ed-cat__num {
-    align-self: end;
-    margin-bottom: 0.6875rem;
-    padding: 0.2rem 0.6rem;
-    font-size: var(--fs-sm);
-    color: var(--surface);
-    background: var(--ink);
-    white-space: nowrap;
+    grid-area: number;
+    font-size: var(--fs-lg);
+    font-weight: 850;
   }
 
-  /* As tall as the title input, so the buttons centre on its line at any button height. */
+  .ed-cat__title {
+    grid-area: title;
+  }
+
+  .ed-cat__title .input {
+    min-height: 58px;
+    padding-inline: 1rem;
+    font-size: var(--fs-xl);
+    font-weight: 850;
+    letter-spacing: -0.015em;
+    border-radius: 16px;
+  }
+
   .ed-cat__tools {
+    grid-area: tools;
     gap: 0.4rem;
-    min-height: 44px;
   }
 
-  @media (max-width: 640px) {
-    .ed-cat__head {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  /* Up, down, remove: square, whatever the icon. */
+  .ed-tool {
+    width: 36px;
+    padding: 0;
+  }
 
-    .ed-cat__num {
-      justify-self: start;
-      margin-bottom: 0;
+  @media (pointer: coarse) {
+    .ed-tool {
+      width: 44px;
     }
   }
 
   .ed-clues {
     display: grid;
-    gap: 0.75rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -261,22 +437,29 @@
 
   .ed-clue {
     display: grid;
-    grid-template-columns: 5rem minmax(0, 1.6fr) minmax(0, 1fr) auto;
+    grid-template-columns: 6rem minmax(0, 1.6fr) minmax(0, 1fr) auto;
     gap: 0.75rem;
     align-items: start;
-    padding-top: 0.75rem;
-    border-top: 1.5px dashed var(--rule);
+    padding-block: 1.1rem;
+    border-top: 1.5px solid var(--line);
+  }
+
+  /* What the clue is worth, like on the board. */
+  .ed-clue__tier .field__hint {
+    font-size: var(--fs-md);
+    font-weight: 850;
+    color: var(--ink);
   }
 
   .ed-clue__tools {
     display: flex;
     gap: 0.35rem;
-    padding-top: 1.6rem;
+    padding-top: 1.75rem;
   }
 
   @media (max-width: 760px) {
     .ed-clue {
-      grid-template-columns: 5rem minmax(0, 1fr);
+      grid-template-columns: 6rem minmax(0, 1fr);
     }
 
     .ed-clue > .field:nth-child(2),
@@ -293,8 +476,8 @@
     }
 
     .ed-clue__tools {
-      grid-column: 2;
       grid-row: 1;
+      grid-column: 2;
       justify-content: end;
     }
   }
@@ -312,13 +495,13 @@
   }
 
   .ed-picture--set {
-    grid-template-columns: 10rem minmax(0, 1fr);
+    grid-template-columns: 11rem minmax(0, 1fr);
     align-items: start;
   }
 
   .ed-picture__preview {
     grid-row: span 2;
-    width: 10rem;
+    width: 11rem;
     aspect-ratio: 4 / 3;
   }
 
@@ -340,6 +523,7 @@
 
     .ed-picture__preview {
       grid-row: auto;
+      justify-items: start;
       width: 100%;
       height: 11rem;
       aspect-ratio: auto;
@@ -355,11 +539,26 @@
   }
 
   .ed-final {
+    --field: var(--lift);
     display: grid;
-    gap: 0.6rem;
-    padding: 0.9rem 1rem 1rem;
-    background: var(--paper);
-    border: 2px dashed var(--ink);
+    gap: 0.85rem;
+    padding: 1.1rem 1.25rem 1.25rem;
+    background: var(--field);
+    border-radius: var(--r-md);
+  }
+
+  /* The clue and its answer in the same proportions as the rows above. */
+  @media (min-width: 761px) {
+    .ed-final .ed-grid {
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    }
+  }
+
+  .ed-final h4 {
+    margin: 0;
+    font-size: var(--fs-lg);
+    font-weight: 850;
+    letter-spacing: -0.015em;
   }
 
   .ed-add-cat {
@@ -369,7 +568,34 @@
   .ed-foot {
     display: flex;
     justify-content: flex-end;
-    padding-top: 1rem;
-    border-top: 2px solid var(--ink);
+    padding-top: 0.75rem;
+  }
+
+  @media (max-width: 560px) {
+    .ed-bar {
+      gap: 0.5rem;
+    }
+
+    .ed-bar > .btn--primary {
+      padding-inline: 0.85rem;
+    }
+
+    .ed-bar__status .tag {
+      font-size: var(--fs-xs);
+    }
+
+    .packs-head .btn,
+    .ed-add-cat,
+    .ed-foot .btn {
+      width: 100%;
+    }
+
+    .ed .panel {
+      padding: 1.15rem 1rem 1.25rem;
+    }
+
+    .ed-final {
+      padding: 1rem;
+    }
   }
 }

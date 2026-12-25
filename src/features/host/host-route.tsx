@@ -25,7 +25,7 @@ export function HostRoute({ code }: { code: string }) {
   if (!ROOM_CODE_PATTERN.test(code))
     return (
       <ErrorNotice
-        title={`“${code}” isn't a room code`}
+        title={`“${code}” isn’t a room code`}
         body="Start a new game from the home page."
       />
     );
@@ -33,7 +33,7 @@ export function HostRoute({ code }: { code: string }) {
   if (session.status === "error")
     return (
       <ErrorNotice
-        title="Can't reach the quiz server"
+        title="Can’t reach the quiz server"
         body={session.message}
         onRetry={session.reload}
       />
@@ -74,7 +74,7 @@ function HostGate({ code, csrf }: { code: string; csrf: string }) {
     const missing = room.error instanceof ApiError && room.error.code === "notFound";
     return (
       <ErrorNotice
-        title={missing ? `No room ${code}` : "Can't load this room"}
+        title={missing ? `No room ${code}` : "Can’t load this room"}
         body={
           missing ? "It may have closed. Start a new game from home." : errorMessage(room.error)
         }
@@ -84,7 +84,6 @@ function HostGate({ code, csrf }: { code: string; csrf: string }) {
   if (room.summary.myRole !== "host") {
     return (
       <NoticeShell>
-        <span className="stamp stamp--ink">Host only</span>
         <h1>Only the host can open this page</h1>
         <p className="muted">
           {room.summary.hostName} is hosting room {code}. Want to play instead?
@@ -103,8 +102,6 @@ function HostLive({ code, csrf }: { code: string; csrf: string }) {
   const origin = useOrigin();
   const router = useRouter();
   const [packs, setPacks] = useState<PackSummary[]>([]);
-  // In memory only: the link is a bearer key, so it never goes in browser storage.
-  const [displayLink, setDisplayLink] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -125,7 +122,6 @@ function HostLive({ code, csrf }: { code: string; csrf: string }) {
 
   const onCreateDisplayLink = useCallback(async () => {
     const { url } = await createDisplayLink(csrf, code);
-    setDisplayLink(url);
     return url;
   }, [csrf, code]);
 
@@ -141,7 +137,6 @@ function HostLive({ code, csrf }: { code: string; csrf: string }) {
       packs={packs}
       joinUrl={`${origin}/r/${code}`}
       onCreateDisplayLink={onCreateDisplayLink}
-      displayLink={displayLink}
       onCloseRoom={onCloseRoom}
     />
   );

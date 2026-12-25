@@ -29,7 +29,7 @@ export function StaleBanner({
 }) {
   if (status === "live" || status === "closed") return null;
   return (
-    <div className={`banner banner--warn ${className}`} role="status">
+    <div className={`banner ${className}`} role="status">
       <span>
         {status === "connecting" ? "Connecting to the room…" : "Connection lost. Reconnecting…"}
       </span>
@@ -73,8 +73,8 @@ export function closedCopy(
       };
     case "authExpired":
       return {
-        title: "Your HAM sign-in expired",
-        body: "Sign in again to pick up where you left off. Your score is safe.",
+        title: "You were signed out",
+        body: "Your sign-in expired. Sign in again to pick up where you left off. Your score is safe.",
         action: "signIn",
         actionLabel: "Sign in with HAM",
       };
@@ -114,8 +114,8 @@ export function closedCopy(
         title: "Disconnected",
         body:
           role === "display"
-            ? "This display can't reach the room. Ask the host for a new display link."
-            : "We can't reach this room right now.",
+            ? "This display can’t reach the room. Ask the host for a new display link."
+            : "We can’t reach this room right now.",
         action: "reload",
         actionLabel: "Try again",
       };
@@ -127,17 +127,14 @@ export function ClosedNotice({
   reason,
   role,
   returnTo,
-  tone = "paper",
 }: {
   reason: CloseReason | null;
-  role: "host" | "player" | "display";
+  role: "host" | "player";
   returnTo: string;
-  tone?: "paper" | "stage";
 }) {
   const copy = closedCopy(reason, role);
   return (
-    <NoticeShell tone={tone}>
-      <span className="stamp stamp--ink">Room disconnected</span>
+    <NoticeShell isOver>
       <h1>{copy.title}</h1>
       <p className="muted">{copy.body}</p>
       <div className="row">
@@ -158,7 +155,7 @@ export function ClosedNotice({
             {copy.actionLabel}
           </button>
         )}
-        {copy.action !== "home" && role !== "display" ? (
+        {copy.action !== "home" ? (
           <Link className="btn btn--quiet" href="/">
             Go home
           </Link>

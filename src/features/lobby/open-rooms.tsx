@@ -7,10 +7,10 @@ import type { RoomCode, RoomSummary } from "@/features/network/protocol";
 import { ConfirmDialog } from "@/features/ui/dialog";
 import { plural } from "@/features/ui/format";
 
-const STATUS: Record<RoomSummary["status"], { label: string; stamp: string }> = {
-  lobby: { label: "In the lobby", stamp: "stamp--dashed" },
-  playing: { label: "Playing", stamp: "stamp--good" },
-  finished: { label: "Finished", stamp: "stamp--ink" },
+const STATUS: Record<RoomSummary["status"], string> = {
+  lobby: "In the lobby",
+  playing: "Playing",
+  finished: "Finished",
 };
 
 /**
@@ -41,7 +41,7 @@ export function OpenRooms({
     try {
       await onClose(code);
     } catch (e) {
-      setCloseError(`Couldn't close room ${code}. ${errorMessage(e)}`);
+      setCloseError(`Couldn’t close room ${code}. ${errorMessage(e)}`);
     } finally {
       setClosing(null);
     }
@@ -53,7 +53,7 @@ export function OpenRooms({
       {error ? (
         <div className="row">
           <p className="field__error" role="alert">
-            Couldn&apos;t load your open rooms. {error}
+            Couldn’t load your open rooms. {error}
           </p>
           <button type="button" className="btn btn--small" onClick={onRetry}>
             Try again
@@ -74,8 +74,8 @@ export function OpenRooms({
               aria-busy={closing === room.code || undefined}
             >
               <span className="home-room__code">{room.code}</span>
-              <span className={`stamp stamp--flat ${STATUS[room.status].stamp}`}>
-                {STATUS[room.status].label}
+              <span className={`tag ${room.status === "playing" ? "tag--solid" : ""}`}>
+                {STATUS[room.status]}
               </span>
               <span className="muted num">{plural(room.playerCount, "player")}</span>
               <div className="row home-room__actions">
@@ -103,7 +103,7 @@ export function OpenRooms({
       <ConfirmDialog
         open={confirming !== null}
         title={`Close room ${confirming ?? ""}?`}
-        description="Everyone in the room is disconnected and the game ends. This can't be undone."
+        description="Everyone in the room is disconnected and the game ends. This can’t be undone."
         confirmLabel="Close room"
         cancelLabel="Keep it open"
         onCancel={() => setConfirming(null)}

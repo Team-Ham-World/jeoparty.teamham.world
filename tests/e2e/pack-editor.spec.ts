@@ -24,16 +24,16 @@ test("write a pack, fix validation errors, save, export, import, duplicate, dele
   await expect(P.getByText("No packs yet.")).toBeVisible();
 
   // --- New pack: saving a blank pack maps every error to its field --------
-  await P.getByRole("link", { name: "+ New pack" }).click();
+  await P.getByRole("link", { name: "New pack" }).click();
   await expect(P.getByRole("heading", { name: "New pack" })).toBeVisible();
   await P.getByRole("button", { name: "Save pack" }).first().click();
   const summary = P.locator(".ed-errors");
   await expect(summary).toContainText("problems to fix");
-  await expect(summary).toContainText("Pack title: Can't be empty.");
+  await expect(summary).toContainText("Pack title: Can’t be empty.");
   await summary.getByRole("link", { name: "Pack title" }).click();
   await expect(P.getByLabel("Title", { exact: true })).toBeFocused();
   await expect(P.getByLabel("Title", { exact: true })).toHaveAttribute("aria-invalid", "true");
-  await expect(P.locator("#f-title-error")).toHaveText("Can't be empty.");
+  await expect(P.locator("#f-title-error")).toHaveText("Can’t be empty.");
 
   // --- Fill a small valid pack (1 category × 2 clues) and save it -----------
   await P.getByLabel("Title", { exact: true }).fill("Kitchen Lab");
@@ -57,7 +57,7 @@ test("write a pack, fix validation errors, save, export, import, duplicate, dele
   // --- Edit, try to leave, stay, save ---------------------------------------
   await P.getByLabel("Description (optional)").fill("Science you can eat.");
   await expect(P.locator(".ed-bar__status")).toHaveText("Unsaved changes");
-  await P.getByRole("link", { name: "← My packs" }).click();
+  await P.getByRole("link", { name: "Back to my packs" }).click();
   const leave = P.getByRole("dialog", { name: "Leave without saving?" });
   await expect(leave).toBeVisible();
   await leave.getByRole("button", { name: "Stay and save" }).click();
@@ -86,7 +86,7 @@ test("write a pack, fix validation errors, save, export, import, duplicate, dele
     P.getByRole("button", { name: "Import JSON" }).click(),
   ]);
   await (await chooser)[0].setFiles(broken);
-  await expect(P.locator(".toast")).toContainText("Couldn't import broken.json.");
+  await expect(P.locator(".toast")).toContainText("Couldn’t import broken.json.");
   await expect(P.locator(".toast")).toContainText("Nothing was changed.");
   await expect(P.getByLabel("Title", { exact: true })).toHaveValue("");
 

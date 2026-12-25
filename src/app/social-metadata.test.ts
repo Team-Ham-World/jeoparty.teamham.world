@@ -19,7 +19,7 @@ describe("social metadata", () => {
       url: "https://quiz.teamham.world/og/home.png",
       width: 1200,
       height: 630,
-      alt: expect.stringContaining("paper quiz board and phone buzzer"),
+      alt: expect.stringContaining("Beat your friends to the buzzer"),
     };
     expect(metadata.title).toEqual({ default: "HAM Quiz", template: "%s · HAM Quiz" });
     expect(metadata.description).toEqual(expect.stringContaining("quiz-show party game"));
@@ -47,7 +47,7 @@ describe("social metadata", () => {
       siteName: "HAM Quiz",
       title: "Join room BCDFG · HAM Quiz",
       description:
-        "You're invited to a HAM Quiz game. Sign in with HAM and buzz in from your phone.",
+        "You’re invited to a HAM Quiz game. Sign in with HAM and buzz in from your phone.",
       url: "https://quiz.teamham.world/r/BCDFG",
       images: [
         {

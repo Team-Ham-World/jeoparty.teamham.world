@@ -2,7 +2,7 @@ import { encode } from "uqr";
 
 /**
  * A QR code drawn as one SVG path (no images, no network). Dark modules are
- * ink on white with a 2-module quiet zone, which phone cameras need.
+ * near-black on white with a 2-module quiet zone, which phone cameras need.
  */
 export function QrCode({
   value,
@@ -29,7 +29,7 @@ export function QrCode({
       shapeRendering="crispEdges"
     >
       <rect width={size} height={size} fill="#ffffff" />
-      <path d={d} fill="#1c1a17" />
+      <path d={d} fill="#121017" />
     </svg>
   );
 }

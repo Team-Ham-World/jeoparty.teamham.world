@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 import {
-  ROOM_CODE_ALPHABET,
   ROOM_CODE_PATTERN,
   type PackSummary,
   type RoomCode,
@@ -11,18 +10,12 @@ import {
   type SessionInfo,
 } from "@/features/network/protocol";
 import { loginUrl } from "@/features/network/client/api";
+import { FitText } from "@/features/ui/fit-text";
 import { PageHeader, useAuthErrorMessage } from "@/features/ui/page-chrome";
+import { CodeField } from "./code-field";
+import { HomeFloor, useHomeFloor } from "./home-floor";
+import { HowItWorks } from "./how-it-works";
 import { OpenRooms } from "./open-rooms";
-
-/** Keep only room-code letters, uppercased: "bc d-fg" → "BCDFG". */
-export function normalizeRoomCode(input: string): string {
-  return input
-    .toUpperCase()
-    .split("")
-    .filter((ch) => ROOM_CODE_ALPHABET.includes(ch))
-    .join("")
-    .slice(0, 5);
-}
 
 export interface HomeScreenProps {
   session: SessionInfo;
@@ -52,83 +45,63 @@ export function HomeScreen({
   onSignOut,
 }: HomeScreenProps) {
   const authError = useAuthErrorMessage();
+  const [floor, takeFloor] = useHomeFloor();
   return (
-    <>
-      <PageHeader session={session} onSignOut={onSignOut} />
-      <main id="main-content" className="page home">
-        <section className="home-hero" aria-labelledby="home-title">
-          <span className="stamp stamp--red">Quiz night</span>
-          <h1 id="home-title" className="home-hero__title">
-            Pick a clue.
-            <br />
-            <span className="marker">Beat your friends</span>{" "}
-            <span className="nowrap">to the buzzer.</span>
+    <div className={`home ${session.signedIn ? "" : "home--signed-out"}`} data-seat={floor.seat}>
+      <PageHeader session={session} onSignOut={onSignOut} seat={floor.seat} />
+      <main id="main-content">
+        <HomeFloor floor={floor} onTake={takeFloor}>
+          <h1 id="home-title" className="home-title">
+            <FitText
+              key={floor.turn}
+              text="Beat your friends to the buzzer."
+              lines={4}
+              fill
+              spread
+            />
           </h1>
-          <p className="home-hero__lede">
-            One of you hosts from a laptop, the board goes up on the TV, and everyone else buzzes in
-            from their phone.
-          </p>
-        </section>
-
-        {session.signedIn ? (
-          <OpenRooms
-            rooms={openRooms}
-            error={openRoomsError}
-            onRetry={onRetryOpenRooms}
-            onClose={onCloseRoom}
-          />
-        ) : null}
-
-        {session.signedIn ? (
-          <div className="home-actions">
-            <HostCard packs={packs} packsError={packsError ?? null} onCreateGame={onCreateGame} />
-            <JoinCard onJoin={onJoin} />
-          </div>
-        ) : (
-          <section className="panel taped home-signin" aria-labelledby="signin-title">
-            <h2 id="signin-title">Sign in to host or play</h2>
-            <p className="muted">
-              HAM Quiz is for HAM friends. Sign in with your HAM account and you&apos;ll come right
-              back here.
-            </p>
-            {authError ? (
-              <p className="field__error" role="alert">
-                {authError}
-              </p>
-            ) : null}
-            <div className="row">
+          {session.signedIn ? null : (
+            <section className="home-signin" aria-labelledby="signin-title">
+              <div>
+                <h2 id="signin-title">Sign in to host or play</h2>
+                <p>
+                  HAM Quiz is for HAM friends. Sign in with your HAM account and you’ll come right
+                  back here.
+                </p>
+              </div>
+              {authError ? (
+                <p className="banner banner--bad" role="alert">
+                  {authError}
+                </p>
+              ) : null}
               <a className="btn btn--primary btn--big" href={loginUrl("/")}>
                 Sign in with HAM
               </a>
-            </div>
-          </section>
-        )}
+            </section>
+          )}
+        </HomeFloor>
 
-        <section className="home-how" aria-labelledby="how-title">
-          <h2 id="how-title" className="eyebrow">
-            How a game works
-          </h2>
-          <ol className="home-steps">
-            <li>
-              <strong>The host</strong> creates a game, picks a question pack and puts the board on
-              a TV with the display link.
-            </li>
-            <li>
-              <strong>Players (2–6)</strong> join with the 5-letter room code and use their phone as
-              a buzzer.
-            </li>
-            <li>
-              <strong>The host</strong> reads each clue, opens the buzzers and judges answers.
-              Highest score wins.
-            </li>
-          </ol>
-        </section>
+        {session.signedIn ? (
+          <div className="page home-page">
+            <OpenRooms
+              rooms={openRooms}
+              error={openRoomsError}
+              onRetry={onRetryOpenRooms}
+              onClose={onCloseRoom}
+            />
+            <div className="home-actions">
+              <JoinRow seat={floor.seat} onJoin={onJoin} />
+              <HostRow packs={packs} packsError={packsError ?? null} onCreateGame={onCreateGame} />
+            </div>
+          </div>
+        ) : null}
+        <HowItWorks seat={floor.seat} name={session.signedIn ? session.user.name : null} />
       </main>
-    </>
+    </div>
   );
 }
 
-function HostCard({
+function HostRow({
   packs,
   packsError,
   onCreateGame,
@@ -150,20 +123,25 @@ function HostCard({
     try {
       await onCreateGame(chosen || undefined);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't create the game. Try again.");
+      setError(e instanceof Error ? e.message : "Couldn’t create the game. Try again.");
       setBusy(false);
     }
   }
 
   return (
-    <section className="panel home-card home-card--host" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>Host a game</h2>
-      <p className="muted">You run the show and keep score. Hosts don&apos;t play.</p>
-      <form className="stack" onSubmit={submit}>
-        <div className="field">
+    <section className="home-host" aria-labelledby={`${id}-title`}>
+      <div>
+        <h2 id={`${id}-title`}>Host a game</h2>
+        <p className="muted">You run the show and keep score. Hosts don’t play.</p>
+      </div>
+      <form className="home-form" onSubmit={submit}>
+        <div className="home-form__label">
           <label className="field__label" htmlFor={`${id}-pack`}>
             Question pack
           </label>
+          <span className="field__hint">You can change it in the lobby too.</span>
+        </div>
+        <div className="home-host__pack">
           <select
             id={`${id}-pack`}
             className="input"
@@ -180,33 +158,30 @@ function HostCard({
               </option>
             ))}
           </select>
-          <span className="field__hint">You can change it in the lobby too.</span>
-          {packsError ? <span className="field__error">{packsError}</span> : null}
-        </div>
-        {error ? (
-          <p className="field__error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <div className="row">
           <button
             type="submit"
-            className="btn btn--primary btn--big"
+            className="btn btn--primary"
             disabled={busy}
             aria-busy={busy || undefined}
           >
             {busy ? "Creating…" : "Create game"}
           </button>
-          <Link className="btn btn--quiet" href="/packs">
-            Make your own pack
-          </Link>
         </div>
+        {packsError ? <p className="field__error">{packsError}</p> : null}
+        {error ? (
+          <p className="field__error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <Link className="btn home-form__side" href="/packs">
+          Make your own pack
+        </Link>
       </form>
     </section>
   );
 }
 
-function JoinCard({ onJoin }: { onJoin: (code: string) => void }) {
+function JoinRow({ seat, onJoin }: { seat: number; onJoin: (code: string) => void }) {
   const id = useId();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -221,38 +196,44 @@ function JoinCard({ onJoin }: { onJoin: (code: string) => void }) {
   }
 
   return (
-    <section className="panel home-card home-card--join" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`}>Join a game</h2>
-      <p className="muted">Enter the code from the big screen.</p>
-      <form className="stack" onSubmit={submit} noValidate>
-        <div className="field">
+    <section className="home-join" aria-labelledby={`${id}-title`}>
+      <div>
+        <h2 id={`${id}-title`}>Join a game</h2>
+        <p className="muted">Enter the code from the big screen.</p>
+      </div>
+      <form className="home-form" onSubmit={submit} noValidate>
+        <div className="home-form__label">
           <label className="field__label" htmlFor={`${id}-code`}>
             Room code
           </label>
-          <input
-            id={`${id}-code`}
-            className="input input--code"
-            value={code}
-            onChange={(event) => {
-              setCode(normalizeRoomCode(event.target.value));
-              setError(null);
-            }}
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
-          />
           <span id={`${id}-hint`} className="field__hint">
             5 letters, no vowels.
           </span>
-          {error ? (
-            <span id={`${id}-error`} className="field__error" role="alert">
-              {error}
-            </span>
-          ) : null}
         </div>
-        <button type="submit" className="btn btn--primary btn--big">
+        <CodeField
+          id={`${id}-code`}
+          value={code}
+          onChange={(next) => {
+            setCode(next);
+            setError(null);
+          }}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}
+        />
+        {error ? (
+          <p id={`${id}-error`} className="field__error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {/* Lights up like the buzzer, once there is a whole code to join with. */}
+        <button
+          type="submit"
+          className={`btn home-form__side ${ROOM_CODE_PATTERN.test(code) ? "on-seat" : ""}`}
+          data-seat={seat}
+        >
           Join
         </button>
       </form>

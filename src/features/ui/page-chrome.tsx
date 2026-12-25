@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import type { AuthMode, SessionInfo } from "@/features/network/protocol";
 import { loginUrl } from "@/features/network/client/api";
-import { FixtureStamp, Lockup } from "./brand";
+import { FixtureTag, Lockup } from "./brand";
 
 /** Plain words for the `auth_error` code the sign-in callback adds to the return address. */
 function authErrorMessage(code: string): string {
   if (code === "denied") return "Sign-in was cancelled.";
   if (code === "expired") return "That sign-in took too long. Try again.";
-  return "We couldn't finish signing you in. Try again.";
+  return "We couldn’t finish signing you in. Try again.";
 }
 
 /**
@@ -34,22 +34,25 @@ export function useAuthErrorMessage(): string | null {
   return message;
 }
 
-/** Top bar for the paper pages (home, packs, gates). */
+/** Top bar for the pages outside a game (home, packs, sign-in). */
 export function PageHeader({
   session,
   onSignOut,
+  seat,
   children,
 }: {
   session?: SessionInfo | null;
   onSignOut?: () => void;
+  /** Whose color the bar stands on, if anyone's. */
+  seat?: number;
   children?: ReactNode;
 }) {
   return (
-    <header className="topbar">
+    <header className={`topbar ${seat ? "on-seat" : ""}`} data-seat={seat}>
       <Lockup href="/" />
       <div className="topbar__mid">{children}</div>
       <div className="topbar__end">
-        {session?.authMode === "fixture" ? <FixtureStamp /> : null}
+        {session?.authMode === "fixture" ? <FixtureTag /> : null}
         {session?.signedIn ? (
           <>
             <Link className="btn btn--quiet btn--small" href="/packs">
@@ -71,39 +74,42 @@ export function PageHeader({
 }
 
 /**
- * Frame for a full-screen notice: loading, sign-in, errors, closed rooms.
- * On paper it draws the same top bar as the other paper pages (lockup only),
- * then a narrow column for the message. `tone="stage"` leaves the top bar out
- * for a notice drawn on the TV's ink stage.
+ * Frame for a full-screen notice: loading, sign-in, errors, closed rooms. The
+ * same top bar as the other pages (lockup only), a narrow column for the
+ * message, and the six seats along the bottom edge. Those move while we wait
+ * and are dark when something is over or went wrong.
  */
 export function NoticeShell({
   children,
   busy = false,
+  isOver = false,
   homeLink = true,
-  tone = "paper",
 }: {
   children: ReactNode;
   /** True while waiting for something; sets aria-busy on <main>. */
   busy?: boolean;
+  /** True when something ended or failed. */
+  isOver?: boolean;
   /** Link the lockup to home. Pass false where leaving would interrupt a game. */
   homeLink?: boolean;
-  tone?: "paper" | "stage";
 }) {
   return (
-    <>
-      {tone === "paper" ? (
-        <header className="topbar">
-          <Lockup href={homeLink ? "/" : undefined} />
-        </header>
-      ) : null}
-      <main
-        id="main-content"
-        className={tone === "stage" ? "notice notice--stage" : "notice"}
-        aria-busy={busy || undefined}
-      >
+    <div className="notice-page">
+      <header className="topbar">
+        <Lockup href={homeLink ? "/" : undefined} />
+      </header>
+      <main id="main-content" className="notice" aria-busy={busy || undefined}>
         {children}
       </main>
-    </>
+      <div
+        className={`notice-seats ${busy ? "notice-seats--busy" : isOver ? "notice-seats--over" : ""}`}
+        aria-hidden="true"
+      >
+        {[1, 2, 3, 4, 5, 6].map((seat) => (
+          <span key={seat} data-seat={seat} />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -128,8 +134,7 @@ export function ErrorNotice({
   onRetry?: () => void;
 }) {
   return (
-    <NoticeShell>
-      <span className="stamp stamp--ink">Hmm</span>
+    <NoticeShell isOver>
       <h1>{title}</h1>
       <p className="muted">{body}</p>
       <div className="row">
@@ -138,7 +143,7 @@ export function ErrorNotice({
             Try again
           </button>
         ) : null}
-        <Link className="btn btn--quiet" href="/">
+        <Link className={`btn ${onRetry ? "btn--quiet" : "btn--primary"}`} href="/">
           Go home
         </Link>
       </div>
@@ -146,7 +151,7 @@ export function ErrorNotice({
   );
 }
 
-/** "Sign in with HAM" card that brings you back to `returnTo` afterwards. */
+/** "Sign in with HAM" page that brings you back to `returnTo` afterwards. */
 export function SignInNotice({
   returnTo,
   authMode,
@@ -161,7 +166,6 @@ export function SignInNotice({
   const authError = useAuthErrorMessage();
   return (
     <NoticeShell>
-      <span className="stamp stamp--red">Sign in</span>
       <h1>{title}</h1>
       <p className="muted">{body}</p>
       {authError ? (
@@ -172,7 +176,7 @@ export function SignInNotice({
       <a className="btn btn--primary btn--big" href={loginUrl(returnTo)}>
         Sign in with HAM
       </a>
-      {authMode === "fixture" ? <FixtureStamp /> : null}
+      {authMode === "fixture" ? <FixtureTag /> : null}
     </NoticeShell>
   );
 }

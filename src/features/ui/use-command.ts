@@ -6,8 +6,8 @@ import type { AckError, ClientCommand } from "@/features/network/protocol";
 import { useToast } from "./toasts";
 
 const FALLBACK: Partial<Record<string, string>> = {
-  offline: "You're offline. Try again once the connection is back.",
-  timeout: "The server didn't answer in time. Check the screen, then try again.",
+  offline: "You’re offline. Try again once the connection is back.",
+  timeout: "The server didn’t answer in time. Check the screen, then try again.",
   rateLimited: "Slow down a little and try again.",
 };
 
@@ -39,7 +39,7 @@ export function useCommand<V>(connection: RoomConnection<V>) {
           toast(FALLBACK[outcome.error] ?? outcome.message);
         return outcome;
       } catch {
-        if (!options.silent) toast("That didn't send. Try again.");
+        if (!options.silent) toast("That didn’t send. Try again.");
         return null;
       } finally {
         inFlight.current = false;

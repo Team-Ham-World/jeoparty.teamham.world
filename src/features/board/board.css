@@ -1,285 +1,215 @@
-/* Board grid — shared by the TV ("stage"), the host and the phone. */
+/*
+  The board. Every size is a share of the board's own width (cqw), so the TV,
+  the host's laptop and a tablet share these rules. `--value` and `--title` are
+  the largest type each one allows, `--title-least` the smallest a title gets,
+  and words of more than `--long` letters get narrower ones.
+  On a phone there is no room for the columns, so there the board is turned on
+  its side: see the end of this file.
 
+  Set by BoardGrid: --cols, --rows, --len (letters of the longest value) and
+  --letters (of the longest one in every row together), per category --chars
+  (title length) and --word (its longest word), and per cell --wide (how wide
+  its letters are).
+*/
 @layer components {
   .board {
-    --board-gap: 0.5rem;
+    --gap: 10px;
+    --title: var(--fs-md);
+    --title-least: var(--fs-xs);
+    --long: 12;
+    --value: var(--fs-2xl);
+    --col: calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols));
+    container: board / inline-size;
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .board__grid {
     display: grid;
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    grid-template-rows: auto repeat(var(--rows), minmax(0, 1fr));
-    gap: var(--board-gap);
+    grid-template-rows: auto repeat(var(--rows), minmax(var(--cell, 0), 1fr));
+    gap: var(--gap);
     min-width: 0;
+    min-height: 0;
   }
 
   .board__col {
     display: grid;
     grid-row: 1 / -1;
     grid-template-rows: subgrid;
-    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Only a group on a phone; elsewhere the values are cells of the grid. */
+  .board__values {
+    display: contents;
   }
 
   .board__cat {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    min-width: 0;
-    text-align: center;
-    font-family: var(--font-display);
+    align-self: end;
+    padding: 0 0.3em 0.3em calc(var(--col) * 0.075);
+    /* A long title shrinks. A long word gets narrower letters, and shrinks if
+       that isn't enough (a letter is about 0.6em wide). */
+    --narrow: clamp(0.625, 1 - (var(--word) - var(--long)) * 0.06, 1);
+    font-size: max(
+      var(--title-least),
+      min(
+        var(--title),
+        calc(var(--title) * 44 / var(--chars)),
+        calc(var(--col) * 0.92 / (var(--word) * 0.6 * var(--narrow) + 0.3))
+      )
+    );
     font-weight: 800;
+    font-stretch: calc(var(--narrow) * 100%);
     line-height: 1.05;
-    letter-spacing: -0.01em;
-    /* Wrap between words; break a word only when it can't fit its column.
-       Browsers don't hyphenate capitalised words, so hyphens: auto only
-       helps lowercase ones ("hard-ware"). */
-    overflow-wrap: break-word;
-    hyphens: auto;
-    text-wrap: balance;
-  }
-
-  /* The title is a flex item: let it shrink so long words wrap, not spill. */
-  .board__cat > span {
-    min-width: 0;
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
   }
 
   .board__cell {
     position: relative;
-    display: grid;
-    place-items: center;
-    align-content: center;
+    display: flex;
+    align-items: center;
     min-width: 0;
-    min-height: 0;
-    padding: 0.25rem;
-    font: inherit;
-    color: var(--ink);
-    border-radius: var(--radius);
-  }
-
-  .board__value {
-    font-family: var(--font-display);
-    font-weight: 800;
+    padding: 0 calc(var(--col) * 0.075);
+    font-size: min(var(--value), calc(var(--col) * 0.86 / (var(--len) * 0.7)));
+    font-weight: 900;
+    font-stretch: var(--wide);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.03em;
     line-height: 1;
-  }
-
-  .board__done,
-  .board__now {
-    font-size: 0.7em;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  .board__hot {
-    position: absolute;
-    top: -0.35rem;
-    right: -0.35rem;
-    padding: 0 0.3rem;
-    font-size: var(--fs-2xs);
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: -0.012em;
+    text-align: left;
     color: var(--ink);
-    background: var(--hot);
-    border: 1.5px solid var(--ink);
-    transform: rotate(4deg);
+    background: var(--well);
+    border: 0;
+    border-radius: calc(var(--col) * 0.06);
   }
 
-  /* ------------------------------------------------------------ TV stage */
-  .board--stage {
-    --board-gap: 0.45em;
-    height: 100%;
+  .board__cell--completed {
+    background: none;
   }
 
-  .board--stage .board__cat {
-    padding: 0.45em 0.4em 0.5em;
-    font-size: 0.92em;
-    color: var(--ink);
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    box-shadow: 0.12em 0.12em 0 var(--red);
+  .board__cell--completed .board__value {
+    visibility: hidden;
   }
 
-  .board--stage .board__col:nth-child(odd) .board__cat {
-    transform: rotate(-0.8deg);
+  @container board (max-width: 48rem) {
+    .board__grid {
+      --long: 9;
+    }
   }
 
-  .board--stage .board__col:nth-child(even) .board__cat {
-    transform: rotate(0.7deg);
-  }
-
-  .board--stage .board__cell--available,
-  .board--stage .board__cell--active {
-    background: var(--paper);
-    border: 2px solid var(--ink);
-    box-shadow: 0.14em 0.14em 0 #000;
-  }
-
-  .board--stage .board__value {
-    font-size: 2.05em;
-  }
-
-  .board--stage .board__cell--active {
-    color: var(--surface);
-    background: var(--blue);
-    outline: 0.18em solid var(--stage-text);
-    outline-offset: 0.12em;
-    transform: scale(1.04);
-    z-index: 1;
-  }
-
-  .board--stage .board__cell--active .board__now {
-    position: absolute;
-    bottom: 0.25em;
-    font-size: 0.55em;
-  }
-
-  /* Played: a dashed outline and the value struck through say "done" from
-     across the room; the word itself stays for screen readers only. */
-  .board--stage .board__cell--completed {
-    color: var(--stage-faint);
-    background: transparent;
-    border: 2px dashed var(--muted);
-  }
-
-  .board--stage .board__cell--completed .board__value {
-    font-size: 1.1em;
-    text-decoration: line-through;
-    text-decoration-thickness: 0.08em;
-  }
-
-  .board--stage .board__done {
+  /* A category that is finished has no row to keep. */
+  .board--phone .board__col:not(:has(.board__cell--available, .board__cell--active)) {
     display: none;
   }
 
-  /* ---------------------------------------------------------------- host */
-  .board--host {
-    --board-gap: 0.4rem;
-    font-size: var(--fs-md);
+  /* A player's phone: only to read, so nothing may look like a button. A table
+     with a category per row, its values after its name. Where that would leave
+     the name less than 5rem, the values go below it. */
+  .board--phone {
+    --gap: 0.7rem;
   }
 
-  .board--host .board__cat {
-    padding: 0.3rem 0.2rem 0.45rem;
-    font-size: var(--fs-sm);
-    border-bottom: 3px solid var(--ink);
+  .board--phone .board__grid {
+    display: block;
   }
 
-  .board--host .board__cell {
-    min-height: 3.25rem;
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    box-shadow: var(--shadow-sm);
+  .board--phone .board__col {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem var(--gap);
+    padding-block: 0.65rem;
+    border-top: 2px solid var(--line);
   }
 
-  /* Shrinks on a phone so "1,000" stays inside a 54 px cell. */
-  .board--host .board__value {
-    font-size: clamp(var(--fs-sm), 3.6vw, var(--fs-xl));
+  .board--phone .board__cat {
+    flex: 1000 1 5rem; /* all the room that is left */
+    align-self: center;
+    padding: 0;
+    font-size: max(var(--fs-xs), min(var(--fs-md), calc(var(--fs-md) * 40 / var(--chars))));
+    font-stretch: 94%;
+    font-weight: 750;
+    line-height: 1.15;
   }
 
-  .board--host button.board__cell {
-    cursor: pointer;
-    transition:
-      transform 80ms var(--ease),
-      box-shadow 80ms var(--ease);
+  .board--phone .board__values {
+    display: flex;
+    flex: 1 0 auto;
+    justify-content: space-between;
+    column-gap: var(--gap);
   }
 
-  .board--host button.board__cell:hover:not(:disabled) {
-    color: var(--surface);
-    background: var(--blue);
+  /* Long values get narrower letters, and shrink if that isn't enough. */
+  .board--phone .board__cell {
+    display: grid;
+    justify-items: end;
+    padding: 0;
+    font-size: clamp(
+      var(--fs-xs),
+      calc((100cqw - var(--rows) * var(--gap)) / (var(--letters) * 0.5)),
+      var(--fs-lg)
+    );
+    font-stretch: calc(40% + var(--wide) / 2 - max(0, var(--letters) - 25) * 2%);
+    background: none;
+    border-radius: 0;
   }
 
-  .board--host button.board__cell:active:not(:disabled) {
-    transform: translate(2px, 2px);
-    box-shadow: none;
+  /* As wide as the longest value in this row of the board, so they line up. */
+  .board--phone .board__cell::before {
+    content: attr(data-longest);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
 
-  .board--host button.board__cell:disabled {
-    cursor: not-allowed;
-    color: var(--muted);
-  }
+  /* No room for the columns on the host's screen: a category per row as well,
+     with its buttons below its name. The TV never does this. */
+  @container board (max-width: 36rem) {
+    .board--host .board__grid {
+      --turned: 1; /* tells BoardGrid's arrow keys */
+      --gap: 6px;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      row-gap: 1rem;
+    }
 
-  .board--host .board__cell--wager {
-    background: var(--hot-tint);
-  }
+    .board--host .board__col {
+      /* All the values side by side, unless they are too long for that. */
+      --col: calc((100cqw - (var(--rows) - 1) * var(--gap)) / var(--rows) - 1px);
+      grid-row: auto;
+      grid-template-rows: none;
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(max(var(--col), calc(var(--len) * 0.6rem)), 1fr)
+      );
+      gap: 0.4rem var(--gap);
+    }
 
-  .board--host .board__cell--active {
-    color: var(--surface);
-    background: var(--blue);
-  }
-
-  .board--host .board__cell--completed {
-    color: var(--muted);
-    background: transparent;
-    border-style: dashed;
-    border-color: var(--rule);
-    box-shadow: none;
-  }
-
-  .board--host .board__cell--completed .board__value {
-    display: none;
-  }
-
-  /* Hosting from a phone: six columns in about 360 px. */
-  @media (max-width: 480px) {
-    .board--host {
-      --board-gap: 0.25rem;
+    .board--host .board__col:not(:has(.board__cell--available, .board__cell--active)) {
+      display: none;
     }
 
     .board--host .board__cat {
-      padding-inline: 0;
-      font-size: var(--fs-2xs);
-      line-height: 1.15;
-      letter-spacing: -0.03em;
+      grid-column: 1 / -1;
+      padding: 0;
+      font-size: var(--fs-md);
+      font-stretch: 100%;
     }
 
     .board--host .board__cell {
-      min-height: 2.75rem;
-      padding: 0.1rem;
+      container-type: inline-size;
+      justify-content: center;
+      height: 2.75rem;
+      padding: 0;
+      font-stretch: calc(44% + var(--wide) / 2);
+      border-radius: 12px;
     }
-  }
 
-  /* --------------------------------------------------------------- phone */
-  .board--phone {
-    --board-gap: 0.25rem;
-    font-size: var(--fs-sm);
-  }
-
-  /* Tighter tracking lets most 8-letter words ("Midnight") fit a 51 px
-     column at 360 px instead of breaking. */
-  .board--phone .board__cat {
-    padding-bottom: 0.25rem;
-    font-size: var(--fs-2xs);
-    line-height: 1.15;
-    letter-spacing: -0.03em;
-    border-bottom: 2px solid var(--ink);
-  }
-
-  .board--phone .board__cell {
-    min-height: 2.4rem;
-    padding: 0.1rem;
-    background: var(--surface);
-    border: 1.5px solid var(--ink);
-  }
-
-  .board--phone .board__value {
-    font-size: clamp(var(--fs-2xs), 3.6vw, var(--fs-md));
-  }
-
-  .board--phone .board__cell--active {
-    color: var(--surface);
-    background: var(--blue);
-  }
-
-  /* A played cell is an empty dashed slot; screen readers still hear "done". */
-  .board--phone .board__cell--active .board__now,
-  .board--phone .board__cell--completed .board__value,
-  .board--phone .board__done {
-    display: none;
-  }
-
-  .board--phone .board__cell--completed {
-    color: var(--muted);
-    background: transparent;
-    border-style: dashed;
-    border-color: var(--rule);
+    .board--host .board__value {
+      font-size: min(var(--fs-lg), calc(81cqw / (var(--len) * 0.62)));
+    }
   }
 }
