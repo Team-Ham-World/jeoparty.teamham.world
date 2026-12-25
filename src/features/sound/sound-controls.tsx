@@ -25,14 +25,31 @@ export function SoundControls({
   const player = useRef<SoundPlayer | null>(null);
   const [open, setOpen] = useState(false);
   const [channels, setChannels] = useState(silent);
+  const [interrupted, setInterrupted] = useState(false);
   const [volume, setVolume] = useState(75);
   const id = useId();
-  const live = !stale && !view.paused;
+  const live = !stale && !view.paused && !interrupted;
   const music = live && channels.music === "on";
   const effects = live && channels.effects === "on";
-  const audible = (channels.music === "on" || channels.effects === "on") && volume > 0;
+  const enabled = (channels.music === "on" || channels.effects === "on") && volume > 0;
+  const audible = enabled && !interrupted;
 
   useEffect(() => () => player.current?.close(), []);
+
+  useEffect(() => {
+    if (!interrupted || !enabled) return;
+    function recover() {
+      if (!document.hidden) player.current?.resume();
+    }
+    document.addEventListener("visibilitychange", recover);
+    document.addEventListener("click", recover);
+    document.addEventListener("keydown", recover);
+    return () => {
+      document.removeEventListener("visibilitychange", recover);
+      document.removeEventListener("click", recover);
+      document.removeEventListener("keydown", recover);
+    };
+  }, [interrupted, enabled]);
 
   async function toggle(channel: Channel, checked: boolean) {
     setChannels((old) => ({ ...old, [channel]: checked ? "loading" : "off" }));
@@ -42,7 +59,7 @@ export function SoundControls({
     }
     let result: Switch;
     try {
-      player.current ??= new SoundPlayer(volume);
+      player.current ??= new SoundPlayer(volume, setInterrupted);
       if (!(await player.current.enable(channel))) return;
       result = "on";
     } catch {
@@ -84,7 +101,8 @@ export function SoundControls({
     if (!theme || !audio) return;
     playTheme();
     return () => {
-      position.current = audio.stop("music", "the-floor-is-yours");
+      const stoppedAt = audio.stop("music", "the-floor-is-yours");
+      if (stoppedAt !== null) position.current = stoppedAt;
     };
   }, [music, theme, deadline]);
 
@@ -146,7 +164,7 @@ export function SoundControls({
         type="button"
         className="btn btn--small sound-button"
         aria-haspopup="dialog"
-        aria-label={audible ? "Sound, on" : "Sound, off"}
+        aria-label={!enabled ? "Sound, off" : interrupted ? "Sound, interrupted" : "Sound, on"}
         onClick={() => setOpen(true)}
       >
         <Icon name={audible ? "speaker" : "muted"} />
@@ -155,7 +173,11 @@ export function SoundControls({
       <Dialog
         open={open}
         title="Sound on this screen"
-        description="For clear sound, use just one set of speakers."
+        description={
+          enabled && interrupted
+            ? "Your browser paused audio. Tap or press a key to resume."
+            : "For clear sound, use just one set of speakers."
+        }
         className="sound-dialog"
         onClose={() => setOpen(false)}
         footer={

@@ -17,6 +17,11 @@ const request = vi.fn(async (url: string) => ({ ok: true, arrayBuffer: async () 
 let audioTime: number;
 class Speakers {
   state = "running";
+  onstatechange: (() => void) | null = null;
+  changeState(state: string) {
+    this.state = state;
+    this.onstatechange?.();
+  }
   get currentTime() {
     return audioTime;
   }
@@ -49,12 +54,14 @@ class Speakers {
   }
 }
 
+const audioContext = vi.fn(Speakers);
+
 beforeEach(() => {
   audioTime = 10;
   vi.clearAllMocks();
   vi.useFakeTimers();
   vi.setSystemTime(FIXTURE_NOW - 500);
-  vi.stubGlobal("AudioContext", Speakers);
+  vi.stubGlobal("AudioContext", audioContext);
   vi.stubGlobal("fetch", request);
 });
 afterEach(() => {
@@ -191,6 +198,35 @@ describe("local sound", () => {
     expect(screen.getByRole("button", { name: "Test buzzer" })).toBeEnabled();
     expect(start).toHaveBeenCalledOnce();
     expect(stop).not.toHaveBeenCalled();
+  });
+
+  it("leaves a finished lobby theme silent across repeated reconnects", async () => {
+    const lobby = displayFixture("lobby");
+    const { rerender } = render(tv(lobby));
+    settings();
+    await toggle("Music");
+    audioTime += 46;
+    rerender(tv(lobby, true));
+    rerender(tv(lobby));
+    rerender(tv(lobby, true));
+    rerender(tv(lobby));
+    expect(start).toHaveBeenCalledOnce();
+  });
+
+  it("recovers interrupted speakers and resyncs music to the remaining final time", async () => {
+    render(tv(displayFixture("finalAnswering")));
+    settings();
+    await toggle("Music");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    const speakers = audioContext.mock.instances[0];
+    act(() => speakers.changeState("interrupted"));
+    expect(stop).toHaveBeenCalledWith();
+    vi.setSystemTime(Date.now() + 5000);
+    fireEvent.click(screen.getByRole("button", { name: "Sound, interrupted" }));
+    expect(resume).toHaveBeenCalledTimes(2);
+    act(() => speakers.changeState("running"));
+    expect(start).toHaveBeenLastCalledWith("/audio/the-floor-is-yours.mp3", 10, 16);
+    expect(screen.getByRole("button", { name: "Sound, on" })).toBeVisible();
   });
 
   it("stays muted if switched off during loading", async () => {

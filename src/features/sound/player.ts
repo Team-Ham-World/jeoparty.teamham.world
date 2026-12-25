@@ -17,9 +17,16 @@ export class SoundPlayer {
   private readonly playing: Partial<Record<Channel, Playing>> = {};
   private readonly loading: Partial<Record<Channel, AbortController>> = {};
 
-  constructor(volume: number) {
+  constructor(volume: number, onInterrupted: (interrupted: boolean) => void) {
     this.master.gain.value = volume / 100;
     this.master.connect(this.context.destination);
+    this.context.onstatechange = () => onInterrupted(this.context.state !== "running");
+  }
+
+  /** A browser can require a fresh user gesture after an interruption.
+   * Leave the interrupted indicator in place until a state change confirms recovery. */
+  resume() {
+    void this.context.resume().catch(() => {});
   }
 
   /** Returns false if the user cancelled this attempt. A real error is
@@ -91,14 +98,14 @@ export class SoundPlayer {
 
   /** Cancel a scheduled start or fade a playing clip without a click. The
    * returned position lets an untimed theme resume where it left off. */
-  stop(channel: Channel, only?: Clip): number {
+  stop(channel: Channel, only?: Clip): number | null {
     const track = this.playing[channel];
-    if (!track || (only && track.clip !== only)) return 0;
+    if (!track || (only && track.clip !== only)) return null;
     delete this.playing[channel];
     const now = this.context.currentTime;
-    if (track.start > now) {
+    if (track.start > now || this.context.state !== "running") {
       track.source.stop();
-      return 0;
+      return track.offset + Math.max(0, now - track.start);
     }
     track.gain.gain.cancelScheduledValues(now);
     track.gain.gain.setTargetAtTime(0, now, 0.012);
@@ -107,6 +114,7 @@ export class SoundPlayer {
   }
 
   close() {
+    this.context.onstatechange = null;
     this.cancelLoad("music");
     this.cancelLoad("effects");
     void this.context.close();
