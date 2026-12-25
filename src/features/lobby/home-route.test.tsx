@@ -104,7 +104,7 @@ describe("your open rooms", () => {
     await openHome();
     await confirmClose("BCDFG");
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Couldn't close room BCDFG. Server trouble.",
+      "Couldn’t close room BCDFG. Server trouble.",
     );
     expect(within(panel()!).getByText("BCDFG")).toBeVisible();
   });

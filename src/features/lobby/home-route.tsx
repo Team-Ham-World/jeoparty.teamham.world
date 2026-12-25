@@ -63,7 +63,7 @@ export function HomeRoute() {
   if (session.status === "error")
     return (
       <ErrorNotice
-        title="Can't reach the quiz server"
+        title="Can’t reach the quiz server"
         body={session.message}
         onRetry={session.reload}
       />

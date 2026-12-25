@@ -1,134 +1,159 @@
 @import "tailwindcss";
 
 /*
-  HAM Quiz design system — HAM System A "Cut & Paste".
+  HAM Quiz design system: "The Floor".
 
-  Layout concept: paper slips cut out and pasted onto paper (phone, host,
-  editor) or onto an ink stage (the TV). Hard offset shadows instead of soft
-  blur, near-zero corners, rubber stamps for state, and one red marker stroke
-  per screen at most.
+  One rule: a color is a person. Everything else is dark ink and pale type.
+  Each player gets one of six seat colors for the whole game, and whoever has
+  the floor owns the screen: the TV, their phone and the host's judging area
+  fill with their color. When nobody has the floor, the room is dark.
+
+  How color works in the CSS:
+  - `data-seat="1"` to `"6"` (see ui/seat.ts) says who something belongs to.
+    It only makes that seat's colors available; it paints nothing.
+  - `.on-seat` paints the element in its seat's color.
+  - Everything drawn inside reads four words that follow the surface it is on:
+    --field (what we are standing on), --ink (text), --soft (quieter text) and
+    --well (a step into the surface: buttons, cells, inputs).
+
+  One typeface, Georama, whose width can be anything from condensed to very
+  wide. Big words use that to fill their line edge to edge (ui/fit-text.tsx).
 
   Every color is a token below. src/features/ui/contrast.test.ts reads this
   block and checks the WCAG contrast of every text/background pair we use.
-  Rules: decorative red never carries text or meaning; interactive blue is for
-  things you can press; state always has a word next to its color.
 
   Feature styles live beside their screens (player.css, host.css, …) and are
   imported once in layout.tsx.
 */
 
 :root {
-  /* Brand (BRAND.md §2) */
-  --paper: #f6f1e5;
-  --surface: #fffdf6;
-  --ink: #1c1a17;
-  --muted: #5c5648;
-  --red: #d93625; /* decorative only: stamps, marker strokes, big display shapes */
-  --blue: #1d4ed8; /* interactive: buttons, links, focus, selection */
+  /* The room */
+  --dark: #121017; /* the open floor: every page starts here */
+  --raise: #1e1b26; /* panels, dialogs, the unlit buzzer */
+  --lift: #2a2633; /* buttons and sunken rows */
+  --line: #3a3547; /* hairlines, buttons on panels */
+  --edge: #847d99; /* outlines that must be seen: inputs, switches */
+  --paper: #f7f5ff; /* text, and the one main button */
+  --press: #e4dff5; /* paper while hovered or pressed */
+  --dim: #b9b3cc; /* quieter text */
+  --paper-dim: #5b556e; /* quieter text on paper */
+  --alert: #ff9b87; /* errors and "are you sure"; always with words */
+  --paper-alert: #b42318; /* errors on paper */
 
-  /* Game accents */
-  --blue-tint: #dce5fb; /* selected / hover fill behind ink or blue text */
-  --good: #1e6b3a; /* "Correct" text and fills (always paired with the word) */
-  --good-tint: #ddefd9;
-  --bad: #a4271b; /* "Incorrect" text and fills (always paired with the word) */
-  --bad-tint: #f8dcd5;
-  --hot: #f4a6b8; /* ham-pink highlighter for wager clues ("Hot HAM!") */
-  --highlight: #fce38a; /* yellow highlighter for warnings and "you" */
-  --shade: #e9e1cf; /* pressed / sunken paper */
-  --rule: #cfc5ae; /* hairlines; decorative, never text */
-  --hot-tint: #fde4ea; /* host only: hidden wager cells on the host board */
+  /*
+    The six seats. For each: the color, the text on it, a well (a step into
+    it), quieter text on it, and a low version for someone who is out of this
+    clue (paper text goes on that one).
+  */
+  --seat-1: #ffbf1f; /* marigold */
+  --seat-1-ink: #2a1600;
+  --seat-1-well: #dea419;
+  --seat-1-soft: #533602;
+  --seat-1-low: #614c2b;
+  --seat-2: #3730ff; /* indigo */
+  --seat-2-ink: #f7f5ff;
+  --seat-2-well: #475aff;
+  --seat-2-soft: #ced8ff;
+  --seat-2-low: #1d2466;
+  --seat-3: #ff9acb; /* pink */
+  --seat-3-ink: #3a0020;
+  --seat-3-well: #e183b0;
+  --seat-3-soft: #622041;
+  --seat-3-low: #624054;
+  --seat-4: #ff4f22; /* vermilion */
+  --seat-4-ink: #2a0700;
+  --seat-4-well: #ea481e;
+  --seat-4-soft: #4b1202;
+  --seat-4-low: #632b25;
+  --seat-5: #00b57f; /* emerald */
+  --seat-5-ink: #001f14;
+  --seat-5-well: #00a171;
+  --seat-5-soft: #003725;
+  --seat-5-low: #21493c;
+  --seat-6: #cdb8ff; /* lilac */
+  --seat-6-ink: #1d0b45;
+  --seat-6-well: #b19ee3;
+  --seat-6-soft: #3e2f6b;
+  --seat-6-low: #514965;
 
-  /* Hover shades of the filled buttons */
-  --blue-press: #173fb0;
-  --good-press: #17562e;
-  --bad-press: #8a1f15;
+  /* The surface we are on; the open floor to begin with. */
+  --field: var(--dark);
+  --ink: var(--paper);
+  --soft: var(--dim);
+  --well: var(--lift);
+  --warn: var(--alert);
 
-  /* Masking tape on a few hero slips (decorative) */
-  --tape: #e6d8b0b8;
-  --tape-edge: #b9a87a;
+  /*
+    Type. One ladder of sizes, each about 1.2 times the one below; only words
+    that are fitted to their box (ui/fit-text.tsx) have sizes of their own.
 
-  /* TV stage (ink) */
-  --stage: #1c1a17;
-  --stage-raise: #2b2824;
-  --stage-text: #f6f1e5;
-  --stage-muted: #b9b09c;
-  --stage-faint: #a39a86;
-  --stage-blue: #8eaeff;
-  --stage-good: #9dd9ae;
-  --stage-bad: #ff9a8a;
-
-  /* Type */
-  --font-display:
-    "Bricolage Grotesque Variable", "Bricolage Fallback", system-ui, "Arial Black", sans-serif;
-  --font-body: "Atkinson Hyperlegible", "Atkinson Fallback", Verdana, system-ui, sans-serif;
-  --fs-2xs: 0.75rem; /* floor for tags and labels inside dense board cells and rows */
+    Heavy letters set narrow have hardly any space between them, so the
+    spacing depends on the width: about -0.01em up to 84%, -0.015em around
+    100%, -0.02em from 110%. Numbers can be 0.01em tighter.
+  */
+  --font: "Georama Variable", "Georama Fallback", system-ui, sans-serif;
   --fs-xs: 0.8125rem;
-  --fs-sm: 0.875rem;
+  --fs-sm: 0.9375rem;
   --fs-md: 1rem;
-  --fs-lg: 1.125rem;
-  --fs-xl: 1.375rem;
+  --fs-lg: 1.1875rem;
+  --fs-xl: 1.4375rem;
   --fs-2xl: 1.75rem;
-  --fs-3xl: 2.25rem;
-  --fs-4xl: 3rem;
+  --fs-3xl: 2.125rem;
+  --fs-4xl: 2.5rem;
+  --fs-5xl: 3rem;
+  --fs-6xl: 3.75rem;
+  --fs-7xl: 4.5rem;
+  --fs-8xl: 5.5rem;
 
-  /* Shape */
-  --radius: 2px;
-  --shadow: 4px 4px 0 var(--ink);
-  --shadow-sm: 2px 2px 0 var(--ink);
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
-  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  /* Shape: controls, cards, big fields */
+  --r-sm: 12px;
+  --r-md: 18px;
+  --r-lg: 26px;
 
-  /* Hand-drawn red marker stroke used under one heading per screen. */
-  --marker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8c30-5 62-6 96-3s70 2 100-4' fill='none' stroke='%23d93625' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E");
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --gutter: clamp(16px, 2.2vw, 26px); /* the page's side margins */
+  --gutter-l: max(var(--gutter), env(safe-area-inset-left, 0px));
+  --gutter-r: max(var(--gutter), env(safe-area-inset-right, 0px));
 
-  color-scheme: light;
+  color-scheme: dark;
 }
 
-/* Fallback faces matched to the bundled fonts' metrics, so text doesn't jump
-   while the real fonts load (same values as the sibling Pusoy app). */
+/* The same metrics as Georama, so text doesn't jump while the font loads. */
 @font-face {
-  font-family: "Bricolage Fallback";
+  font-family: "Georama Fallback";
+  src: local("Arial");
+  font-weight: 100 600;
+  size-adjust: 98.9%;
+  ascent-override: 97.9%;
+  descent-override: 22.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Georama Fallback";
   src: local("Arial Bold");
-  font-weight: 200 800;
-  size-adjust: 99.84%;
-  ascent-override: 93.15%;
-  descent-override: 27.04%;
-  line-gap-override: 0%;
-}
-@font-face {
-  font-family: "Atkinson Fallback";
-  src: local("Verdana");
-  font-weight: 400;
-  size-adjust: 86.15%;
-  ascent-override: 110.28%;
-  descent-override: 33.66%;
-  line-gap-override: 0%;
-}
-@font-face {
-  font-family: "Atkinson Fallback";
-  src: local("Verdana Bold");
-  font-weight: 700;
-  size-adjust: 84.55%;
-  ascent-override: 112.36%;
-  descent-override: 34.3%;
+  font-weight: 601 900;
+  size-adjust: 98.3%;
+  ascent-override: 98.5%;
+  descent-override: 23%;
   line-gap-override: 0%;
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    background: var(--paper);
+    background: var(--dark);
+    scrollbar-color: var(--edge) transparent;
   }
 
   body {
     min-height: 100dvh;
     margin: 0;
-    font-family: var(--font-body);
+    font-family: var(--font);
     font-size: var(--fs-md);
-    line-height: 1.5;
+    font-weight: 500;
+    line-height: 1.45;
     color: var(--ink);
-    background: var(--paper);
+    background: var(--dark);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -136,19 +161,14 @@
   h2,
   h3 {
     margin: 0;
-    line-height: 1.12;
+    font-weight: 850;
+    line-height: 1.05;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
 
-  h1,
-  h2 {
-    font-family: var(--font-display);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-  }
-
   h1 {
-    font-size: var(--fs-3xl);
+    font-size: var(--fs-4xl);
   }
 
   h2 {
@@ -156,8 +176,12 @@
   }
 
   h3 {
-    font-size: var(--fs-md);
-    font-weight: 700;
+    font-size: var(--fs-lg);
+  }
+
+  strong,
+  b {
+    font-weight: 800;
   }
 
   p {
@@ -172,10 +196,10 @@
   }
 
   a {
-    color: var(--blue);
+    color: inherit;
     text-decoration: underline;
     text-decoration-thickness: 2px;
-    text-underline-offset: 3px;
+    text-underline-offset: 0.2em;
   }
 
   button,
@@ -184,6 +208,7 @@
   textarea {
     font: inherit;
     color: inherit;
+    letter-spacing: inherit;
   }
 
   button,
@@ -195,33 +220,114 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--blue);
+    outline: 3px solid var(--ink);
     outline-offset: 3px;
   }
 
+  /* A key you can press instead: a small cap in the button's own color. */
   kbd {
     display: inline-block;
-    min-width: 1.5em;
-    padding: 0 0.35em;
-    font-family: var(--font-body);
+    min-width: 1.7em;
+    padding: 0 0.4em;
+    font: inherit;
     font-size: 0.75em;
-    font-weight: 700;
-    line-height: 1.5;
+    font-weight: 750;
+    line-height: 1.7;
     text-align: center;
-    color: inherit;
-    border: 1.5px solid currentColor;
-    border-bottom-width: 3px;
-    border-radius: var(--radius);
-    opacity: 0.85;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    border-radius: 0.45em;
   }
 
   ::selection {
-    background: var(--highlight);
-    color: var(--ink);
+    background: var(--paper);
+    color: var(--dark);
   }
 }
 
 @layer components {
+  /* ------------------------------------------------------------------ seats */
+  [data-seat="1"] {
+    --seat: var(--seat-1);
+    --seat-ink: var(--seat-1-ink);
+    --seat-well: var(--seat-1-well);
+    --seat-soft: var(--seat-1-soft);
+    --seat-low: var(--seat-1-low);
+  }
+
+  [data-seat="2"] {
+    --seat: var(--seat-2);
+    --seat-ink: var(--seat-2-ink);
+    --seat-well: var(--seat-2-well);
+    --seat-soft: var(--seat-2-soft);
+    --seat-low: var(--seat-2-low);
+  }
+
+  [data-seat="3"] {
+    --seat: var(--seat-3);
+    --seat-ink: var(--seat-3-ink);
+    --seat-well: var(--seat-3-well);
+    --seat-soft: var(--seat-3-soft);
+    --seat-low: var(--seat-3-low);
+  }
+
+  [data-seat="4"] {
+    --seat: var(--seat-4);
+    --seat-ink: var(--seat-4-ink);
+    --seat-well: var(--seat-4-well);
+    --seat-soft: var(--seat-4-soft);
+    --seat-low: var(--seat-4-low);
+  }
+
+  [data-seat="5"] {
+    --seat: var(--seat-5);
+    --seat-ink: var(--seat-5-ink);
+    --seat-well: var(--seat-5-well);
+    --seat-soft: var(--seat-5-soft);
+    --seat-low: var(--seat-5-low);
+  }
+
+  [data-seat="6"] {
+    --seat: var(--seat-6);
+    --seat-ink: var(--seat-6-ink);
+    --seat-well: var(--seat-6-well);
+    --seat-soft: var(--seat-6-soft);
+    --seat-low: var(--seat-6-low);
+  }
+
+  .on-seat[data-seat] {
+    --field: var(--seat);
+    --ink: var(--seat-ink);
+    --soft: var(--seat-soft);
+    --well: var(--seat-well);
+    --warn: var(--seat-ink);
+    --line: var(--seat-well);
+    --edge: var(--seat-ink);
+    color: var(--ink);
+    background: var(--field);
+  }
+
+  /* Out of this clue, away, or still to come: the low version of their color. */
+  .on-seat.is-low[data-seat] {
+    --field: var(--seat-low);
+    --ink: var(--paper);
+    --soft: var(--paper);
+    --well: color-mix(in oklab, var(--seat-low), var(--dark) 30%);
+    --line: var(--well);
+    --edge: var(--paper);
+  }
+
+  /* White, for what the room has to notice: the room code, a pause. */
+  .on-paper {
+    --field: var(--paper);
+    --ink: var(--dark);
+    --soft: var(--paper-dim);
+    --well: var(--press);
+    --line: var(--press);
+    --warn: var(--paper-alert);
+    color: var(--ink);
+    background: var(--field);
+  }
+
   /* ---------------------------------------------------------------- helpers */
   .sr-only {
     position: absolute !important;
@@ -241,9 +347,10 @@
     left: var(--gutter-l);
     z-index: 100;
     padding: 0.6rem 1rem;
-    font-weight: 700;
-    color: var(--surface);
-    background: var(--ink);
+    font-weight: 750;
+    color: var(--dark);
+    background: var(--paper);
+    border-radius: var(--r-sm);
     text-decoration: none;
   }
 
@@ -252,20 +359,7 @@
   }
 
   .muted {
-    color: var(--muted);
-  }
-
-  .eyebrow {
-    font-size: var(--fs-xs);
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .marker {
-    padding-bottom: 0.2em;
-    background: var(--marker) no-repeat left bottom / 100% 0.32em;
+    color: var(--soft);
   }
 
   .name {
@@ -286,6 +380,7 @@
 
   .stack {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
     align-content: start;
   }
@@ -294,40 +389,147 @@
     gap: 0.5rem;
   }
 
-  /* A stamp is a small label, never a full-width bar. */
-  .stack > .stamp {
-    justify-self: start;
+  .icon {
+    width: 1.1em;
+    height: 1.1em;
+    flex: none;
   }
 
-  .stack.pl-center > .stamp {
-    justify-self: center;
+  /* --------------------------------------------------------- type that fits */
+  /* `--track` is the letter spacing. Set it on the box instead of
+     `letter-spacing`: the text inside is smaller than the box says, and
+     inherited spacing would keep the box's size. In `.fit` it follows the width
+     of the letters (see fit-text.tsx). */
+  .fit {
+    position: relative;
+    display: block;
+    min-width: 0;
+    font-weight: 900;
+    line-height: 0.8;
+    text-rendering: geometricPrecision; /* no rounding of letter widths */
   }
 
-  /* ----------------------------------------------------------------- brand */
+  .fit--fill {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    min-height: 0;
+  }
+
+  /* `--fit` is the size that fits, as a share of the box's own. */
+  .fit__line {
+    position: relative;
+    display: block;
+    width: max-content;
+    font-size: var(--fit, 1em);
+    letter-spacing: var(--track, -0.01em);
+    white-space: pre;
+  }
+
+  .fit__after {
+    position: absolute;
+    bottom: 0;
+    left: 100%;
+  }
+
+  .fit__probe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    letter-spacing: var(--track, -0.01em);
+    white-space: pre;
+  }
+
+  /* With high-contrast colors, the browser puts a plate behind every line of
+     text. Big words stand so close together that it would cover the line above. */
+  @media (forced-colors: active) {
+    .fit {
+      color: CanvasText;
+      forced-color-adjust: none;
+    }
+  }
+
+  /* Words that arrive with the floor spread out to fill it. */
+  .fit--spread .fit__line {
+    animation: fit-spread 0.85s var(--ease) backwards;
+  }
+
+  @keyframes fit-spread {
+    from {
+      font-stretch: 62.5%;
+      letter-spacing: 0;
+    }
+  }
+
+  .fit-block {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .fit-block__body {
+    display: block;
+    letter-spacing: var(--track, normal);
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  /* Too long even at the smallest size: it scrolls, and fades where it goes on.
+     The empty space under the last words is as high as the fade. */
+  .fit-block[data-more] {
+    mask-image: linear-gradient(#000 calc(100% - 2rem), transparent);
+  }
+
+  .fit-block[data-more] .fit-block__body {
+    padding-bottom: 2rem;
+  }
+
+  /* ------------------------------------------------------------------ brand */
   .lockup {
     display: inline-flex;
     align-items: center;
-    gap: 0.45em;
+    gap: 0.35em;
     color: inherit;
     text-decoration: none;
     white-space: nowrap;
   }
 
   .lockup__ham {
-    height: 1.05em;
+    height: 1.35em;
     width: auto;
     flex: none;
+    overflow: visible;
   }
 
   .lockup__quiz {
-    font-family: var(--font-display);
-    font-weight: 800;
-    font-size: 1em;
-    letter-spacing: -0.03em;
+    font-weight: 850;
+    letter-spacing: -0.015em;
     line-height: 1;
   }
 
-  /* --------------------------------------------------------------- buttons */
+  /* "Hot HAM!": condensed type around the wordmark, which is a thin pen line,
+     so here it is thickened to hold its own beside the heavy letters. */
+  .hot-ham {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 900;
+    font-stretch: 62.5%;
+    line-height: 0.8;
+    letter-spacing: 0;
+  }
+
+  .hot-ham__ham {
+    flex: none;
+    width: auto;
+    height: 1.06em;
+    overflow: visible;
+    stroke: currentColor;
+    stroke-width: 9;
+  }
+
+  /* ---------------------------------------------------------------- buttons */
   .btn {
     position: relative;
     display: inline-flex;
@@ -335,79 +537,61 @@
     justify-content: center;
     gap: 0.5em;
     min-height: 44px;
-    padding: 0.5rem 1rem;
-    font-weight: 700;
-    line-height: 1.2;
+    padding: 0.5rem 1.1rem;
+    font-weight: 750;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
     color: var(--ink);
     text-align: center;
     text-decoration: none;
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-sm);
+    background: var(--well);
+    border: 1.5px solid transparent; /* shows up in forced-colors mode */
+    border-radius: var(--r-sm);
     cursor: pointer;
     transition:
-      transform 80ms var(--ease),
-      box-shadow 80ms var(--ease),
-      background-color 120ms;
+      transform 160ms var(--ease),
+      background-color 140ms;
   }
 
   .btn:hover:not(:disabled) {
-    background: var(--blue-tint);
+    background: color-mix(in oklab, var(--well), var(--ink) 12%);
   }
 
   .btn:active:not(:disabled) {
-    transform: translate(2px, 2px);
-    box-shadow: 0 0 0 var(--ink);
+    transform: scale(0.97);
   }
 
   .btn:disabled {
     cursor: not-allowed;
-    color: var(--muted);
+    color: var(--soft);
     background: transparent;
-    border-style: dashed;
-    border-color: var(--muted);
-    box-shadow: none;
+    border-color: var(--line);
   }
 
   .btn--primary {
-    color: var(--surface);
-    background: var(--blue);
+    color: var(--field);
+    background: var(--ink);
   }
 
   .btn--primary:hover:not(:disabled) {
-    background: var(--blue-press);
-  }
-
-  .btn--good {
-    color: var(--surface);
-    background: var(--good);
-  }
-
-  .btn--good:hover:not(:disabled) {
-    background: var(--good-press);
+    background: color-mix(in oklab, var(--ink), var(--field) 10%);
   }
 
   .btn--bad {
-    color: var(--surface);
-    background: var(--bad);
+    color: var(--dark);
+    background: var(--alert);
   }
 
   .btn--bad:hover:not(:disabled) {
-    background: var(--bad-press);
+    background: color-mix(in oklab, var(--alert), var(--paper) 22%);
   }
 
   .btn--quiet {
     background: transparent;
-    border-color: transparent;
-    box-shadow: none;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    color: var(--blue);
   }
 
   .btn--quiet:hover:not(:disabled) {
-    background: var(--blue-tint);
+    background: var(--well);
   }
 
   .btn--quiet:disabled {
@@ -415,16 +599,18 @@
   }
 
   .btn--big {
-    min-height: 56px;
-    padding: 0.75rem 1.4rem;
+    min-height: 58px;
+    padding: 0.75rem 1.6rem;
     font-size: var(--fs-lg);
-    box-shadow: var(--shadow);
+    font-weight: 800;
+    border-radius: 16px;
   }
 
   .btn--small {
     min-height: 36px;
-    padding: 0.3rem 0.7rem;
+    padding: 0.3rem 0.85rem;
     font-size: var(--fs-sm);
+    border-radius: 10px;
   }
 
   /* Touch screens keep the 44 px tap floor; mouse and trackpad keep the
@@ -440,105 +626,210 @@
     width: 100%;
   }
 
-  .btn kbd {
-    margin-left: 0.15em;
-  }
-
   .btn[aria-busy="true"] {
     cursor: progress;
   }
 
-  /* --------------------------------------------------------------- fields */
+  /* ----------------------------------------------------------------- fields */
   .field {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
-    gap: 0.35rem;
+    gap: 0.4rem;
     min-width: 0;
   }
 
   .field__label {
     font-size: var(--fs-sm);
-    font-weight: 700;
+    font-weight: 750;
   }
 
   .field__hint {
-    font-size: var(--fs-xs);
-    color: var(--muted);
+    font-size: var(--fs-sm);
+    color: var(--soft);
   }
 
   .field__error {
     font-size: var(--fs-sm);
     font-weight: 700;
-    color: var(--bad);
+    color: var(--warn);
   }
 
-  .field__error::before {
-    content: "! ";
+  .form-note {
+    font-weight: 750;
   }
 
   .input {
     width: 100%;
-    min-height: 44px;
-    padding: 0.5rem 0.7rem;
+    min-height: 46px;
+    padding: 0.5rem 0.85rem;
+    font-weight: 600;
     color: var(--ink);
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-radius: var(--radius);
+    caret-color: var(--ink);
+    background: var(--field);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-sm);
+    transition: border-color 140ms;
   }
 
   .input::placeholder {
-    color: var(--muted);
+    color: var(--soft);
+    opacity: 1;
+  }
+
+  .input:hover:not(:disabled) {
+    border-color: var(--ink);
   }
 
   .input[aria-invalid="true"] {
-    border-color: var(--bad);
-    box-shadow: inset 0 0 0 1px var(--bad);
+    border-color: var(--warn);
+    box-shadow: inset 0 0 0 1.5px var(--warn);
   }
 
   .input:disabled {
-    color: var(--muted);
-    border-style: dashed;
-    background: transparent;
+    color: var(--soft);
+    border-color: var(--line);
+    opacity: 1;
   }
 
   textarea.input {
     min-height: 6rem;
+    line-height: 1.4;
     resize: vertical;
   }
 
   select.input {
-    padding-right: 2rem;
+    appearance: none;
+    padding-right: 2.6rem;
+    text-overflow: ellipsis;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9.5l6 6 6-6' fill='none' stroke='%23f7f5ff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1.1rem;
   }
 
+  /* With the system's own colors our arrow can't be seen. */
+  @media (forced-colors: active) {
+    select.input {
+      appearance: auto;
+      background-image: none;
+    }
+  }
+
+  .wager-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+  }
+
+  .input--wager {
+    min-height: 68px;
+    font-size: var(--fs-3xl);
+    font-weight: 900;
+    font-stretch: 92%;
+    letter-spacing: -0.02em;
+    border-radius: 16px;
+  }
+
+  .wager-form__quick {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .wager-form__quick .btn {
+    padding-inline: 0.25rem;
+  }
+
+  /* A checkbox drawn as a switch: on is solid, off is an outline. */
   .check {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.7rem;
     min-height: 44px;
     font-weight: 700;
     cursor: pointer;
   }
 
   .check input {
-    width: 1.25rem;
-    height: 1.25rem;
-    accent-color: var(--blue);
+    appearance: none;
+    position: relative;
+    flex: none;
+    width: 2.75rem;
+    height: 1.625rem;
+    margin: 0;
+    background: transparent;
+    border: 2px solid var(--edge);
+    border-radius: 1rem;
+    cursor: inherit;
+    transition:
+      background-color 140ms,
+      border-color 140ms;
+  }
+
+  .check input::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 3px;
+    width: 1rem;
+    height: 1rem;
+    background: var(--edge);
+    border-radius: 50%;
+    transform: translateY(-50%);
+    transition: transform 220ms var(--ease);
+  }
+
+  .check input:checked {
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .check input:checked::before {
+    background: var(--field);
+    transform: translate(1.125rem, -50%);
+  }
+
+  .check input:disabled {
+    opacity: 0.6;
+  }
+
+  /* With the system's own colors the knob can't be seen: a plain checkbox. */
+  @media (forced-colors: active) {
+    .check input {
+      appearance: auto;
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+
+    .check input::before {
+      content: none;
+    }
+
+    .segmented button[aria-pressed="true"] {
+      outline: 3px solid;
+      outline-offset: -3px;
+    }
   }
 
   .segmented {
     display: inline-flex;
     flex-wrap: wrap;
-    border: 2px solid var(--ink);
-    border-radius: var(--radius);
-    background: var(--surface);
+    gap: 3px;
+    padding: 3px;
+    background: var(--field);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-sm);
   }
 
   .segmented button {
-    min-height: 40px;
-    padding: 0.3rem 0.9rem;
-    font-weight: 700;
+    min-height: 36px;
+    padding: 0.25rem 0.95rem;
+    font-weight: 750;
     background: transparent;
     border: 0;
+    border-radius: 8px;
     cursor: pointer;
   }
 
@@ -548,194 +839,117 @@
     }
   }
 
-  .segmented button + button {
-    border-left: 2px solid var(--ink);
+  .segmented button:hover:not(:disabled, [aria-pressed="true"]) {
+    background: var(--well);
   }
 
   .segmented button[aria-pressed="true"] {
-    color: var(--surface);
+    color: var(--field);
     background: var(--ink);
   }
 
-  /* ---------------------------------------------------------------- panels */
+  .segmented button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* ----------------------------------------------------------------- panels */
   .panel {
+    --field: var(--raise);
+    --well: var(--line);
     position: relative;
     min-width: 0;
-    padding: 1.25rem;
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-  }
-
-  .panel--flat {
-    box-shadow: none;
-  }
-
-  .panel--sunk {
-    background: var(--shade);
-    border-style: dashed;
-    box-shadow: none;
-  }
-
-  /* Masking tape across the top edge of a pasted slip. Decorative. */
-  .taped::before {
-    content: "";
-    position: absolute;
-    top: -0.7rem;
-    left: 50%;
-    width: 5.5rem;
-    height: 1.3rem;
-    background: var(--tape);
-    border-left: 1px dashed var(--tape-edge);
-    border-right: 1px dashed var(--tape-edge);
-    transform: translateX(-50%) rotate(-3deg);
-    pointer-events: none;
+    padding: 1.5rem;
+    background: var(--field);
+    border-radius: var(--r-lg);
   }
 
   .panel__title {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.9rem;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
   }
 
-  /* ---------------------------------------------------------------- stamps */
-  .stamp {
+  /* ------------------------------------------------------------------- tags */
+  /* A word about state. Quiet by default; --solid when it is the news. */
+  .tag {
     display: inline-flex;
     align-items: center;
     gap: 0.35em;
-    padding: 0.12em 0.55em;
+    padding: 0.2em 0.65em;
     font-size: var(--fs-xs);
-    font-weight: 700;
-    line-height: 1.35;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-weight: 750;
+    line-height: 1.4;
     white-space: nowrap;
     color: var(--ink);
-    border: 2px solid currentColor;
-    border-radius: var(--radius);
-    transform: rotate(-2deg);
+    background: var(--well);
+    border-radius: 0.6em;
   }
 
-  .stamp--flat {
-    transform: none;
-  }
-
-  .stamp--dashed {
-    border-style: dashed;
-    color: var(--muted);
-  }
-
-  .stamp--ink {
-    color: var(--surface);
+  .tag--solid {
+    color: var(--field);
     background: var(--ink);
-    border-color: var(--ink);
   }
 
-  .stamp--blue {
-    color: var(--blue);
-  }
-
-  .stamp--good {
-    color: var(--surface);
-    background: var(--good);
-    border-color: var(--good);
-  }
-
-  .stamp--bad {
-    color: var(--surface);
-    background: var(--bad);
-    border-color: var(--bad);
-  }
-
-  .stamp--hot {
-    color: var(--ink);
-    background: var(--hot);
-    border-color: var(--ink);
-  }
-
-  .stamp--warn {
-    color: var(--ink);
-    background: var(--highlight);
-    border-color: var(--ink);
-  }
-
-  /* Double outline in decorative red; the text stays ink. */
-  .stamp--red {
-    color: var(--ink);
-    border-color: var(--red);
-    box-shadow:
-      0 0 0 2px var(--surface),
-      0 0 0 4px var(--red);
-    margin: 4px;
+  .tag--bad {
+    color: var(--dark);
+    background: var(--alert);
   }
 
   /* ---------------------------------------------------------------- banners */
   .banner {
+    --field: var(--paper);
+    --ink: var(--dark);
+    --well: var(--press);
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
-    padding: 0.7rem 1rem;
-    font-weight: 700;
+    align-items: baseline;
+    gap: 0.15rem 1rem;
+    padding: 0.8rem 1.1rem;
+    font-weight: 750;
     color: var(--ink);
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-left-width: 8px;
-    border-radius: var(--radius);
-  }
-
-  .banner--warn {
-    background: var(--highlight);
+    background: var(--field);
+    border-radius: 16px;
   }
 
   .banner--bad {
-    background: var(--bad-tint);
-    border-color: var(--bad);
-  }
-
-  .banner--info {
-    background: var(--blue-tint);
-    border-color: var(--blue);
+    --field: var(--alert);
   }
 
   .banner p {
-    font-weight: 400;
+    font-weight: 550;
   }
 
-  /* ---------------------------------------------------------------- toasts */
+  /* ----------------------------------------------------------------- toasts */
   .toasts {
     position: fixed;
     left: 50%;
-    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
     z-index: 60;
     display: grid;
     gap: 0.5rem;
-    width: min(28rem, calc(100% - 32px));
+    width: min(28rem, calc(100% - 24px));
     transform: translateX(-50%);
     pointer-events: none;
   }
 
   .toast {
     display: flex;
-    align-items: start;
+    align-items: center;
     gap: 0.75rem;
-    padding: 0.7rem 0.9rem;
-    color: var(--stage-text);
-    background: var(--ink);
-    border: 2px solid var(--ink);
-    border-left: 8px solid var(--stage-bad);
-    border-radius: var(--radius);
-    box-shadow: 4px 4px 0 #1c1a1740;
-    pointer-events: auto;
-    animation: toast-in 180ms var(--ease) both;
+    padding: 0.75rem 0.75rem 0.75rem 1.1rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--dark);
+    background: var(--alert);
+    border-radius: 16px;
+    animation: toast-in 320ms var(--ease) both;
   }
 
   .toast--info {
-    border-left-color: var(--stage-blue);
+    background: var(--paper);
   }
 
   .toast p {
@@ -743,44 +957,50 @@
     min-width: 0;
   }
 
+  /* Only this takes taps: whatever lies under the message still works. */
   .toast button {
     flex: none;
     display: inline-grid;
+    pointer-events: auto;
     place-items: center;
-    min-width: 32px;
-    min-height: 32px;
+    width: 32px;
+    height: 32px;
     padding: 0;
-    color: var(--stage-text);
-    background: transparent;
-    border: 1.5px solid var(--stage-muted);
-    border-radius: var(--radius);
+    color: inherit;
+    background: #12101724;
+    border: 0;
+    border-radius: 10px;
     cursor: pointer;
   }
 
   .toast button:hover {
-    border-color: var(--stage-text);
+    background: #12101740;
   }
 
-  /* 44 px to tap; the negative margin tucks it into the toast's padding so
-     the toast itself doesn't grow. */
+  .toast button:focus-visible {
+    outline-color: var(--dark);
+    outline-offset: 0;
+  }
+
   @media (pointer: coarse) {
     .toast button {
-      min-width: 44px;
-      min-height: 44px;
-      margin: -0.35rem -0.4rem -0.35rem 0;
+      width: 44px;
+      height: 44px;
+      margin-block: -0.35rem;
     }
   }
 
   @keyframes toast-in {
     from {
       opacity: 0;
-      transform: translateY(0.75rem);
+      transform: translateY(1.5rem);
     }
   }
 
-  /* On phones the bottom of the screen is the buzzer and its help sentence,
-     right under the thumb, so toasts drop in from the top instead. */
-  @media (max-width: 600px) {
+  /* On phones the bottom of the screen is the buzzer, right under the thumb,
+     so toasts drop in from the top instead. On its side a phone has the buzzer
+     on the right, so there they keep to the left. */
+  @media (max-width: 600px), (orientation: landscape) and (max-height: 540px) {
     .toasts {
       top: calc(0.75rem + env(safe-area-inset-top, 0px));
       bottom: auto;
@@ -794,42 +1014,57 @@
   @keyframes toast-in-top {
     from {
       opacity: 0;
-      transform: translateY(-0.75rem);
+      transform: translateY(-1.5rem);
     }
   }
 
-  /* --------------------------------------------------------------- dialogs */
+  @media (orientation: landscape) and (max-height: 540px) {
+    .toasts {
+      left: 25%;
+      width: min(28rem, calc(50% - 24px));
+    }
+  }
+
+  /* ---------------------------------------------------------------- dialogs */
   .dialog {
+    --field: var(--raise);
+    --well: var(--line);
     /* Tailwind's preflight zeroes margins; native dialogs center with auto margins. */
     margin: auto;
-    width: min(32rem, calc(100% - 32px));
+    width: min(33rem, calc(100% - 32px));
     max-height: calc(100dvh - 32px);
     padding: 0;
     color: var(--ink);
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-radius: var(--radius);
-    box-shadow: 6px 6px 0 var(--ink);
+    background: var(--field);
+    border: 0;
+    border-radius: 28px;
   }
 
   .dialog::backdrop {
-    background: #1c1a17a6;
+    background: #08070bd1;
   }
 
   .dialog[open] {
     display: flex;
     flex-direction: column;
-    animation: dialog-in 160ms var(--ease) both;
+    animation: dialog-in 260ms var(--ease) both;
   }
 
   .dialog__head {
-    padding: 1.1rem 1.25rem 0.5rem;
+    display: grid;
+    gap: 0.6rem;
+    padding: 1.75rem 1.75rem 0.75rem;
+  }
+
+  .dialog__head h2 {
+    font-size: var(--fs-2xl);
   }
 
   .dialog__body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
-    padding: 0.5rem 1.25rem 1rem;
+    padding: 0.75rem 1.75rem;
     overflow-y: auto;
   }
 
@@ -838,14 +1073,13 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.75rem;
-    padding: 1rem 1.25rem 1.25rem;
-    border-top: 2px dashed var(--rule);
+    padding: 1rem 1.75rem 1.75rem;
   }
 
   @keyframes dialog-in {
     from {
       opacity: 0;
-      transform: translateY(0.5rem) rotate(-0.5deg);
+      transform: translateY(1rem);
     }
   }
 
@@ -853,27 +1087,41 @@
     .dialog {
       width: 100%;
       max-width: none;
-      margin: auto 0 0;
       max-height: 92dvh;
-      border-width: 2px 0 0;
-      box-shadow: none;
+      margin: auto 0 0;
+      border-radius: 28px 28px 0 0;
+    }
+
+    .dialog__head {
+      padding: 1.5rem 1.25rem 0.5rem;
+    }
+
+    .dialog__body {
+      padding-inline: 1.25rem;
+    }
+
+    .dialog__foot {
+      padding: 1rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .dialog__foot .btn {
+      flex: 1 1 auto;
+      min-height: 52px;
     }
   }
 
-  /* ---------------------------------------------------------- page shells */
+  /* ------------------------------------------------------------ page shells */
   .topbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem 1.25rem;
-    min-height: 60px;
-    padding: max(0.6rem, env(safe-area-inset-top, 0px)) var(--gutter-r) 0.6rem var(--gutter-l);
-    border-bottom: 2px solid var(--ink);
-    background: var(--paper);
+    gap: 0.5rem 1.25rem;
+    min-height: 68px;
+    padding: max(0.7rem, env(safe-area-inset-top, 0px)) var(--gutter-r) 0.7rem var(--gutter-l);
   }
 
   .topbar .lockup {
-    font-size: 1.5rem;
+    font-size: var(--fs-xl);
   }
 
   /* On touch, the home link reaches 44 px tall into the bar's own padding,
@@ -894,6 +1142,10 @@
     flex: 1 1 auto;
   }
 
+  .topbar__mid:empty {
+    display: none;
+  }
+
   .topbar__end {
     display: flex;
     flex-wrap: wrap;
@@ -904,27 +1156,26 @@
   }
 
   .room-code {
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    font-variant-numeric: tabular-nums;
+    font-weight: 850;
+    letter-spacing: 0.08em;
   }
 
   .page {
     width: 100%;
-    max-width: 72rem;
+    max-width: 90rem;
     margin-inline: auto;
-    padding: 2rem var(--gutter-r) 4rem var(--gutter-l);
+    padding: 1rem var(--gutter-r) 5rem var(--gutter-l);
   }
 
   .page--narrow {
-    max-width: 44rem;
+    max-width: 48rem;
   }
 
-  /* --------------------------------------------------------- connection */
+  /* ------------------------------------------------------------- connection */
   .conn {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.45rem;
     font-size: var(--fs-sm);
     font-weight: 700;
     white-space: nowrap;
@@ -932,43 +1183,48 @@
 
   .conn::before {
     content: "";
-    width: 0.65rem;
-    height: 0.65rem;
-    border: 2px solid var(--ink);
+    width: 0.6rem;
+    height: 0.6rem;
+    border: 2px solid currentColor;
     border-radius: 50%;
-    background: var(--good);
+    background: currentColor;
   }
 
-  .conn--stale::before {
-    background: var(--highlight);
-    border-style: dashed;
-  }
-
+  .conn--stale::before,
   .conn--closed::before {
     background: transparent;
   }
 
-  /* ------------------------------------------------------------- countdown */
+  .conn--stale::before {
+    animation: conn-wait 1.2s ease-in-out infinite alternate;
+  }
+
+  @keyframes conn-wait {
+    to {
+      opacity: 0.25;
+    }
+  }
+
+  /* -------------------------------------------------------------- countdown */
   .countdown {
     display: grid;
-    gap: 0.3rem;
+    gap: 0.4rem;
     min-width: 8rem;
   }
 
   .countdown__label {
     display: flex;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.75rem;
     font-size: var(--fs-sm);
-    font-weight: 700;
+    font-weight: 750;
     font-variant-numeric: tabular-nums;
   }
 
   .countdown__track {
-    height: 0.6rem;
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    border-radius: var(--radius);
+    height: 0.5rem;
+    background: var(--well);
+    border-radius: 0.25rem;
     overflow: hidden;
   }
 
@@ -976,67 +1232,158 @@
     height: 100%;
     background: var(--ink);
     transform-origin: left center;
+    transition: transform 200ms linear;
   }
 
   .countdown--low .countdown__fill {
-    background: var(--bad);
+    background: var(--warn);
   }
 
-  /* ----------------------------------------------------------- QR codes */
+  /* --------------------------------------------------------------- QR codes */
   .qr {
     display: block;
     width: 100%;
     height: auto;
     background: #fff;
-    border: 2px solid var(--ink);
-    image-rendering: pixelated;
+    border-radius: var(--r-md);
   }
 
-  /* --------------------------------------------------------- clue pictures */
+  /* ---------------------------------------------------------- clue pictures */
   .clue-picture {
-    position: relative;
+    container-type: size;
     display: grid;
     place-items: center;
     min-width: 0;
     min-height: 0;
-    overflow: hidden;
-    background: var(--paper);
-    border: 2px solid var(--ink);
+    margin: 0;
+    border-radius: var(--r-md);
   }
 
+  /* As large as fits, whatever its shape (--ratio is width over height).
+     Paper behind it, for drawings with a see-through background. */
   .clue-picture img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
+    width: min(100cqw, calc(100cqh * var(--ratio)));
+    max-width: none;
+    height: auto;
+    aspect-ratio: var(--ratio);
+    background: var(--paper);
+    border-radius: inherit;
+    transition: opacity 0.2s;
   }
 
   .clue-picture--failed {
-    border-style: dashed;
+    background: var(--well);
   }
 
   .clue-picture__failed {
     padding: 0.5em;
     font-weight: 700;
     text-align: center;
-    color: var(--muted);
   }
 
-  /* ------------------------------------------------------------- notices */
-  /* The drop below the top bar is padding, not margin: a top margin would
-     collapse through <body> and make every notice page scroll by 12vh. */
+  /* ---------------------------------------------------------------- notices */
+  .notice-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+
   .notice {
     display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
     justify-items: start;
-    gap: 1rem;
-    max-width: 34rem;
+    gap: 1.4rem;
+    width: 100%;
+    max-width: 46rem;
     margin: 0 auto;
-    padding: 12vh var(--gutter-r) 2rem var(--gutter-l);
+    padding: 8vh var(--gutter-r) 2.5rem var(--gutter-l);
   }
 
   .notice h1 {
-    font-size: var(--fs-2xl);
+    font-size: clamp(var(--fs-5xl), 13.5vw, var(--fs-8xl));
+    font-weight: 900;
+    font-stretch: 84%;
+    line-height: 0.9;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+  }
+
+  .notice > p {
+    max-width: 34rem;
+    font-size: var(--fs-lg);
+  }
+
+  .notice .row {
+    margin-top: 0.75rem;
+  }
+
+  /* Most waits are too short to read about. */
+  .notice[aria-busy] > * {
+    animation: appear 0.3s 0.25s backwards;
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Six seats along the bottom edge. */
+  .notice-seats {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    max-width: 46rem;
+    height: clamp(4.5rem, 15vh, 7.5rem);
+    margin: 0 auto;
+    padding-inline: var(--gutter-l) var(--gutter-r);
+    overflow: hidden;
+  }
+
+  .notice-seats span {
+    background: var(--seat);
+    border-radius: var(--r-md) var(--r-md) 0 0;
+    translate: 0 55%;
+  }
+
+  .notice-seats--over span {
+    background: var(--seat-low);
+  }
+
+  /* While we wait they stand up one after another. */
+  .notice-seats--busy span {
+    animation: seat-stand 1.8s calc(var(--seat-delay, 0) * 0.11s) var(--ease) infinite;
+  }
+
+  .notice-seats--busy span:nth-child(2) {
+    --seat-delay: 1;
+  }
+  .notice-seats--busy span:nth-child(3) {
+    --seat-delay: 2;
+  }
+  .notice-seats--busy span:nth-child(4) {
+    --seat-delay: 3;
+  }
+  .notice-seats--busy span:nth-child(5) {
+    --seat-delay: 4;
+  }
+  .notice-seats--busy span:nth-child(6) {
+    --seat-delay: 5;
+  }
+
+  @keyframes seat-stand {
+    0%,
+    60%,
+    100% {
+      translate: 0 55%;
+    }
+    30% {
+      translate: 0 0;
+    }
   }
 
   .loading-dots::after {
@@ -1045,43 +1392,32 @@
 
   .score {
     font-variant-numeric: tabular-nums;
-    font-weight: 700;
+    font-weight: 850;
   }
+}
 
-  .score--neg {
-    color: var(--bad);
-  }
+/* A screen that comes back into a game that went on without it: everything on
+   it is already where it belongs. */
+.is-still,
+.is-still::before,
+.is-still::after,
+.is-still *,
+.is-still *::before,
+.is-still *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 1ms !important;
+    /* No time at all: everything starts in its last frame. */
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
-  }
-
-  /*
-    One-shot "Correct!" / "Incorrect" feedback must still be seen: it stays
-    still on screen for its usual time and then disappears, with no movement.
-  */
-  .tv-judged,
-  .pl-flash {
-    animation-name: feedback-still !important;
-    animation-duration: 2.4s !important;
-    animation-timing-function: linear !important;
-  }
-}
-
-@keyframes feedback-still {
-  0%,
-  99% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    visibility: hidden;
   }
 }

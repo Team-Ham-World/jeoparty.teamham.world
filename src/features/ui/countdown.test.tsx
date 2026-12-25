@@ -23,7 +23,7 @@ describe("countdown text", () => {
   });
 
   it.each([
-    [0, "Time's up"],
+    [0, "Time’s up"],
     [1, "1 second left"],
     [7, "7 seconds left"],
     [60, "1 minute left"],
@@ -64,7 +64,7 @@ describe("Countdown", () => {
 
   it("says time is up at zero", () => {
     render(<Countdown timer={timer(0, 10_000, NOW - 500)} clockOffsetMs={0} />);
-    expect(screen.getByText("Time's up")).toBeVisible();
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "Time's up");
+    expect(screen.getByText("Time’s up")).toBeVisible();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "Time’s up");
   });
 });

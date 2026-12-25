@@ -1,11 +1,11 @@
 "use client";
 
-import { Fragment } from "react";
+import { memo, useEffect, useState, type ReactNode } from "react";
 import type {
   ClueView,
   DisplayView,
   FinalView,
-  PromptView,
+  PictureView,
   PublicPlayer,
 } from "@/features/engine/contract";
 import type { RoomConnection } from "@/features/network/connection";
@@ -13,9 +13,10 @@ import { BoardGrid } from "@/features/board/board-grid";
 import { HotHam, Lockup } from "@/features/ui/brand";
 import { CluePicture } from "@/features/ui/clue-picture";
 import { closedCopy } from "@/features/ui/connection-status";
-import { useOpeningLit } from "@/features/ui/clock";
-import { Countdown } from "@/features/ui/countdown";
+import { shownView, useOpeningLit, useRemaining } from "@/features/ui/clock";
+import { clueTime } from "@/features/ui/countdown";
 import { describeEvent, pauseMessage } from "@/features/ui/events";
+import { BigWords, FitBlock, FitText } from "@/features/ui/fit-text";
 import {
   answeringMargin,
   formatDelta,
@@ -27,27 +28,38 @@ import {
   plural,
 } from "@/features/ui/format";
 import { QrCode } from "@/features/ui/qr-code";
+import { floorOwner, seatOf, solverOf } from "@/features/ui/seat";
 import { useFreshEvent } from "@/features/ui/use-fresh-event";
+import { useVerdict } from "@/features/ui/use-verdict";
 
 /*
   The shared TV / projector. Read-only: it renders the public DisplayView and
   never sends commands. Answers appear only when the view contains them.
-  Everything is sized in em from `.tv`'s font-size, which scales with the
-  viewport, so 1366×768 and 1920×1080 get the same composition.
+
+  The screen is one floor and a strip of score tabs. When somebody has the
+  floor (they pick, they buzzed in, they got it right) it fills with their
+  color and joins onto their tab; otherwise it is dark. Everything on it is
+  one of two layouts: a question to read, or a moment (one huge thing, a line
+  about it, and a number).
+
+  Sizes are in `--u`, 1/1080 of the screen's height (see display.css), so
+  1366×768 and 1920×1080 get the same composition.
 */
 
-const STARBURST = (() => {
-  const points: string[] = [];
-  const spikes = 16;
-  for (let i = 0; i < spikes * 2; i++) {
-    const radius = i % 2 === 0 ? 50 : 41;
-    const angle = (Math.PI * i) / spikes;
-    points.push(
-      `${(50 + radius * Math.cos(angle)).toFixed(2)}% ${(50 + radius * Math.sin(angle)).toFixed(2)}%`,
-    );
-  }
-  return `polygon(${points.join(", ")})`;
-})();
+const SEATS = 6;
+
+/**
+ * Six tabs always put the name above the score. So do fewer tabs once a long
+ * name wouldn't fit beside it: at 4 players from 17 letters, at 3 from 22.
+ */
+const CROWDED_FROM = 5;
+const CROWDED_LETTERS = 64;
+
+/** Nobody can scroll a TV, so long text gets as small as it must to fit (see FitBlock). */
+const LEAST = 0.1;
+
+/** Words where a number usually goes, so they get their own size. */
+const TIMES_UP = <span className="tv-words--foot">Time’s up</span>;
 
 export function DisplayScreen({
   connection,
@@ -56,109 +68,122 @@ export function DisplayScreen({
   connection: RoomConnection<DisplayView>;
   joinUrl: string;
 }) {
-  const { view, status } = connection;
-  const fresh = useFreshEvent(view);
+  const { status, stale, clockOffsetMs } = connection;
+  const view = shownView(connection);
+  const fresh = useFreshEvent(view, stale);
+  const verdict = useVerdict(fresh);
 
   if (status === "closed") {
     const copy = closedCopy(connection.closeReason, "display");
-    return (
-      <main id="main-content" className="tv tv--notice">
-        <Lockup className="tv-notice__lockup" />
-        <span className="stamp stamp--ink tv-stamp">Screen disconnected</span>
-        <h1>{copy.title}</h1>
-        <p>{copy.body}</p>
-      </main>
-    );
+    return <DisplayNotice title={copy.title}>{copy.body}</DisplayNotice>;
   }
+  if (!view) return <DisplayNotice title="Connecting the big screen…" />;
 
-  if (!view) {
-    return (
-      <main id="main-content" className="tv tv--notice">
-        <Lockup className="tv-notice__lockup" />
-        <h1>
-          Connecting the big screen
-          <span className="loading-dots" />
-        </h1>
-      </main>
-    );
-  }
-
-  const stale = status !== "live";
+  const paused = view.paused;
+  const owner = verdict?.playerId ?? floorOwner(view);
+  const isResults = view.phase === "results" && !paused;
+  const isWagering = view.clue?.stage === "wager" && !paused;
+  const isTall =
+    view.phase === "final" && (view.final?.stage === "judging" || view.final?.stage === "done");
+  const count = view.phase === "lobby" ? SEATS : view.players.length;
+  // Nothing has happened yet while this screen was watching: what it shows is old news, so it
+  // is simply there. In the lobby it arrives with its animations, whenever the TV is turned on.
+  const isOldNews = !fresh && view.phase !== "lobby";
+  const longestName = Math.max(0, ...view.players.map((player) => player.name.length));
+  const isCrowded = count >= CROWDED_FROM || longestName * count > CROWDED_LETTERS;
+  const rows = Math.ceil(count / 3); // only used in a tall window
   const announcement = fresh ? describeEvent(fresh.event, namedInEvents(view)) : null;
-  const judged =
-    fresh && (fresh.event.kind === "judged" || fresh.event.kind === "finalJudged") ? fresh : null;
-  const showScores = view.phase !== "lobby" && view.phase !== "results";
 
   return (
-    <div className={`tv tv--${view.phase} ${stale ? "tv--stale" : ""}`}>
-      <header className="tv-head">
-        <Lockup className="tv-head__lockup" />
-        <div className="tv-head__title">
-          {view.phase === "final"
-            ? "Final round"
-            : view.phase === "results"
-              ? "Results"
-              : view.round
-                ? view.round.title
-                : (view.pack?.title ?? "")}
-        </div>
-        <div className="tv-head__join">
-          {stale ? (
-            <span className="tv-conn" role="status">
-              {status === "connecting" ? "Connecting…" : "Reconnecting… this screen may be behind"}
-            </span>
-          ) : view.phase !== "lobby" ? (
-            // Not in the lobby: its step 1 already shows the join URL.
-            <>
-              <span className="tv-head__label">Join at</span> <strong>{shortUrl(joinUrl)}</strong>
-            </>
-          ) : view.buzzing.fairBuzzing ? (
-            // The lobby's free corner tells the room how races are decided.
-            <span className="tv-head__note">
-              <strong>Fair buzzing on</strong> · fastest reaction wins
-            </span>
-          ) : null}
-        </div>
-      </header>
+    <div
+      className={[
+        "tv",
+        `tv--${view.phase}`,
+        stale && "tv--stale",
+        isWagering && "tv--hot",
+        isTall && "tv--tall",
+        isCrowded && "tv--dense",
+        isOldNews && "is-still",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      style={
+        { "--n": count, "--rows": rows, "--across": Math.ceil(count / rows) } as React.CSSProperties
+      }
+    >
+      {isResults ? (
+        <DisplayResults view={view} />
+      ) : (
+        <>
+          <Floor seat={seatOf(view.players, owner)} isUrgent={view.clue?.stage === "open"}>
+            <header className="tv-head">
+              <Lockup className="tv-head__lockup" />
+              <span className="tv-head__title">
+                {view.phase === "final"
+                  ? "Final round"
+                  : (view.round?.title ?? view.pack?.title ?? "")}
+              </span>
+              <span className="tv-head__join">
+                {stale ? null : view.phase !== "lobby" ? (
+                  // Not in the lobby, where the join address is the main thing on screen.
+                  <>
+                    Join at <strong>{shortUrl(joinUrl)}</strong>
+                  </>
+                ) : view.buzzing.fairBuzzing ? (
+                  <>
+                    <strong>Fair buzzing on</strong> · fastest reaction wins
+                  </>
+                ) : null}
+              </span>
+            </header>
+            <main id="main-content" className="tv-main">
+              {paused ? (
+                <section className="tv-moment" role="status">
+                  <h1 className="tv-moment__words">
+                    <BigWords
+                      className="tv-words"
+                      text={pauseMessage(paused.reason).headline}
+                      least={LEAST}
+                    />
+                  </h1>
+                  <div className="tv-moment__foot">
+                    <p className="tv-moment__note">{pauseMessage(paused.reason).body}</p>
+                  </div>
+                </section>
+              ) : verdict ? (
+                <Moment
+                  className="tv-judged"
+                  words={verdict.correct ? "Correct!" : "Incorrect"}
+                  note={nameOf(view.players, verdict.playerId)}
+                  recap={(view.clue ?? view.final)?.prompt}
+                  number={formatDelta(verdict.delta)}
+                />
+              ) : (
+                <DisplayPhase
+                  view={view}
+                  stale={stale}
+                  joinUrl={joinUrl}
+                  clockOffsetMs={clockOffsetMs}
+                />
+              )}
+            </main>
+          </Floor>
+          {view.phase === "lobby" ? (
+            <LobbySeats players={view.players} />
+          ) : (
+            <ScoreStrip view={view} stale={stale} owner={owner} clockOffsetMs={clockOffsetMs} />
+          )}
+        </>
+      )}
 
-      <main id="main-content" className="tv-main">
-        <DisplayPhase view={view} joinUrl={joinUrl} clockOffsetMs={connection.clockOffsetMs} />
-        {judged && (judged.event.kind === "judged" || judged.event.kind === "finalJudged") ? (
-          <div
-            key={judged.revision}
-            className={`tv-judged ${judged.event.correct ? "tv-judged--good" : "tv-judged--bad"}`}
-            aria-hidden="true"
-          >
-            <span className="tv-judged__word">
-              {judged.event.correct ? "Correct!" : "Incorrect"}
-            </span>
-            <span className="tv-judged__who">
-              {nameOf(view.players, judged.event.playerId)} {formatDelta(judged.event.delta)}
-            </span>
-          </div>
-        ) : null}
-      </main>
-
-      {showScores ? (
-        <ScoreStrip
-          view={view}
-          pulseId={fresh?.event.kind === "buzzAccepted" ? fresh.event.playerId : null}
-          pulseKey={fresh?.revision ?? 0}
-        />
-      ) : null}
-
-      {view.paused ? (
-        <div className="tv-overlay" role="status">
-          <div className="tv-overlay__card">
-            <span className="stamp stamp--warn tv-stamp">Paused</span>
-            <h2>{pauseMessage(view.paused.reason).headline}</h2>
-            <p>{pauseMessage(view.paused.reason).body}</p>
-          </div>
-        </div>
-      ) : !view.hostConnected && view.phase !== "lobby" ? (
-        <div className="tv-hostoff" role="status">
+      {stale ? (
+        <p className="tv-conn" role="status">
+          {status === "connecting" ? "Connecting…" : "Reconnecting… this screen may be behind"}
+        </p>
+      ) : !paused && !view.hostConnected && view.phase !== "lobby" ? (
+        <p className="tv-conn" role="status">
           Host offline
-        </div>
+        </p>
       ) : null}
 
       <p className="sr-only" aria-live="polite" aria-atomic="true">
@@ -168,35 +193,205 @@ export function DisplayScreen({
   );
 }
 
+/** A full-screen message for a TV that isn't showing a game. */
+export function DisplayNotice({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <main id="main-content" className="tv tv-notice">
+      <Lockup className="tv-notice__lockup" />
+      <h1>
+        <FitText text={title} lines={3} fill />
+      </h1>
+      {children ? <p>{children}</p> : null}
+    </main>
+  );
+}
+
 function shortUrl(url: string): string {
   return url.replace(/^https?:\/\//, "");
 }
 
+// ------------------------------------------------------------------ the floor
+
+interface Plane {
+  seat: number | undefined;
+  /** Counts changes of owner, so each one gets a new element and its own animation. */
+  turn: number;
+}
+
+/** The floor has changed hands by then: see `tv-flood` and `tv-drain` in display.css. */
+const CHANGEOVER_MS = 620;
+
+/** What stands on a floor. Once that floor is on its way out, it keeps what it last showed. */
+const Standing = memo(
+  function Standing({ children }: { isLeaving: boolean; children: ReactNode }) {
+    return children;
+  },
+  (_, next) => next.isLeaving,
+);
+
 /**
- * A player name with line-break chances after ".", "_" and "-", so a long
- * username like "bartholomew.featherstonehaugh" wraps between its parts
- * instead of mid-word. The text itself is unchanged.
+ * The colored plane everything stands on. A new owner's color floods out of
+ * their tab over the old floor; when nobody has the floor, the last owner's
+ * drains back into their tab and uncovers the new one. The old floor stays as
+ * it was until it is out of sight, so the TV is never blank in between. When it
+ * `isUrgent`, because people can buzz, the old floor is gone at once.
  */
-export function Name({ name }: { name: string }) {
-  const parts = name.match(/[^._-]*[._-]|[^._-]+$/g) ?? [name];
+function Floor({
+  seat,
+  isUrgent,
+  children,
+}: {
+  seat: number | undefined;
+  isUrgent: boolean;
+  children: ReactNode;
+}) {
+  const [{ now, leaving }, setPlanes] = useState<{ now: Plane; leaving: Plane | null }>({
+    now: { seat, turn: 0 },
+    leaving: null,
+  });
+  if (now.seat !== seat)
+    setPlanes({ now: { seat, turn: now.turn + 1 }, leaving: isUrgent ? null : now });
+  else if (isUrgent && leaving) setPlanes({ now, leaving: null });
+
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(
+      () => setPlanes((last) => ({ ...last, leaving: null })),
+      CHANGEOVER_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [leaving]);
+
+  // The new floor comes first, so looking up an id never finds the old one.
+  return (leaving ? [now, leaving] : [now]).map((plane) => {
+    const isLeaving = plane === leaving;
+    return (
+      <div
+        key={plane.turn}
+        className={[
+          "tv-floor",
+          plane.seat && "on-seat",
+          plane.seat && plane.turn > 0 && "tv-floor--flood",
+          isLeaving && !now.seat && "tv-floor--drain",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        data-seat={plane.seat}
+        style={{ "--at": (plane.seat ?? 1) - 1 } as React.CSSProperties}
+        aria-hidden={isLeaving || undefined}
+      >
+        <Standing isLeaving={isLeaving}>{children}</Standing>
+      </div>
+    );
+  });
+}
+
+// ---------------------------------------------------------------- two layouts
+
+/** One huge thing, with a line about it and a number. */
+function Moment({
+  className = "",
+  words,
+  isAnswer = false,
+  note,
+  recap,
+  picture = null,
+  number,
+}: {
+  className?: string;
+  words: string;
+  /** Somebody wrote these words, so they are drawn as they are (see BigWords). */
+  isAnswer?: boolean;
+  note: ReactNode;
+  /** The clue, smaller, for anyone who missed it. */
+  recap?: string | null;
+  picture?: PictureView | null;
+  number?: ReactNode;
+}) {
   return (
-    <>
-      {parts.map((part, i) => (
-        <Fragment key={i}>
-          {i > 0 ? <wbr /> : null}
-          {part}
-        </Fragment>
-      ))}
-    </>
+    <section
+      className={`tv-moment ${picture ? "tv-moment--picture" : ""} ${className}`}
+      aria-labelledby="tv-title"
+    >
+      <h1 id="tv-title" className={`tv-moment__words ${isAnswer ? "tv-answer" : ""}`}>
+        <BigWords className="tv-words" text={words} least={LEAST} isAnswer={isAnswer} />
+      </h1>
+      {picture ? <CluePicture picture={picture} className="tv-picture" /> : null}
+      <div className="tv-moment__foot">
+        <div className="tv-moment__about">
+          <p className="tv-moment__note">{note}</p>
+          {recap ? (
+            <FitBlock className="tv-moment__recap" refit={recap} least={LEAST}>
+              {recap}
+            </FitBlock>
+          ) : null}
+        </div>
+        {number != null ? (
+          <span
+            className="tv-moment__number num"
+            style={
+              { "--len": typeof number === "string" ? number.length : 3 } as React.CSSProperties
+            }
+          >
+            {number}
+          </span>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
+/** A clue to read: where it's from, the prompt as big as it fits, and what to do. */
+function Question({
+  className = "",
+  category,
+  value,
+  prompt,
+  picture,
+  cue,
+  seconds,
+}: {
+  className?: string;
+  category: string;
+  value?: ReactNode;
+  prompt: string;
+  picture: PictureView | null;
+  cue: ReactNode;
+  seconds: ReactNode;
+}) {
+  return (
+    <section
+      className={`tv-question ${picture ? "tv-question--picture" : ""} ${className}`}
+      aria-labelledby="tv-title"
+    >
+      <header className="tv-question__top">
+        <h1 id="tv-title" className="name">
+          {category}
+        </h1>
+        {value !== undefined ? <span className="tv-clue__value num">{value}</span> : null}
+      </header>
+      {picture ? <CluePicture picture={picture} className="tv-picture" /> : null}
+      <FitBlock className="tv-prompt" refit={prompt} least={LEAST}>
+        {prompt}
+      </FitBlock>
+      <footer className="tv-question__foot">
+        <p className="tv-cue">{cue}</p>
+        {seconds ? <span className="tv-question__number num">{seconds}</span> : null}
+      </footer>
+    </section>
+  );
+}
+
+// -------------------------------------------------------------------- screens
+
 function DisplayPhase({
   view,
+  stale,
   joinUrl,
   clockOffsetMs,
 }: {
   view: DisplayView;
+  stale: boolean;
   joinUrl: string;
   clockOffsetMs: number;
 }) {
@@ -205,243 +400,209 @@ function DisplayPhase({
       return <DisplayLobby view={view} joinUrl={joinUrl} />;
     case "roundIntro":
       return (
-        <section className="tv-intro" aria-labelledby="tv-intro-title">
-          <span className="stamp stamp--red tv-stamp">
-            {view.round ? `Round ${view.round.index + 1} of ${view.round.total}` : "Next round"}
-          </span>
-          <h1 id="tv-intro-title" className="tv-intro__title">
-            {view.round?.title ?? "Next round"}
-          </h1>
-          <p className="tv-intro__sub">
-            <strong className="name">{nameOf(view.players, view.controllerId)}</strong> picks first
-          </p>
-        </section>
+        <Moment
+          words={view.round?.title ?? "Next round"}
+          note={
+            <span className="tv-words--foot">
+              {nameOf(view.players, view.controllerId)} picks first
+            </span>
+          }
+          number={
+            view.round && view.round.total > 1 ? (
+              <span className="tv-words--small">
+                {ordinal(view.round.index + 1)} of {plural(view.round.total, "round")}
+              </span>
+            ) : undefined
+          }
+        />
       );
-    case "board":
+    case "board": {
+      const name = nameOf(view.players, view.controllerId);
+      // A short name needs more words to reach the other edge of the screen.
+      const picks = name.length <= 6 ? `${name} picks a clue` : `${name} picks`;
       return (
         <section className="tv-board" aria-label="Board">
-          <p className="tv-picks">
-            <strong className="name">
-              <Name name={nameOf(view.players, view.controllerId)} />
-            </strong>{" "}
-            picks
+          <p className="tv-board__picks">
+            <FitText text={picks} fill spread />
           </p>
           {view.board ? <BoardGrid board={view.board} variant="stage" /> : null}
         </section>
       );
+    }
     case "clue":
       return view.clue ? (
-        <DisplayClue view={view} clue={view.clue} clockOffsetMs={clockOffsetMs} />
+        <DisplayClue view={view} clue={view.clue} stale={stale} clockOffsetMs={clockOffsetMs} />
       ) : null;
     case "final":
       return view.final ? (
         <DisplayFinal view={view} final={view.final} clockOffsetMs={clockOffsetMs} />
       ) : null;
     case "results":
-      return <DisplayResults view={view} />;
+      return null;
   }
 }
 
 function DisplayLobby({ view, joinUrl }: { view: DisplayView; joinUrl: string }) {
-  const code = view.roomCode.split("");
   return (
-    <section className="tv-lobby" aria-labelledby="tv-lobby-title">
-      <div className="tv-lobby__how">
-        <h1 id="tv-lobby-title" className="tv-lobby__title">
-          Grab your phone.
-          <br />
-          You&apos;re the buzzer.
-        </h1>
-        <ol className="tv-steps">
-          <li>
-            Go to <strong>{shortUrl(joinUrl)}</strong> or scan the code
-          </li>
-          <li>Sign in with HAM</li>
-          <li>Wait for the host to start</li>
-        </ol>
-        <div className="tv-code" aria-label={`Room code ${code.join(" ")}`}>
-          {code.map((letter, i) => (
-            <span key={i} className="tv-code__letter" aria-hidden="true">
-              {letter}
-            </span>
-          ))}
-        </div>
+    <section className="tv-lobby" aria-labelledby="tv-title">
+      <h1 id="tv-title" className="tv-lobby__title">
+        <FitText text={["Grab your phone.", "You’re the buzzer."]} />
+      </h1>
+      <p className="tv-lobby__how">
+        Scan the code or go to <strong>{shortUrl(joinUrl)}</strong>, then sign in with HAM.
+      </p>
+      <div className="tv-code" aria-label={`Room code ${view.roomCode.split("").join(" ")}`}>
+        <span aria-hidden="true">Room code</span>
+        <span aria-hidden="true" className="tv-code__letters">
+          <FitText text={view.roomCode} fill />
+        </span>
       </div>
-      <div className="tv-lobby__qr taped">
-        <QrCode value={joinUrl} label={`QR code: join room ${view.roomCode}`} />
-        <span className="tv-lobby__qrlabel">Scan to join</span>
-      </div>
-      <div className="tv-lobby__players">
-        <h2 className="tv-eyebrow">
-          {view.players.length === 0
-            ? "Nobody here yet"
-            : `${plural(view.players.length, "player")} in`}{" "}
-          · up to 6
-        </h2>
-        <ul className="tv-tags">
-          {view.players.map((player, i) => (
-            <li
-              key={player.id}
-              className="tv-tag"
-              style={{ "--tilt": `${(i % 3) - 1}deg` } as React.CSSProperties}
-            >
-              <span className="name">{player.name}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <QrCode
+        className="tv-lobby__qr"
+        value={joinUrl}
+        label={`QR code: join room ${view.roomCode}`}
+      />
     </section>
-  );
-}
-
-function promptSize(prompt: string, besidePicture: boolean): string {
-  const fullWidthLength = prompt.length * (besidePicture ? 2 : 1);
-  if (fullWidthLength <= 70) return "tv-prompt--xl";
-  if (fullWidthLength <= 140) return "tv-prompt--l";
-  if (fullWidthLength <= 220) return "tv-prompt--m";
-  if (fullWidthLength <= 540) return "tv-prompt--s";
-  return "tv-prompt--xs";
-}
-
-function TvPrompt({ shown }: { shown: PromptView }) {
-  const prompt = shown.prompt ?? "";
-  if (!shown.picture) return <p className={`tv-prompt ${promptSize(prompt, false)}`}>{prompt}</p>;
-  return (
-    <div className="tv-media">
-      <CluePicture picture={shown.picture} className="tv-picture" />
-      <p className={`tv-prompt ${promptSize(prompt, true)}`}>{prompt}</p>
-    </div>
   );
 }
 
 function DisplayClue({
   view,
   clue,
+  stale,
   clockOffsetMs,
 }: {
   view: DisplayView;
   clue: ClueView;
+  stale: boolean;
   clockOffsetMs: number;
 }) {
   const lit = useOpeningLit(clue.opensAt, clockOffsetMs);
-  const margin = answeringMargin(clue);
-  const lastAttempt = clue.attempts[clue.attempts.length - 1] ?? null;
   const controller = nameOf(view.players, view.controllerId);
+  const lastAttempt = clue.attempts[clue.attempts.length - 1] ?? null;
+  const solver = solverOf(clue);
+  const { prompt, picture } = clue;
 
   if (clue.stage === "wager") {
     return (
-      <section className="tv-hot" aria-labelledby="tv-hot-title">
-        <div className="tv-hot__stage">
-          <div className="tv-hot__burst" style={{ clipPath: STARBURST }} aria-hidden="true" />
-          <h1 id="tv-hot-title" className="tv-hot__title">
-            <HotHam />
-          </h1>
-        </div>
-        <p className="tv-hot__cat">
-          {clue.categoryTitle} · <span className="num">{formatScore(clue.value)}</span>
-        </p>
-        <p className="tv-hot__sub">
-          <strong className="name">{controller}</strong> is placing a wager. Only they can answer.
+      <section className="tv-hot" aria-labelledby="tv-title">
+        <h1 id="tv-title" className="tv-hot__title">
+          <HotHam />
+        </h1>
+        <p className="tv-hot__line">
+          <span>
+            <strong className="name">{controller}</strong> is placing a wager. Only they can answer.
+          </span>
+          <span>
+            {clue.categoryTitle}&nbsp;·&nbsp;
+            <span className="num">{formatScore(clue.value)}</span>
+          </span>
         </p>
       </section>
     );
   }
 
+  const seconds = clueTime(view, clockOffsetMs, TIMES_UP);
+
+  if (clue.stage === "answering" && clue.kind === "standard") {
+    const margin = answeringMargin(clue);
+    return (
+      <Moment
+        words={nameOf(view.players, clue.answeringPlayerId)}
+        note={
+          <span className="tv-margin">Buzzed in{margin ? <>, first {margin}</> : " first"}</span>
+        }
+        recap={prompt}
+        picture={picture}
+        number={seconds}
+      />
+    );
+  }
+
+  if (clue.stage === "revealed" && clue.answer !== null) {
+    const isBoardLeft = view.board?.categories.some((category) =>
+      category.cells.some((cell) => cell.state === "available"),
+    );
+    return (
+      <Moment
+        isAnswer
+        words={clue.answer}
+        note={
+          <>
+            {solver
+              ? `${nameOf(view.players, solver)} got it${isBoardLeft ? " and picks next" : ""}.`
+              : clue.kind === "wager" && !lastAttempt
+                ? "Skipped, no score change."
+                : "Nobody got this one."}
+            {!solver && isBoardLeft ? ` ${controller} picks next.` : null}
+          </>
+        }
+        recap={prompt}
+        picture={picture}
+        number={solver && lastAttempt?.delta != null ? formatDelta(lastAttempt.delta) : undefined}
+      />
+    );
+  }
+
+  if (solver && lastAttempt) {
+    return (
+      <Moment
+        className="tv-judged"
+        words="Correct!"
+        note={`${nameOf(view.players, solver)} got it.`}
+        recap={prompt}
+        picture={picture}
+        number={formatDelta(lastAttempt.delta ?? 0)}
+      />
+    );
+  }
+
+  const isOpen = clue.stage === "open" && lit && !stale;
   return (
-    <section className={`tv-clue tv-clue--${clue.stage}`} aria-labelledby="tv-clue-cat">
-      <header className="tv-clue__head">
-        <h1 id="tv-clue-cat" className="name">
-          {clue.categoryTitle}
-        </h1>
-        <span className="tv-clue__value num">
-          {clue.kind === "wager" ? (
+    <Question
+      className={clue.stage === "answering" ? "" : "tv-question--floor"}
+      category={clue.categoryTitle}
+      value={
+        clue.kind === "wager" ? (
+          clue.wager === null ? (
+            "Wager clue"
+          ) : (
             <>
-              {/* The stake is the drama: it gets the same size as a normal clue value. */}
-              <span className="stamp stamp--hot stamp--flat">
-                {clue.wager !== null ? "Wager" : "Wager clue"}
-              </span>
-              {clue.wager !== null ? <span>{formatScore(clue.wager)}</span> : null}
+              <span className="tv-clue__stake">Wager </span>
+              {formatScore(clue.wager)}
             </>
-          ) : (
-            formatScore(clue.value)
-          )}
-        </span>
-      </header>
-      <TvPrompt shown={clue} />
-
-      {clue.stage === "revealed" && clue.answer !== null ? (
-        <div className="tv-answer">
-          <span className="tv-eyebrow tv-eyebrow--ink">Answer</span>
-          <p>{clue.answer}</p>
-        </div>
-      ) : null}
-
-      <footer className="tv-clue__foot">
-        {clue.stage === "reading" || (clue.stage === "open" && !lit) ? (
-          <p className="tv-cue tv-cue--wait">Listen up. Buzzers open soon.</p>
-        ) : clue.stage === "open" ? (
-          <>
-            <p className="tv-cue tv-cue--open">
-              <span className="tv-cue__burst">Buzz now!</span>
-            </p>
-            {view.timer ? (
-              <Countdown
-                timer={view.timer}
-                clockOffsetMs={clockOffsetMs}
-                className="tv-countdown"
-              />
-            ) : null}
-          </>
-        ) : clue.stage === "answering" ? (
-          <>
-            <p className="tv-cue tv-cue--answering">
-              <strong className="name">{nameOf(view.players, clue.answeringPlayerId)}</strong>
-              {clue.kind === "wager" ? " is answering" : " buzzed in!"}
-              {margin ? (
-                <>
-                  {" "}
-                  <span className="tv-margin">first {margin}</span>
-                </>
-              ) : null}
-            </p>
-            {view.timer ? (
-              <Countdown
-                timer={view.timer}
-                clockOffsetMs={clockOffsetMs}
-                className="tv-countdown"
-              />
-            ) : null}
-          </>
-        ) : clue.stage === "closed" && clue.kind === "wager" && !lastAttempt ? (
-          <p className="tv-cue tv-cue--wait">Skipped · no score change</p>
-        ) : clue.stage === "closed" ? (
-          <p className="tv-cue tv-cue--wait">
-            {clue.kind === "wager" ? null : "Buzzers closed"}
-            {lastAttempt && lastAttempt.result !== "pending" ? (
-              <>
-                {clue.kind === "wager" ? null : " · "}
-                <span className="name">{nameOf(view.players, lastAttempt.playerId)}</span>{" "}
-                {lastAttempt.result === "correct" ? "got it" : "missed"}
-              </>
-            ) : null}
-          </p>
-        ) : clue.stage === "revealed" ? (
-          lastAttempt?.result === "correct" ? (
-            <p className="tv-cue">
-              <span className="stamp stamp--good stamp--flat">Correct</span>{" "}
-              <strong className="name">{nameOf(view.players, lastAttempt.playerId)}</strong>{" "}
-              {lastAttempt.delta !== null ? formatDelta(lastAttempt.delta) : ""}
-            </p>
-          ) : (
-            <p className="tv-cue tv-cue--wait">
-              {clue.kind === "wager" && !lastAttempt
-                ? "Skipped · no score change"
-                : "Nobody got this one"}
-            </p>
           )
-        ) : null}
-      </footer>
-    </section>
+        ) : (
+          formatScore(clue.value)
+        )
+      }
+      prompt={prompt ?? ""}
+      picture={picture}
+      seconds={isOpen || clue.stage === "answering" ? seconds : null}
+      cue={
+        clue.stage === "answering" ? (
+          <>
+            <strong className="name">{controller}</strong> is answering
+          </>
+        ) : isOpen ? (
+          <strong className="tv-cue__go">Buzz now!</strong>
+        ) : clue.stage !== "closed" ? (
+          stale ? (
+            "Watch your phone for the light."
+          ) : (
+            "Listen up. Buzzers open soon."
+          )
+        ) : lastAttempt ? (
+          <>
+            <strong className="name">{nameOf(view.players, lastAttempt.playerId)}</strong> missed it
+          </>
+        ) : clue.kind === "wager" ? (
+          "Skipped, no score change"
+        ) : (
+          "Buzzers are closed"
+        )
+      }
+    />
   );
 }
 
@@ -454,256 +615,295 @@ function DisplayFinal({
   final: FinalView;
   clockOffsetMs: number;
 }) {
+  const total = final.eligiblePlayerIds.length;
+
   if (final.stage === "wagers") {
     return (
-      <section className="tv-final tv-final--wagers" aria-labelledby="tv-final-cat">
-        <span className="stamp stamp--red tv-stamp">Final round</span>
-        <h1 id="tv-final-cat" className="tv-intro__title name">
-          {final.categoryTitle}
-        </h1>
-        <p className="tv-intro__sub">Players are wagering. The clue appears once wagers lock.</p>
-        <Progress
-          label="Wagers in"
-          ids={final.eligiblePlayerIds}
-          done={final.wagerSubmittedIds}
-          players={view.players}
-        />
-      </section>
+      <Moment
+        className="tv-final tv-moment--floor"
+        words={final.categoryTitle}
+        note="Players are wagering. The clue appears once every wager is locked."
+        number={
+          <span className="tv-words--foot">
+            Wagers in: {final.wagerSubmittedIds.length} of {total}
+          </span>
+        }
+      />
     );
   }
 
-  // Judging and done fit every response on screen: up to three per row, so
-  // four make two rows of two and five or six make two rows of three.
-  // Two rows ("dense") get tighter type.
-  const count = final.responses.length;
-  const columns = count <= 3 ? Math.max(count, 1) : Math.ceil(count / 2);
-  const dense = final.stage !== "answering" && count >= 4;
+  if (final.stage === "answering") {
+    return (
+      <Question
+        className="tv-final tv-question--floor"
+        category={final.categoryTitle}
+        prompt={final.prompt ?? ""}
+        picture={final.picture}
+        seconds={clueTime(view, clockOffsetMs, TIMES_UP)}
+        cue={`Answers in: ${final.answerSubmittedIds.length} of ${total}`}
+      />
+    );
+  }
 
+  if (final.stage === "done") {
+    return (
+      <Moment
+        className="tv-final"
+        isAnswer
+        words={final.answer ?? ""}
+        note="That was the answer."
+        recap={final.prompt}
+      />
+    );
+  }
+
+  const responder = nameOf(view.players, final.nextResponderId);
+  const response = final.responses.find((r) => r.playerId === final.nextResponderId);
+  const isRevealed = response?.status === "revealed";
   return (
-    <section
-      className={`tv-clue tv-final tv-final--${final.stage} ${dense ? "tv-final--dense" : ""}`}
-      aria-labelledby="tv-final-cat"
-    >
-      <header className="tv-clue__head">
-        <h1 id="tv-final-cat" className="name">
-          Final round · {final.categoryTitle}
-        </h1>
-      </header>
-      {final.stage === "answering" ? (
-        <TvPrompt shown={final} />
-      ) : (
-        <p className="tv-prompt tv-prompt--recap">{final.prompt}</p>
-      )}
-
-      {final.stage === "answering" ? (
-        <footer className="tv-clue__foot">
-          <Progress
-            label="Answers in"
-            ids={final.eligiblePlayerIds}
-            done={final.answerSubmittedIds}
-            players={view.players}
-          />
-          {view.timer ? (
-            <Countdown timer={view.timer} clockOffsetMs={clockOffsetMs} className="tv-countdown" />
-          ) : null}
-        </footer>
-      ) : (
-        <>
-          <ol className="tv-responses" style={{ "--cols": columns } as React.CSSProperties}>
-            {final.responses.map((r) => (
-              <li
-                key={r.playerId}
-                className={`tv-response tv-response--${r.status} ${r.status === "judged" ? (r.correct ? "is-good" : "is-bad") : ""}`}
-              >
-                <span className="tv-response__who name">
-                  <Name name={nameOf(view.players, r.playerId)} />
-                </span>
-                <span className="tv-response__said">
-                  {r.status === "hidden" ? "?" : r.answer ? `“${r.answer}”` : "(no answer)"}
-                </span>
-                {r.status === "judged" ? (
-                  <span className="tv-response__result">
-                    <span
-                      className={`stamp stamp--flat ${r.correct ? "stamp--good" : "stamp--bad"}`}
-                    >
-                      {r.correct ? "Correct" : "Incorrect"}
-                    </span>{" "}
-                    <span className="tv-response__delta num">{formatDelta(r.delta ?? 0)}</span>{" "}
-                    <span className="tv-response__wager">
-                      wager <span className="num">{formatScore(r.wager ?? 0)}</span>
-                    </span>
-                  </span>
-                ) : (
-                  <span className="tv-response__result">
-                    {r.status === "revealed" ? "Judging…" : "Not yet revealed"}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ol>
-          {final.stage === "done" && final.answer !== null ? (
-            <div className="tv-answer">
-              <span className="tv-eyebrow tv-eyebrow--ink">Answer</span>
-              <p>{final.answer}</p>
-            </div>
-          ) : null}
-        </>
-      )}
-    </section>
+    <Moment
+      className={`tv-final ${isRevealed ? "tv-final--revealed" : ""}`}
+      isAnswer={isRevealed}
+      words={!isRevealed ? responder : response.answer ? `“${response.answer}”` : "No answer"}
+      note={
+        isRevealed ? (
+          <>
+            <strong className="name">{responder}</strong> wrote this. Is it right?
+          </>
+        ) : (
+          "is up next. What did they write?"
+        )
+      }
+      recap={final.prompt}
+    />
   );
 }
 
-function Progress({
-  label,
-  ids,
-  done,
-  players,
-}: {
-  label: string;
-  ids: string[];
-  done: string[];
-  players: PublicPlayer[];
-}) {
-  return (
-    <div className="tv-progress">
-      <span className="tv-eyebrow">
-        {label}: {done.length} of {ids.length}
-      </span>
-      <ul className="tv-tags">
-        {ids.map((id) => (
-          <li key={id} className={`tv-tag ${done.includes(id) ? "tv-tag--done" : "tv-tag--wait"}`}>
-            <span aria-hidden="true">{done.includes(id) ? "✓ " : ""}</span>
-            <span className="name">{nameOf(players, id)}</span>
-            <span className="sr-only">{done.includes(id) ? " submitted" : " waiting"}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+// ------------------------------------------------------------ the score strip
+
+interface Tab {
+  /** One word or two about their state; color never says it alone. */
+  tag: string;
+  /** Standing up: they can buzz, or their wager or answer is in. */
+  isUp: boolean;
+  /** Out of this clue or the final round. */
+  isOut: boolean;
 }
 
-/** The longest run of characters in a name that has no space or break chance. */
-function longestPart(name: string): number {
-  return Math.max(0, ...name.split(/[\s._-]+/).map((part) => part.length));
-}
-
-/**
- * Winner names step down in size so they fit the slip: long names, or names
- * with a long unbroken part (usernames like "bartholomew.featherstonehaugh"),
- * get smaller type instead of running off the edge. Long names may take two
- * or three lines; only an unbroken part too wide for one line at 2.1em gets
- * the smallest size. Co-winners share the size their longest name needs, so
- * nobody's slip looks like second place.
- */
-export function podiumNameSize(names: string[]): string {
-  if (names.some((name) => longestPart(name) > 18)) return "tv-podium__name--xlong";
-  if (names.some((name) => name.length > 14 || longestPart(name) > 12))
-    return "tv-podium__name--long";
-  return "";
-}
-
-function DisplayResults({ view }: { view: DisplayView }) {
-  const results = view.results;
-  if (!results) return null;
-  const winners = results.standings.filter((s) => results.winnerIds.includes(s.playerId));
-  const rest = results.standings.filter((s) => !results.winnerIds.includes(s.playerId));
-  const nameSize = podiumNameSize(winners.map((w) => w.name));
-  return (
-    <section className="tv-results" aria-labelledby="tv-results-title">
-      <span className="stamp stamp--red tv-stamp">
-        {winners.length > 1 ? "Shared win" : "Winner"}
-      </span>
-      <h1 id="tv-results-title" className="sr-only">
-        {winners.length > 1
-          ? `Shared win: ${listNames(winners.map((w) => w.name))}`
-          : `Winner: ${winners[0]?.name ?? "nobody"}`}
-      </h1>
-      <ul
-        className={`tv-podium ${winners.length >= 3 ? "tv-podium--crowd" : ""}`}
-        aria-hidden="true"
-      >
-        {winners.map((w, i) => (
-          <li
-            key={w.playerId}
-            className="tv-podium__slip"
-            style={{ "--tilt": `${i % 2 === 0 ? -1.5 : 1.5}deg` } as React.CSSProperties}
-          >
-            <span className="tv-podium__rank">{ordinal(w.rank)}</span>
-            <span className={`tv-podium__name ${nameSize}`}>
-              <Name name={w.name} />
-            </span>
-            <span className="tv-podium__score num">{formatScore(w.score)}</span>
-          </li>
-        ))}
-      </ul>
-      {rest.length > 0 ? (
-        <ol className="tv-standings">
-          {rest.map((s) => (
-            <li key={s.playerId}>
-              <span className="num">{ordinal(s.rank)}</span>
-              <span className="name">
-                <Name name={s.name} />
-              </span>
-              <span className="num">{formatScore(s.score)}</span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-    </section>
-  );
+function tabFor(view: DisplayView, player: PublicPlayer, buzzersLit: boolean): Tab {
+  const { clue, final } = view;
+  if (view.phase === "final" && final) {
+    if (!final.eligiblePlayerIds.includes(player.id))
+      return { tag: "Sitting out", isUp: false, isOut: true };
+    if (final.stage === "wagers" || final.stage === "answering") {
+      const isWager = final.stage === "wagers";
+      const isIn = (isWager ? final.wagerSubmittedIds : final.answerSubmittedIds).includes(
+        player.id,
+      );
+      const waiting = !player.connected ? "Away" : isWager ? "Wagering" : "Writing";
+      return {
+        tag: isIn ? (isWager ? "Wager in" : "Answer in") : waiting,
+        isUp: isIn,
+        isOut: false,
+      };
+    }
+    const response = final.responses.find((r) => r.playerId === player.id);
+    return { tag: "", isUp: response?.status === "judged", isOut: false };
+  }
+  // "Locked out" only matters while someone could still buzz.
+  if (clue?.lockedOutPlayerIds.includes(player.id) && clue.stage !== "revealed" && !solverOf(clue))
+    return { tag: "Locked out", isUp: false, isOut: true };
+  if (!player.connected) return { tag: "Away", isUp: false, isOut: true };
+  return { tag: "", isUp: clue?.stage === "open" && buzzersLit, isOut: false };
 }
 
 function ScoreStrip({
   view,
-  pulseId,
-  pulseKey,
+  stale,
+  owner,
+  clockOffsetMs,
 }: {
   view: DisplayView;
-  pulseId: string | null;
-  pulseKey: number;
+  stale: boolean;
+  owner: string | null;
+  clockOffsetMs: number;
 }) {
-  const answering = view.clue?.stage === "answering" ? view.clue.answeringPlayerId : null;
-  // "Locked out" only matters while someone could still buzz: not once the clue is solved or revealed.
-  const solved = view.clue?.attempts.some((attempt) => attempt.result === "correct") ?? false;
-  const locked =
-    view.clue && view.clue.stage !== "revealed" && !solved ? view.clue.lockedOutPlayerIds : [];
+  const lit = useOpeningLit(view.clue?.opensAt ?? null, clockOffsetMs);
+  const ms = useRemaining(view.timer, clockOffsetMs);
+  // Standing tabs sink as the buzzer time runs out; without a timer they just stand.
+  const left =
+    view.timer?.kind === "buzz" && ms !== null ? Math.min(1, ms / view.timer.durationMs) : 1;
   return (
-    <footer
-      className={`tv-scores ${view.players.length >= 5 ? "tv-scores--dense" : ""}`}
-      aria-label="Scores"
-    >
-      <ul style={{ "--n": view.players.length } as React.CSSProperties}>
-        {view.players.map((player) => {
-          const isAnswering = player.id === answering;
-          const picks =
-            player.id === view.controllerId &&
-            (view.phase === "board" || view.phase === "roundIntro");
+    <footer className="tv-scores" aria-label="Scores">
+      <ul>
+        {view.players.map((player, index) => {
+          const tab = tabFor(view, player, lit && !view.paused && !stale);
+          const isLit = player.id === owner;
+          const response = view.final?.responses.find((r) => r.playerId === player.id);
+          const score = formatScore(player.score);
           return (
             <li
-              key={player.id === pulseId ? `${player.id}-${pulseKey}` : player.id}
-              className={`tv-score ${isAnswering ? "tv-score--answering" : ""} ${picks ? "tv-score--picks" : ""} ${!player.connected ? "tv-score--away" : ""} ${locked.includes(player.id) ? "tv-score--locked" : ""} ${player.id === pulseId ? "tv-score--pulse" : ""}`}
+              key={player.id}
+              className={[
+                "tv-score",
+                "on-seat",
+                isLit && "tv-score--lit",
+                tab.isOut && !isLit && "tv-score--out",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              data-seat={index + 1}
+              style={{ "--up": tab.isUp ? left : 0, "--len": score.length } as React.CSSProperties}
             >
-              <span className="tv-score__name name">
-                <Name name={player.name} />
+              {response?.status === "judged" ? (
+                <div className="tv-response">
+                  <FitBlock
+                    className="tv-response__said"
+                    refit={response.answer ?? ""}
+                    least={0.55}
+                    asTyped
+                  >
+                    {response.answer ? `“${response.answer}”` : "No answer"}
+                  </FitBlock>
+                  <p className="tv-response__result">
+                    {response.correct ? "Correct" : "Incorrect"}{" "}
+                    <span className="num">{formatDelta(response.delta ?? 0)}</span>
+                  </p>
+                </div>
+              ) : null}
+              <span className="tv-score__name">
+                <FitText text={player.name} lines={2} natural fill />
               </span>
-              <span className={`tv-score__pts num ${player.score < 0 ? "is-neg" : ""}`}>
-                {formatScore(player.score)}
-              </span>
-              <span className="tv-score__tag">
-                {isAnswering
-                  ? "Answering"
-                  : picks
-                    ? "Picks"
-                    : locked.includes(player.id)
-                      ? "Locked out"
-                      : !player.connected
-                        ? "Away"
-                        : ""}
-              </span>
+              <span className="tv-score__pts num">{score}</span>
+              {tab.tag ? <span className="tv-score__tag">{tab.tag}</span> : null}
             </li>
           );
         })}
       </ul>
     </footer>
+  );
+}
+
+/**
+ * The six seats in the lobby: taken ones in their color, the rest waiting for
+ * someone. There are no scores to line up yet, so a long name gets a wider one.
+ */
+function LobbySeats({ players }: { players: PublicPlayer[] }) {
+  return (
+    <footer className="tv-scores tv-seats" aria-label={`${plural(players.length, "player")} in`}>
+      <ul>
+        {Array.from({ length: SEATS }, (_, index) => {
+          const player = players[index];
+          return player ? (
+            <li
+              key={player.id}
+              className="tv-score tv-seat on-seat"
+              data-seat={index + 1}
+              style={{ "--len": player.name.length } as React.CSSProperties}
+            >
+              <span className="tv-score__name">
+                <FitText text={player.name} lines={2} natural fill />
+              </span>
+            </li>
+          ) : (
+            <li key={index} className="tv-seat tv-seat--open">
+              Open seat
+            </li>
+          );
+        })}
+      </ul>
+    </footer>
+  );
+}
+
+// ------------------------------------------------------------------- results
+
+/**
+ * How much of the wall each player gets, as shares that add up to 1. Scores
+ * share it out in proportion, but nobody gets less than `least`: the rest is
+ * shared among those above it. Zero or negative scores all get the least, and
+ * if nobody scored, everyone gets the same.
+ */
+export function shareOut(scores: readonly number[], least = 0.11): number[] {
+  const points = scores.map((score) => Math.max(0, score));
+  if (points.every((score) => score === 0)) return scores.map(() => 1 / scores.length);
+  let small = points.map((score) => score === 0);
+  for (;;) {
+    const room = 1 - small.filter(Boolean).length * least;
+    const total = points.reduce((sum, score, i) => (small[i] ? sum : sum + score), 0);
+    const shares = points.map((score, i) => (small[i] ? least : (score / total) * room));
+    const next = shares.map((share, i) => small[i] || share < least);
+    if (next.every((isSmall, i) => isSmall === small[i])) return shares;
+    small = next;
+  }
+}
+
+/**
+ * The wall is shared out by score: the winner owns most of the room. Nobody's
+ * name is set larger than a winner's, however long that one is.
+ */
+function DisplayResults({ view }: { view: DisplayView }) {
+  /** How large each name comes out by itself, in px. */
+  const [sizes, setSizes] = useState<Record<string, number>>({});
+  const results = view.results;
+  if (!results) return null;
+  const { standings, winnerIds } = results;
+  // No name is larger than a winner's. Infinity until those are measured.
+  const most = Math.min(...winnerIds.map((id) => sizes[id] ?? Infinity));
+  const winners = standings.filter((s) => winnerIds.includes(s.playerId));
+  const shares = shareOut(standings.map((s) => s.score));
+  return (
+    <main id="main-content" className="tv-results" aria-labelledby="tv-title">
+      <h1 id="tv-title" className="sr-only">
+        {winners.length > 1
+          ? `Shared win: ${listNames(winners.map((w) => w.name))}`
+          : `Winner: ${winners[0]?.name ?? "nobody"}`}
+      </h1>
+      <ol
+        style={
+          {
+            gridTemplateRows: shares.map((share) => `${share}fr`).join(" "),
+            "--most": Number.isFinite(most) ? `${most}px` : undefined,
+          } as React.CSSProperties
+        }
+      >
+        {standings.map((s, index) => {
+          const isWinner = winnerIds.includes(s.playerId);
+          return (
+            <li
+              key={s.playerId}
+              className={`tv-share on-seat ${isWinner ? "tv-share--won" : ""}`}
+              data-seat={seatOf(view.players, s.playerId)}
+              style={
+                {
+                  "--h": shares[index] * 1080,
+                  "--late": standings.length - 1 - index,
+                } as React.CSSProperties
+              }
+            >
+              <span className="tv-share__name">
+                <FitText
+                  text={s.name}
+                  lines={2}
+                  natural
+                  fill
+                  spread
+                  onFit={(size) => setSizes((last) => ({ ...last, [s.playerId]: size }))}
+                  after={
+                    <span className="tv-share__rank">
+                      {" "}
+                      {!isWinner ? ordinal(s.rank) : winners.length > 1 ? "Shared win" : "Winner"}
+                    </span>
+                  }
+                />
+              </span>
+              <span className="tv-share__score num">
+                <FitText text={formatScore(s.score)} natural fill end />
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </main>
   );
 }

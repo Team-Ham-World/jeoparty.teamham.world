@@ -20,6 +20,7 @@ import {
 } from "@/features/content";
 import { ConfirmDialog, Dialog } from "@/features/ui/dialog";
 import { formatScore, plural } from "@/features/ui/format";
+import { Icon } from "@/features/ui/icons";
 import { useToast } from "@/features/ui/toasts";
 import { clearStoredDraft, readStoredDraft, writeStoredDraft } from "./pack-autosave";
 import {
@@ -138,7 +139,7 @@ export function PackEditor({
       } else if ((error as { code?: string }).code === "conflict") {
         setSaveConflict(error instanceof Error ? error.message : "This pack changed elsewhere.");
       } else {
-        toast(error instanceof Error ? error.message : "Couldn't save. Try again.");
+        toast(error instanceof Error ? error.message : "Couldn’t save. Try again.");
       }
     } finally {
       setSaving(false);
@@ -169,7 +170,7 @@ export function PackEditor({
         setPack((current) => withPicture(current, clueId, (old) => ({ id, alt: old?.alt ?? "" })));
     } catch (error) {
       if (isLatest())
-        toast(error instanceof Error ? error.message : "Couldn't add the picture. Try again.");
+        toast(error instanceof Error ? error.message : "Couldn’t add the picture. Try again.");
     } finally {
       if (isLatest()) markUploading(clueId, false);
     }
@@ -215,12 +216,12 @@ export function PackEditor({
         : null;
       const what = first
         ? `${where}: ${friendlyMessage(first.message)}`
-        : "it isn't a HAM Quiz pack";
+        : "it isn’t a HAM Quiz pack";
       const more =
         result.errors.length > 1
           ? ` (and ${plural(result.errors.length - 1, "more problem")})`
           : "";
-      toast(`Couldn't import ${file.name}. ${what}${more} Nothing was changed.`);
+      toast(`Couldn’t import ${file.name}. ${what}${more} Nothing was changed.`);
       return;
     }
     if (dirty) {
@@ -263,20 +264,22 @@ export function PackEditor({
     <div className="ed">
       {/* Sticky: only what you need while scrolling a long pack. */}
       <div className="ed-bar">
-        <Link className="btn btn--quiet btn--small" href="/packs">
-          ← My packs
+        <Link className="btn btn--quiet btn--small" href="/packs" aria-label="Back to my packs">
+          <Icon name="back" /> My packs
         </Link>
         <div className="ed-bar__status" role="status">
           {saving ? (
-            <span className="stamp stamp--dashed stamp--flat">Saving…</span>
+            <span className="tag">Saving…</span>
           ) : dirty ? (
-            <span className="stamp stamp--warn stamp--flat">Unsaved changes</span>
+            <span className="tag">Unsaved changes</span>
           ) : errors.length > 0 ? (
-            <span className="stamp stamp--bad stamp--flat">Needs fixes</span>
+            <span className="tag tag--bad">Needs fixes</span>
           ) : isNew && !created ? (
-            <span className="stamp stamp--dashed stamp--flat">Not saved yet</span>
+            <span className="tag">Not saved yet</span>
           ) : (
-            <span className="stamp stamp--good stamp--flat">Saved</span>
+            <span className="tag">
+              <Icon name="check" /> Saved
+            </span>
           )}
         </div>
         <button
@@ -291,9 +294,7 @@ export function PackEditor({
       </div>
 
       <div className="ed-head">
-        <h1 className="ed-title marker">
-          {isNew ? "New pack" : pack.title.trim() || "Untitled pack"}
-        </h1>
+        <h1 className="ed-title">{isNew ? "New pack" : pack.title.trim() || "Untitled pack"}</h1>
         <div className="row ed-file">
           <input
             ref={fileInput}
@@ -317,11 +318,13 @@ export function PackEditor({
         </div>
       </div>
 
+      <PackIndex pack={pack} errors={errors} />
+
       {saveConflict ? (
-        <div className="banner banner--warn" role="alert">
+        <div className="banner ed-conflict" role="alert">
           <p>
             <strong>{saveConflict}</strong> Your edits are still on this page. Export them so you
-            don&apos;t lose them.
+            don’t lose them.
           </p>
           <button type="button" className="btn btn--small" onClick={exportFile}>
             Export JSON
@@ -379,7 +382,7 @@ export function PackEditor({
             value={pack.description ?? ""}
             error={err("description")}
             onChange={(description) => setPack({ ...pack, description })}
-            placeholder="What's this pack about?"
+            placeholder="What’s this pack about?"
           />
         </div>
       </section>
@@ -451,15 +454,20 @@ export function PackEditor({
                     />
                   </td>
                   <td className="ed-center">
-                    <input
-                      type="radio"
-                      name="default-round"
-                      aria-label={`Use ${round.title || `round ${r + 1}`} as the default`}
-                      checked={pack.scoring.defaultRoundId === round.id}
-                      onChange={() =>
-                        setPack({ ...pack, scoring: { ...pack.scoring, defaultRoundId: round.id } })
-                      }
-                    />
+                    <label>
+                      <input
+                        type="radio"
+                        name="default-round"
+                        aria-label={`Use ${round.title || `round ${r + 1}`} as the default`}
+                        checked={pack.scoring.defaultRoundId === round.id}
+                        onChange={() =>
+                          setPack({
+                            ...pack,
+                            scoring: { ...pack.scoring, defaultRoundId: round.id },
+                          })
+                        }
+                      />
+                    </label>
                   </td>
                   {TIERS.map((t) => {
                     const path = `scoring.rounds[${r}].pointsByTier.${t}`;
@@ -555,25 +563,25 @@ export function PackEditor({
                 <div className="row ed-cat__tools">
                   <button
                     type="button"
-                    className="btn btn--small"
+                    className="btn btn--small ed-tool"
                     disabled={c === 0}
                     aria-label={`Move ${name} up`}
                     onClick={() =>
                       setPack({ ...pack, categories: move(pack.categories, c, c - 1) })
                     }
                   >
-                    ↑
+                    <Icon name="up" />
                   </button>
                   <button
                     type="button"
-                    className="btn btn--small"
+                    className="btn btn--small ed-tool"
                     disabled={c === pack.categories.length - 1}
                     aria-label={`Move ${name} down`}
                     onClick={() =>
                       setPack({ ...pack, categories: move(pack.categories, c, c + 1) })
                     }
                   >
-                    ↓
+                    <Icon name="down" />
                   </button>
                   <button
                     type="button"
@@ -650,7 +658,7 @@ export function PackEditor({
                       >
                         <button
                           type="button"
-                          className="btn btn--small"
+                          className="btn btn--small ed-tool"
                           disabled={k === 0}
                           aria-label={`Move clue ${k + 1} up`}
                           onClick={() =>
@@ -662,11 +670,11 @@ export function PackEditor({
                             )
                           }
                         >
-                          ↑
+                          <Icon name="up" />
                         </button>
                         <button
                           type="button"
-                          className="btn btn--small"
+                          className="btn btn--small ed-tool"
                           disabled={k === category.clues.length - 1}
                           aria-label={`Move clue ${k + 1} down`}
                           onClick={() =>
@@ -678,11 +686,11 @@ export function PackEditor({
                             )
                           }
                         >
-                          ↓
+                          <Icon name="down" />
                         </button>
                         <button
                           type="button"
-                          className="btn btn--small"
+                          className="btn btn--small ed-tool"
                           disabled={category.clues.length <= 1}
                           aria-label={`Remove clue ${k + 1}`}
                           onClick={() =>
@@ -694,7 +702,7 @@ export function PackEditor({
                             )
                           }
                         >
-                          ✕
+                          <Icon name="cross" />
                         </button>
                       </div>
                       <PictureField
@@ -715,7 +723,7 @@ export function PackEditor({
                               onChange={(alt) =>
                                 setPack(withPicture(pack, clue.id, (old) => old && { ...old, alt }))
                               }
-                              placeholder="What's in it, without giving away the answer"
+                              placeholder="What’s in it, without giving away the answer"
                             />
                           ) : null
                         }
@@ -736,11 +744,11 @@ export function PackEditor({
                   )
                 }
               >
-                + Add clue
+                <Icon name="plus" /> Add clue
               </button>
 
               <div className="ed-final" {...pictureTarget(final.id)}>
-                <h4 className="eyebrow">Final-round clue</h4>
+                <h4>Final-round clue</h4>
                 <div className="ed-grid">
                   <TextField
                     multiline
@@ -749,7 +757,7 @@ export function PackEditor({
                     value={final.prompt}
                     error={err(`${finalCluePath(c)}.prompt`)}
                     onChange={(prompt) => setPack(updateFinal(pack, c, { prompt }))}
-                    placeholder="Used if this category's final clue is picked"
+                    placeholder="Used if this category’s final clue is picked"
                   />
                   <TextField
                     label="Final answer"
@@ -777,7 +785,7 @@ export function PackEditor({
                           onChange={(alt) =>
                             setPack(withPicture(pack, final.id, (old) => old && { ...old, alt }))
                           }
-                          placeholder="What's in it, without giving away the answer"
+                          placeholder="What’s in it, without giving away the answer"
                         />
                       ) : null
                     }
@@ -798,7 +806,7 @@ export function PackEditor({
             })
           }
         >
-          + Add category
+          <Icon name="plus" /> Add category
         </button>
       </section>
 
@@ -858,7 +866,7 @@ export function PackEditor({
         open={storedDraft !== null}
         onClose={() => {}}
         title="Restore your unsaved edits?"
-        description="You left this pack with changes that weren't saved."
+        description="You left this pack with changes that weren’t saved."
         footer={
           <>
             {/* First on purpose: opening a dialog focuses its first button, so Enter keeps the work. */}
@@ -887,6 +895,36 @@ export function PackEditor({
         }
       />
     </div>
+  );
+}
+
+/** Jumps to a part of a long pack, and shows which ones have problems. Hidden where it doesn't fit. */
+function PackIndex({ pack, errors }: { pack: QuestionPack; errors: ValidationError[] }) {
+  return (
+    <nav className="ed-index" aria-label="Parts of this pack">
+      <a href="#ed-details">Details</a>
+      <a href="#ed-scoring">Scoring</a>
+      <ol>
+        {pack.categories.map((category, c) => {
+          const count = errors.filter((e) => e.path.startsWith(`categories[${c}]`)).length;
+          return (
+            <li key={category.id}>
+              <a href={`#cat-${category.id}`}>
+                <span className="ed-index__name">
+                  {category.title.trim() || `Category ${c + 1}`}
+                </span>
+                {count > 0 ? (
+                  <span className="tag tag--bad">
+                    {count}
+                    <span className="sr-only"> to fix</span>
+                  </span>
+                ) : null}
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 

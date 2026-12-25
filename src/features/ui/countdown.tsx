@@ -1,6 +1,7 @@
 "use client";
 
-import type { TimerKind, TimerView } from "@/features/engine/contract";
+import type { ReactNode } from "react";
+import type { TimerKind, TimerView, ViewCommon } from "@/features/engine/contract";
 import { useRemaining } from "./clock";
 import { plural } from "./format";
 
@@ -28,7 +29,7 @@ export function formatCountdown(seconds: number): string {
 
 /** What a screen reader hears: "2 minutes 59 seconds left", "1 minute left". */
 export function describeCountdown(seconds: number): string {
-  if (seconds <= 0) return "Time's up";
+  if (seconds <= 0) return "Time’s up";
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
   const parts = [
@@ -36,6 +37,39 @@ export function describeCountdown(seconds: number): string {
     rest > 0 ? plural(rest, "second") : "",
   ];
   return `${parts.filter(Boolean).join(" ")} left`;
+}
+
+/** Just the seconds left, as a big number. `over` replaces it when time is up. */
+export function Seconds({
+  timer,
+  clockOffsetMs,
+  over = "Time’s up",
+}: {
+  timer: TimerView;
+  clockOffsetMs: number;
+  over?: ReactNode;
+}) {
+  const ms = useRemaining(timer, clockOffsetMs) ?? timer.remainingMs;
+  if (ms <= 0) return over;
+  return <span role="timer">{formatCountdown(secondsLeft(ms))}</span>;
+}
+
+/** Whether an answer ran out of time: the server then drops its timer and marks the attempt. */
+export function isTimedOut(view: ViewCommon): boolean {
+  return view.clue?.attempts.some((a) => a.result === "pending" && a.timedOut) ?? false;
+}
+
+/**
+ * The time left for the current clue, or null without a timer. Once an answer
+ * has run out of time, `over` stays up until the host has judged.
+ */
+export function clueTime(
+  view: ViewCommon,
+  clockOffsetMs: number,
+  over: ReactNode = "Time’s up",
+): ReactNode {
+  if (view.timer) return <Seconds timer={view.timer} clockOffsetMs={clockOffsetMs} over={over} />;
+  return isTimedOut(view) ? over : null;
 }
 
 /**
@@ -63,7 +97,7 @@ export function Countdown({
       <div className="countdown__label">
         <span>{label ?? LABELS[timer.kind]}</span>
         <span>
-          {seconds === 0 ? "Time's up" : `${paused ? "Paused · " : ""}${formatCountdown(seconds)}`}
+          {seconds === 0 ? "Time’s up" : `${paused ? "Paused · " : ""}${formatCountdown(seconds)}`}
         </span>
       </div>
       <div

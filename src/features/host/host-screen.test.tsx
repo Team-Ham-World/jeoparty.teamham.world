@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HostView } from "@/features/engine/contract";
 import type { ClientCommand, PackSummary } from "@/features/network/protocol";
-import { PACKS, PINGS_MIXED, hostFixture } from "@/features/preview/fixtures";
+import { FIXTURE_NOW, PACKS, PINGS_MIXED, hostFixture } from "@/features/preview/fixtures";
 import { mockConnection } from "@/features/preview/mock-connection";
 import { HostScreen } from "./host-screen";
 
@@ -221,7 +221,9 @@ describe("the display link panel", () => {
     expect(screen.getByRole("textbox", { name: "Display link" })).toBeInTheDocument();
   });
 
-  function openInGame(onCreate: () => Promise<string>, displayLink: string | null = null) {
+  const LINK = "https://quiz.example/display/BCDFG#key=k";
+
+  function openInGame(onCreate: () => Promise<string>) {
     render(
       <HostScreen
         code="BCDFG"
@@ -229,14 +231,18 @@ describe("the display link panel", () => {
         packs={PACKS}
         joinUrl="https://quiz.example/r/BCDFG"
         onCreateDisplayLink={onCreate}
-        displayLink={displayLink}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "TV link" }));
   }
 
+  const confirm = () =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Yes, make a new link" }));
+    });
+
   it("asks again before replacing a link during a game", async () => {
-    const onCreate = vi.fn(async () => "https://quiz.example/display/BCDFG#key=k");
+    const onCreate = vi.fn(async () => LINK);
     openInGame(onCreate);
 
     fireEvent.click(screen.getByRole("button", { name: "Get display link" }));
@@ -244,41 +250,37 @@ describe("the display link panel", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Replace the TV link now?");
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Yes, make a new link" }));
-    });
+    await confirm();
     expect(onCreate).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves the link alone when the host cancels", () => {
-    const onCreate = vi.fn(async () => "new");
-    openInGame(onCreate, "https://quiz.example/display/BCDFG#key=old");
+  it("leaves the link alone when the host cancels", async () => {
+    const onCreate = vi.fn(async () => LINK);
+    openInGame(onCreate);
+    fireEvent.click(screen.getByRole("button", { name: "Get display link" }));
+    await confirm();
 
     const trigger = screen.getByRole("button", { name: "Make a new link" });
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(onCreate).not.toHaveBeenCalled();
+    expect(onCreate).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(trigger).toHaveFocus();
-    expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(
-      "https://quiz.example/display/BCDFG#key=old",
-    );
+    expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(LINK);
   });
 
   it("shows the failure and keeps the known link", async () => {
-    const onCreate = vi.fn(async () => {
-      throw new Error("No luck.");
-    });
-    openInGame(onCreate, "https://quiz.example/display/BCDFG#key=old");
+    const onCreate = vi.fn(async () => LINK);
+    openInGame(onCreate);
+    fireEvent.click(screen.getByRole("button", { name: "Get display link" }));
+    await confirm();
+
+    onCreate.mockRejectedValue(new Error("No luck."));
     fireEvent.click(screen.getByRole("button", { name: "Make a new link" }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Yes, make a new link" }));
-    });
+    await confirm();
     expect(screen.getByRole("alert")).toHaveTextContent("No luck.");
-    expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(
-      "https://quiz.example/display/BCDFG#key=old",
-    );
+    expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(LINK);
   });
 });
 
@@ -412,14 +414,36 @@ describe("host top bar", () => {
   });
 });
 
+describe("a host without a connection", () => {
+  it("sees no seconds, because the game pauses when the host drops", () => {
+    const screenFor = (status: "live" | "reconnecting") => (
+      <HostScreen
+        code="BCDFG"
+        connection={mockConnection(hostFixture("answering"), {
+          status,
+          clockOffsetMs: FIXTURE_NOW - Date.now(),
+        })}
+        packs={PACKS}
+        joinUrl="https://quiz.example/r/BCDFG"
+        onCreateDisplayLink={async () => ""}
+      />
+    );
+    const { rerender } = render(screenFor("live"));
+    expect(screen.getByRole("timer")).toBeVisible();
+    rerender(screenFor("reconnecting"));
+    expect(screen.queryByRole("timer")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Correct/ })).toBeDisabled();
+  });
+});
+
 describe("host clue", () => {
-  it("keeps the attempts list below the action buttons", () => {
+  it("lists the attempts beside the clue's name, where a new one can't move the buttons", () => {
     renderHost("answering");
-    const correct = screen.getByRole("button", { name: /Correct \+600/ });
     const attempts = screen.getByRole("list", { name: "Attempts on this clue" });
-    expect(
-      correct.compareDocumentPosition(attempts) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(attempts.closest("header")).toContainElement(
+      screen.getByRole("heading", { name: /^Pixel Games/ }),
+    );
+    expect(within(attempts).getAllByRole("listitem").at(-1)).toHaveTextContent("Medchu answering");
   });
 
   it("says how far ahead the answering player buzzed", () => {
@@ -441,10 +465,49 @@ describe("host clue", () => {
     expect(document.querySelector(".host-callout")).toHaveTextContent(/^Medchu is answering\.$/);
   });
 
-  it("drops the separate wager stamp while the wager is placed", () => {
+  it('says "Placing wager", not "Wager clue", while the wager is placed', () => {
     renderHost("wager");
     expect(screen.getByText("Placing wager")).toBeVisible();
     expect(screen.queryByText("Wager clue")).toBeNull();
+  });
+});
+
+describe("the host's colors", () => {
+  // jsdom has no layout, so no scrollIntoView; the final round calls it.
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  // Ivvy, Medchu, Scarlet and Maximilian joined in that order: seats 1 to 4.
+  it.each([
+    ["Ivvy picks", "board", ".host-board", "1"],
+    ["Ivvy wagers", "wager", ".host-act", "1"],
+    ["Medchu is answering", "answering", ".host-act", "2"],
+    ["anyone may buzz", "open", ".host-act", null],
+    ["nobody got it", "closed", ".host-act", null],
+    ["Ivvy's final response is on screen", "finalJudging", ".host-act", "1"],
+    ["two players share the win", "results", ".host-act", null],
+  ] as const)("when %s", (_what, id, part, seat) => {
+    renderHost(id);
+    expect(document.querySelector(part)?.getAttribute("data-seat")).toBe(seat);
+  });
+
+  it("puts the results in the winner's color", () => {
+    const view = hostFixture("results");
+    renderView({ ...view, results: { ...view.results!, winnerIds: ["p-medchu"] } });
+    expect(document.querySelector(".host-act")).toHaveAttribute("data-seat", "2");
+    expect(document.querySelector("#host-results-title")).toHaveTextContent("Medchu wins!");
+  });
+
+  it("keeps the color of whoever is answering through a pause", () => {
+    renderView({ ...hostFixture("answering"), paused: { reason: "host", since: 0 } });
+    expect(document.querySelector(".host-act")).toHaveAttribute("data-seat", "2");
+  });
+
+  it("outlines the seats still free in the lobby, in the colors they will have", () => {
+    renderHost("lobby");
+    const seats = [...document.querySelectorAll(".host-open-seats [data-seat]")];
+    expect(seats.map((seat) => seat.getAttribute("data-seat"))).toEqual(["5", "6"]);
   });
 });
 
@@ -478,11 +541,29 @@ describe("host clue with no more attempts", () => {
     );
   });
 
+  it("lets the host end the attempts while they could still reopen", async () => {
+    const onSend = renderHost("closed");
+    expect(screen.getByRole("button", { name: "End attempts" })).toBeEnabled();
+    await press("e");
+    expect(onSend).toHaveBeenCalledWith({
+      type: "endAttempts",
+      clueId: hostFixture("closed").clue!.clueId,
+    });
+  });
+
+  it("has nothing to end once somebody got it, though the rules would allow it", async () => {
+    const onSend = renderHost("judgedCorrect");
+    expect(hostFixture("judgedCorrect").allowedCommands).toContain("endAttempts");
+    expect(screen.queryByRole("button", { name: "End attempts" })).toBeNull();
+    await press("e");
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   it("still offers a reopen while the rules allow one", () => {
     const view = hostFixture("closed");
     renderView({ ...view, clue: closedClue(view), allowedCommands: ["openBuzzers", "reveal"] });
     expect(document.querySelector(".host-callout")).toHaveTextContent(
-      "Reopen for players who haven't tried, or reveal the answer.",
+      "Reopen for players who haven’t tried, or reveal the answer.",
     );
   });
 });
@@ -518,8 +599,8 @@ describe("host final round", () => {
       final: { ...base.final!, nextResponderId: "p-max" },
       allowedCommands: ["revealFinalResponse", "judgeFinal", "pause", "endGame"],
     });
-    const button = screen.getByRole("button", { name: /^Reveal .*'s response$/ });
-    expect(button.textContent).toMatch(/'s response$/);
+    const button = screen.getByRole("button", { name: /^Reveal .*’s response$/ });
+    expect(button.textContent).toMatch(/’s response$/);
     expect(button).toHaveAttribute("aria-keyshortcuts", "R");
     await press("c"); // Nothing to judge until it's revealed.
     expect(onSend).not.toHaveBeenCalled();
@@ -555,16 +636,15 @@ describe("host final round", () => {
 describe("host picture clues", () => {
   it("shows the host a wager clue's picture while everyone else waits for the wager", () => {
     renderHost("pictureWager");
-    expect(screen.getByText("Prompt and picture · hidden from everyone else")).toBeVisible();
-    expect(screen.getByRole("img", { name: /^Cut-paper shapes/ })).toHaveAttribute(
+    expect(screen.getByText("Hidden from everyone else")).toBeVisible();
+    expect(screen.getByRole("img", { name: /^Four shapes/ })).toHaveAttribute(
       "src",
       "/preview/picture.svg",
     );
   });
 
-  it("keeps the plain prompt label when a clue has no picture", () => {
+  it("draws no picture when a clue has none", () => {
     renderHost("reading");
-    expect(screen.getByText("Prompt · read this aloud")).toBeVisible();
     expect(document.querySelector("img")).toBeNull();
   });
 });

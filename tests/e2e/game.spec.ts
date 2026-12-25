@@ -17,6 +17,7 @@ import {
   revealAndReturn,
   saveSettings,
   setTimers,
+  yourTurn,
 } from "./helpers";
 
 test("host, TV and three phones play a full game with wagers, a final round and play again", async ({
@@ -43,7 +44,7 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   await expect(tv.page.getByLabel(`Room code ${code.split("").join(" ")}`)).toBeVisible();
 
   for (const player of players) await joinAsPlayer(player, code);
-  await expect(tv.page.locator(".tv-tags")).toContainText("g-carlo");
+  await expect(tv.page.locator(".tv-seats")).toContainText("g-carlo");
   await expect(H.locator(".host-roster li")).toHaveCount(3);
   await expect(H.getByText("Ready")).toBeVisible();
 
@@ -56,7 +57,7 @@ test("host, TV and three phones play a full game with wagers, a final round and 
 
   // --- Standard clue: concurrent buzz race, incorrect, reopen, correct -----
   await pickClue(H, "standard");
-  const prompt1 = (await H.locator(".host-prompt p").innerText()).trim();
+  const prompt1 = (await H.locator(".host-prompt__text").innerText()).trim();
   await expect(tv.page.getByText(prompt1)).toBeVisible();
   await expect(alice.page.getByRole("button", { name: "Wait" })).toBeDisabled();
   await H.getByRole("button", { name: /^Open buzzers/ }).click();
@@ -73,18 +74,19 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   const raceWinner = (await H.locator(".host-attempts li .name").innerText()).trim();
   const winner = byName(players, raceWinner);
   const loser = raceWinner === alice.name ? bea : alice;
-  await expect(winner.page.getByText("You're up!", { exact: true })).toBeVisible();
+  await expect(yourTurn(winner.page)).toBeVisible();
   // With fair buzzing the sentence may add the margin ("… got there first by 0.02 s.").
   await expect(loser.page.getByText(`${winner.name} got there first`)).toBeVisible();
   await expect(loser.page.locator(".toast")).toHaveCount(0); // Losing a race is not an error.
-  await expect(tv.page.getByText(`${winner.name} buzzed in!`)).toBeVisible();
+  await expect(tv.page.getByRole("heading", { name: winner.name })).toBeVisible();
+  await expect(tv.page.getByText(/^Buzzed in/)).toBeVisible();
 
   await H.getByRole("button", { name: /^Incorrect/ }).click();
   await expect(winner.page.getByRole("button", { name: "Locked" })).toBeDisabled();
   await expect(phoneScore(winner.page)).toHaveText(/^−\d/);
   await H.getByRole("button", { name: /^Reopen buzzers/ }).click();
   await loser.page.getByRole("button", { name: "Buzz!" }).click();
-  await expect(loser.page.getByText("You're up!", { exact: true })).toBeVisible();
+  await expect(yourTurn(loser.page)).toBeVisible();
   await H.getByRole("button", { name: /^Correct/ }).click();
   await expect(H.getByText(`${loser.name} got it.`)).toBeVisible();
   await expect(H.getByRole("button", { name: /^Reopen buzzers/ })).toHaveCount(0);
@@ -95,7 +97,7 @@ test("host, TV and three phones play a full game with wagers, a final round and 
 
   // --- Wager clue A: the controller wagers on their phone ------------------
   await pickClue(H, "wager");
-  const hiddenPrompt = (await H.locator(".host-prompt p").innerText()).trim();
+  const hiddenPrompt = (await H.locator(".host-prompt__text").innerText()).trim();
   await expect(tv.page.getByText(`${loser.name} is placing a wager`)).toBeVisible();
   await expect(tv.page.getByText(hiddenPrompt)).toHaveCount(0); // Prompt stays private until the wager is in.
   await expect(carlo.page.getByText("is placing a wager")).toBeVisible();
@@ -109,7 +111,7 @@ test("host, TV and three phones play a full game with wagers, a final round and 
 
   // --- Wager clue B: the host enters the wager for the controller ---------
   await pickClue(H, "wager");
-  await H.getByLabel(`${loser.name}'s wager`).fill("5");
+  await H.getByLabel(`${loser.name}’s wager`).fill("5");
   await H.getByRole("button", { name: `Lock in for ${loser.name}` }).click();
   await expect(H.locator(".host-note")).toHaveText(`${loser.name} wagered 5.`);
   await H.getByRole("button", { name: /^Incorrect −5/ }).click();
@@ -119,7 +121,7 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   const before = await phoneScore(loser.page).innerText();
   await pickClue(H, "wager");
   await H.getByRole("button", { name: "Skip this clue (no score change)" }).click();
-  await expect(tv.page.getByText("Skipped · no score change")).toBeVisible();
+  await expect(tv.page.getByText("Skipped, no score change")).toBeVisible();
   await expect(
     loser.page.getByText("The host skipped this wager clue. No score change."),
   ).toBeVisible();
@@ -145,7 +147,7 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   // --- Final round: private wagers --------------------------------------
   await expect(H.locator(".host-final")).toBeVisible();
   await expect(tv.page.getByText("Players are wagering.")).toBeVisible();
-  const finalPrompt = (await H.locator(".host-prompt p").innerText()).trim();
+  const finalPrompt = (await H.locator(".host-prompt__text").innerText()).trim();
   await expect(tv.page.getByText(finalPrompt)).toHaveCount(0);
   for (const player of players) {
     await expect(
@@ -163,8 +165,8 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   await expect(tv.page.getByText(finalPrompt)).toBeVisible();
   const answers = new Map([
     [alice.name, "What is answer A?"],
-    [bea.name, "What is answer B?"],
-    [carlo.name, "What is answer C?"],
+    [bea.name, "What is\nanswer B?"], // Typed on two lines: the field allows it.
+    [carlo.name, "What is the answer that takes up several lines on a TV?"],
   ]);
   for (const player of players) {
     await player.page.getByLabel("Your answer").fill(answers.get(player.name)!);
@@ -172,23 +174,36 @@ test("host, TV and three phones play a full game with wagers, a final round and 
     await expect(player.page.getByText("Submitted")).toBeVisible();
   }
   await expect(tv.page.getByText("Answers in: 3 of 3")).toBeVisible();
-  for (const text of answers.values()) await expect(tv.page.getByText(text)).toHaveCount(0);
+  for (const text of answers.values())
+    await expect(tv.page.getByText(text.replace("\n", " "))).toHaveCount(0);
   await H.getByRole("button", { name: "Lock answers" }).click();
 
   // --- Judging: reveal, then judge, one response at a time ---------------
   const judged: string[] = [];
-  await expect(H.getByRole("button", { name: /^Reveal .*'s response$/ })).toBeVisible();
-  while (await H.getByRole("button", { name: /^Reveal .*'s response$/ }).isVisible()) {
+  await expect(H.getByRole("button", { name: /^Reveal .*’s response$/ })).toBeVisible();
+  while (await H.getByRole("button", { name: /^Reveal .*’s response$/ }).isVisible()) {
     const label = (
-      await H.getByRole("button", { name: /^Reveal .*'s response$/ }).innerText()
+      await H.getByRole("button", { name: /^Reveal .*’s response$/ }).innerText()
     ).trim();
-    const name = /^Reveal (.*)'s response$/.exec(label)![1];
+    const name = /^Reveal (.*)’s response$/.exec(label)![1];
     await H.getByRole("button", { name: label }).click();
-    await expect(tv.page.getByText(`“${answers.get(name)}”`)).toBeVisible();
+    const floor = tv.page.locator(".tv-floor:not([aria-hidden])");
+    const words = floor.locator(".tv-words");
+    await expect(words).toHaveText(`“${answers.get(name)!.replace("\n", " ")}”`);
+    // However it was typed, it stays between the header and the line below it.
+    const top = (await floor.locator(".tv-head").boundingBox())!;
+    const note = (await floor.locator(".tv-moment__note").boundingBox())!;
+    const lines = await words.locator(".fit__line").all();
+    expect(lines.length).toBeGreaterThan(name === carlo.name ? 1 : 0);
+    for (const line of lines) {
+      const box = (await line.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(top.y + top.height);
+      expect(box.y + box.height).toBeLessThanOrEqual(note.y);
+    }
     await H.getByRole("button", { name: name === loser.name ? /^Correct/ : /^Incorrect/ }).click();
     judged.push(name);
     await expect(
-      H.getByRole("button", { name: /^(Reveal .*'s response|Show results)$/ }),
+      H.getByRole("button", { name: /^(Reveal .*’s response|Show results)$/ }),
     ).toBeVisible();
   }
   expect(judged.sort()).toEqual([...answers.keys()].sort());
@@ -199,7 +214,9 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   expect(headline).toMatch(/wins!$|^Shared win/);
   await expect(tv.page.locator(".tv-results")).toBeVisible();
   const winners = await Promise.all(
-    players.map(async (p) => /You won!|Shared win!/.test(await p.page.locator("h1").innerText())),
+    players.map(async (p) =>
+      /You\s+won!|Shared\s+win!/.test(await p.page.locator("h1").innerText()),
+    ),
   );
   expect(winners.filter(Boolean).length).toBeGreaterThanOrEqual(1);
   await expect(dani.page.getByText("This game just finished.")).toBeVisible();
@@ -208,11 +225,9 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   await H.getByRole("button", { name: "Play again" }).click();
   await expect(H.getByRole("heading", { name: "Set up the game" })).toBeVisible();
   await expect(H.locator(".host-roster li")).toHaveCount(4);
-  await expect(
-    dani.page.getByRole("heading", { name: "Waiting for the host to start" }),
-  ).toBeVisible();
+  await expect(dani.page.getByRole("heading", { name: "You’re in!" })).toBeVisible();
   await expect(phoneScore(winner.page)).toHaveText("0");
-  await expect(tv.page.getByText("4 players in")).toBeVisible();
+  await expect(tv.page.getByLabel("4 players in")).toBeVisible();
 
   const errors = [host, tv, ...players, dani].flatMap((p) => p.errors);
   expect(errors).toEqual([]);

@@ -1,1253 +1,1070 @@
 /*
-  TV / projector stage. Dark ink so paper slips (board cells, the clue card,
-  name tags) pop at 10 feet. Everything is in em off `.tv`'s font-size:
-  30px at 1920×1080, 21px at 1366×768.
-*/
+  The TV. One unit, `--u`, is 1/1080 of the screen's height (or 1/1920 of its
+  width, whichever is smaller), so every screen gets the same composition.
+  Text comes in ten sizes: 24, 30, 38, 46, 54, 66, 84, 100, 150 and 210 units.
+  Anything larger is a box for words that are fitted to it (ui/fit-text.tsx).
 
+  .tv-floor   the plane everything stands on; .on-seat when somebody owns it
+  .tv-scores  the strip of score tabs along the bottom, on top of the floor
+*/
 @layer components {
   .tv {
-    position: relative;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    height: 100dvh;
+    --u: min(calc(100vw / 1920), calc(100vh / 1080));
+    --pad: calc(60 * var(--u));
+    --gap: calc(16 * var(--u));
+    /* A tab at rest, how far it can stand up, and the strip it sits in. */
+    --low: calc(116 * var(--u));
+    --rise: calc(110 * var(--u));
+    --foot: calc(22 * var(--u));
+    --strip: calc(var(--low) + 40 * var(--u));
+    --tab: calc((100vw - 2 * var(--pad) - (var(--n) - 1) * var(--gap)) / var(--n));
+
+    position: fixed;
+    inset: 0;
     overflow: hidden;
-    padding-inline: max(1.2em, env(safe-area-inset-left, 0px))
-      max(1.2em, env(safe-area-inset-right, 0px));
-    font-size: min(1.5625vw, 2.78vh);
-    color: var(--stage-text);
-    background-color: var(--stage);
-    background-image: radial-gradient(#f6f1e50c 0.06em, transparent 0.07em);
-    background-size: 0.55em 0.55em;
-    color-scheme: dark;
+    font-size: calc(30 * var(--u));
+    font-weight: 600;
+    line-height: 1.1;
+    background: var(--dark);
   }
 
-  .tv :focus-visible {
-    outline-color: var(--stage-blue);
+  .tv--dense {
+    --low: calc(150 * var(--u));
   }
 
-  @media (max-width: 900px), (max-height: 520px) {
-    .tv {
-      height: auto;
-      min-height: 100dvh;
-      overflow: visible;
-      font-size: 15px;
+  /* Judging: tabs stand tall enough to hold what each player wrote. */
+  .tv--tall {
+    --rise: calc(190 * var(--u));
+    --strip: calc(var(--low) + var(--rise) + 40 * var(--u));
+  }
+
+  .tv--lobby {
+    --low: calc(120 * var(--u));
+  }
+
+  .tv strong {
+    font-weight: 850;
+  }
+
+  /* -------------------------------------------------------------- the floor */
+  .tv-floor {
+    /* Half the margin: at the first and last tab, this corner and the tab's
+       own curve (see .tv-score--lit) run into each other. */
+    --edge-round: calc(var(--pad) / 2);
+    --left: calc(var(--pad) + var(--at) * (var(--tab) + var(--gap)));
+    --tab-shape: inset(
+      calc(100% - var(--strip)) calc(100vw - var(--left) - var(--tab)) var(--strip) var(--left)
+        round calc(30 * var(--u))
+    );
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: calc(48 * var(--u)) minmax(0, 1fr);
+    row-gap: calc(26 * var(--u));
+    padding: calc(34 * var(--u)) var(--pad) calc(var(--strip) + 34 * var(--u));
+    clip-path: inset(0 0 var(--strip) 0 round 0 0 var(--edge-round) var(--edge-round));
+    transition: clip-path 0.55s var(--ease);
+  }
+
+  .tv-floor--flood {
+    animation: tv-flood 0.62s var(--ease) backwards;
+  }
+
+  /* A new color goes over the old floor, which stays until it is covered. The
+     words spread once most of the color is there. */
+  .tv-floor--flood:not([aria-hidden]) {
+    z-index: 1;
+  }
+
+  .tv-floor--flood .fit__line {
+    animation-delay: 0.16s;
+  }
+
+  /* The old color lies on top of the new dark floor, and uncovers it. It falls
+     back into its tab, slowly at first. */
+  .tv-floor--drain {
+    animation: tv-drain 0.42s cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+  }
+
+  @keyframes tv-flood {
+    from {
+      clip-path: var(--tab-shape);
     }
   }
 
-  .tv-stamp {
-    font-size: 0.8em;
+  @keyframes tv-drain {
+    to {
+      clip-path: var(--tab-shape);
+      visibility: hidden;
+    }
   }
 
-  /* Stamps sit on the ink stage: give the outline ones a paper ground. */
-  .tv .stamp--red,
-  .tv .stamp--ink,
-  .tv .stamp--dashed {
-    color: var(--ink);
-    background: var(--paper);
-    border-color: var(--ink);
+  .tv-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
   }
 
-  .tv .stamp--red {
-    box-shadow:
-      0 0 0 2px var(--paper),
-      0 0 0 4px var(--red);
-  }
-
-  .tv-eyebrow {
-    font-size: 0.8em;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--stage-muted);
-  }
-
-  .tv-eyebrow--ink {
-    color: var(--muted);
-  }
-
-  /* --------------------------------------------------------------- header */
   .tv-head {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
     align-items: center;
-    gap: 1em;
-    padding: 0.6em 0 0.55em;
-    border-bottom: 2px solid #f6f1e526;
+    column-gap: calc(40 * var(--u));
   }
 
   .tv-head__lockup {
-    font-size: 1.55em;
-    color: var(--stage-text);
+    font-size: calc(38 * var(--u));
+  }
+
+  .tv-head__title,
+  .tv-head__join {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.3;
   }
 
   .tv-head__title {
-    font-family: var(--font-display);
-    font-size: 1.15em;
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    text-align: center;
-    white-space: nowrap;
+    max-width: calc(620 * var(--u));
   }
 
   .tv-head__join {
-    justify-self: end;
-    font-size: 0.8em;
-    color: var(--stage-muted);
     text-align: right;
   }
 
-  .tv-head__join strong {
-    color: var(--stage-text);
-    letter-spacing: 0.02em;
-  }
-
   .tv-conn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5em;
-    padding: 0.2em 0.7em;
-    font-weight: 700;
-    color: var(--ink);
-    background: var(--highlight);
-    border: 2px solid var(--ink);
+    position: absolute;
+    top: calc(28 * var(--u));
+    right: var(--pad);
+    z-index: 5;
+    padding: calc(12 * var(--u)) calc(26 * var(--u));
+    font-weight: 800;
+    color: var(--dark);
+    background: var(--alert);
+    border-radius: calc(18 * var(--u));
   }
 
-  .tv--stale .tv-main {
-    opacity: 0.75;
-  }
-
-  /* ----------------------------------------------------------------- main */
-  .tv-main {
-    position: relative;
+  /* ----------------------------------------------- a moment: one huge thing */
+  .tv-moment {
     display: grid;
-    min-height: 0;
-    padding: 0.9em 0;
-  }
-
-  .tv-main > section {
-    min-height: 0;
-  }
-
-  /* --------------------------------------------------------------- lobby */
-  .tv-lobby {
-    display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
-    gap: 1.2em 2.5em;
-    align-items: center;
-    padding: 0.5em 1em 0;
+    gap: calc(30 * var(--u)) calc(60 * var(--u));
+    min-height: 0;
   }
 
-  .tv-lobby__how {
+  .tv-moment--picture {
+    grid-template-columns: minmax(0, 1fr) 46%;
+  }
+
+  .tv-moment--picture .tv-picture {
+    grid-area: 1 / 2;
+  }
+
+  .tv-moment__words {
     display: grid;
-    gap: 1em;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    font-size: calc(610 * var(--u));
+    text-wrap: initial;
+  }
+
+  .tv-words--long {
+    align-self: stretch;
+    display: grid;
     align-content: center;
+    font-size: calc(150 * var(--u));
+    font-stretch: 84%;
+    line-height: 0.98;
+    --track: -0.008em;
   }
 
-  .tv-lobby__title {
-    font-family: var(--font-display);
-    font-size: 3.3em;
-    font-weight: 800;
-    line-height: 1.02;
-    letter-spacing: -0.012em;
-  }
-
-  .tv-steps {
-    display: grid;
-    gap: 0.45em;
-    margin: 0;
-    padding: 0;
-    font-size: 1.15em;
-    list-style: none;
-    counter-reset: step;
-  }
-
-  .tv-steps li {
-    display: flex;
-    align-items: baseline;
-    gap: 0.6em;
-    counter-increment: step;
-  }
-
-  .tv-steps li::before {
-    content: counter(step);
-    flex: none;
-    display: inline-grid;
-    place-items: center;
-    width: 1.5em;
-    height: 1.5em;
-    font-family: var(--font-display);
-    font-weight: 800;
-    color: var(--ink);
-    background: var(--paper);
-    transform: translateY(0.2em);
-  }
-
-  .tv-steps strong {
-    padding: 0 0.25em;
-    color: var(--ink);
-    background: var(--highlight);
-  }
-
-  .tv-code {
-    display: flex;
-    gap: 0.35em;
-    margin-top: 0.3em;
-  }
-
-  .tv-code__letter {
-    display: grid;
-    place-items: center;
-    width: 1.35em;
-    height: 1.5em;
-    font-family: var(--font-display);
-    font-size: 3em;
-    font-weight: 800;
-    color: var(--ink);
-    background: var(--paper);
-    border: 2px solid var(--ink);
-    box-shadow: 0.08em 0.08em 0 var(--red);
-  }
-
-  .tv-code__letter:nth-child(odd) {
-    transform: rotate(-2deg);
-  }
-
-  .tv-code__letter:nth-child(even) {
-    transform: rotate(1.5deg) translateY(0.05em);
-  }
-
-  .tv-lobby__qr {
-    position: relative;
-    display: grid;
-    justify-items: center;
-    gap: 0.4em;
-    justify-self: center;
-    width: min(100%, 14em);
-    padding: 0.8em 0.8em 0.6em;
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    box-shadow: 0.25em 0.25em 0 #000;
-    transform: rotate(1.5deg);
-  }
-
-  .tv-lobby__qr .qr {
-    border: 0;
-  }
-
-  .tv-lobby__qrlabel {
-    font-weight: 700;
-    color: var(--ink);
-  }
-
-  .tv-lobby__players {
+  /* Under everything, also under a picture. The text always keeps a readable
+     width: a number that would leave it less goes onto a line of its own. */
+  .tv-moment__foot {
     grid-column: 1 / -1;
-    display: grid;
-    gap: 0.6em;
-    padding-bottom: 0.4em;
-  }
-
-  /* Who's here is what the room checks: full strength, not a muted eyebrow. */
-  .tv-lobby__players .tv-eyebrow {
-    font-size: 1em;
-    color: var(--stage-text);
-  }
-
-  .tv-tags {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6em;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    align-items: end;
+    gap: calc(30 * var(--u)) calc(70 * var(--u));
   }
 
-  .tv-tag {
-    max-width: 100%;
-    padding: 0.35em 0.8em;
-    font-size: 1.05em;
-    font-weight: 700;
-    color: var(--ink);
-    background: var(--paper);
-    border: 2px solid var(--ink);
-    transform: rotate(var(--tilt, 0deg));
-    animation: tag-in 300ms var(--ease) both;
+  .tv-moment__about {
+    flex: 1 1 calc(440 * var(--u));
+    min-width: 0;
   }
 
-  .tv-tag--wait {
-    color: var(--stage-muted);
-    background: transparent;
-    border: 2px dashed var(--stage-faint);
+  .tv-moment__note {
+    font-size: calc(54 * var(--u));
+    font-weight: 850;
+    letter-spacing: -0.015em;
   }
 
-  .tv-tag--done {
-    background: var(--good-tint);
+  .tv-moment__recap {
+    max-height: calc(172 * var(--u));
+    margin-top: calc(18 * var(--u));
+    font-size: calc(46 * var(--u));
+    font-weight: 650;
+    font-stretch: 92%;
+    line-height: 1.14;
+    --track: -0.012em;
   }
 
-  @keyframes tag-in {
-    from {
-      opacity: 0;
-      transform: translateY(0.4em) rotate(var(--tilt, 0deg));
-    }
+  .tv-moment__number {
+    flex: none;
+    margin-left: auto; /* on the right, also on a line of its own */
+    font-size: min(calc(210 * var(--u)), calc(940 * var(--u) / (var(--len) * 0.5)));
+    font-weight: 900;
+    font-stretch: 80%;
+    line-height: 0.74;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
   }
 
-  /* --------------------------------------------------------- round intro */
-  .tv-intro {
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: 0.6em;
-    text-align: center;
+  /* Words where a number usually goes, and the note when it is the news. */
+  .tv-words--foot {
+    display: block;
+    font-size: calc(84 * var(--u));
+    font-weight: 900;
+    font-stretch: 100%;
+    line-height: 0.95;
+    letter-spacing: -0.015em;
   }
 
-  .tv-intro__title {
-    max-width: 22em;
-    padding-bottom: 0.15em;
-    font-family: var(--font-display);
-    font-size: 4.6em;
-    font-weight: 800;
+  .tv-words--small {
+    display: block;
+    font-size: calc(54 * var(--u));
+    font-weight: 850;
+    font-stretch: 100%;
     line-height: 1;
-    letter-spacing: -0.03em;
-    background: var(--marker) no-repeat center bottom / 70% 0.14em;
-    animation: rise-in 420ms var(--ease) both;
+    letter-spacing: -0.015em;
   }
 
-  .tv-intro__sub {
-    font-size: 1.5em;
-  }
-
-  @keyframes rise-in {
-    from {
-      opacity: 0;
-      transform: translateY(0.3em);
-    }
-  }
-
-  /* --------------------------------------------------------------- board */
-  .tv-board {
+  /* -------------------------------------------------------- a clue to read */
+  .tv-question {
+    --foot-row: calc(92 * var(--u));
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 0.6em;
-    height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) var(--foot-row);
+    gap: calc(24 * var(--u)) calc(60 * var(--u));
+    min-height: 0;
   }
 
-  /* The board's only instruction: who picks next. */
-  .tv-picks {
-    justify-self: start;
-    max-width: 100%;
-    padding: 0.12em 0.8em 0.12em 1em;
-    font-size: 1.3em;
-    line-height: 1.3;
-    color: var(--ink);
-    background: var(--paper);
-    border: 2px solid var(--ink);
-    box-shadow: inset 0.3em 0 0 var(--blue);
+  /* Leaves room for the tabs to stand up, so nothing moves when they do. */
+  .tv-question--floor,
+  .tv-moment--floor {
+    padding-bottom: calc(102 * var(--u));
   }
 
-  .tv-picks strong {
-    font-family: var(--font-display);
-    font-weight: 800;
+  .tv-question--picture {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
-  /* ---------------------------------------------------------------- clue */
-  .tv-clue {
-    position: relative;
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
-    height: 100%;
-    color: var(--ink);
-    background: var(--surface);
-    border: 0.08em solid var(--ink);
-    box-shadow: 0.3em 0.3em 0 #000;
-    animation: card-in 260ms var(--ease) both;
+  .tv-question--picture .tv-question__top {
+    grid-column: 1 / -1;
   }
 
-  /*
-    Standard clues reserve the answer's row from the start (a one-line
-    answer slip is about 5.4em with its margin), so the prompt doesn't jump
-    up when the answer appears. The final round lays itself out below.
-  */
-  .tv-clue:not(.tv-final) {
-    grid-template-rows: auto minmax(0, 1fr) minmax(5.4em, auto) auto;
+  .tv-question--picture .tv-picture {
+    grid-area: 2 / 2 / 4;
   }
 
-  .tv-clue:not(.tv-final) > .tv-clue__head {
-    grid-row: 1;
-  }
-
-  .tv-clue:not(.tv-final) > .tv-prompt,
-  .tv-clue:not(.tv-final) > .tv-media {
-    grid-row: 2;
-  }
-
-  .tv-clue:not(.tv-final) > .tv-answer {
-    grid-row: 3;
-    align-self: start;
-  }
-
-  .tv-clue:not(.tv-final) > .tv-clue__foot {
-    grid-row: 4;
-  }
-
-  @keyframes card-in {
-    from {
-      opacity: 0;
-      transform: scale(0.97) rotate(-0.4deg);
-    }
-  }
-
-  .tv-clue__head {
+  .tv-question__top {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 1em;
-    padding: 0.5em 1em;
-    color: var(--surface);
-    background: var(--ink);
+    gap: calc(60 * var(--u));
+    font-size: calc(46 * var(--u));
   }
 
-  .tv-clue__head h1 {
-    font-family: var(--font-body);
-    font-size: 1em;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+  .tv-question__top h1 {
+    font-size: inherit;
+    font-weight: 750;
+    letter-spacing: -0.015em;
   }
 
   .tv-clue__value {
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4em;
-    font-family: var(--font-display);
-    font-size: 1.5em;
-    font-weight: 800;
+    font-size: calc(84 * var(--u));
+    font-weight: 900;
+    line-height: 0.8;
+    letter-spacing: -0.025em;
   }
 
-  /* "Wager" label beside the stake; 0.55em of the value is about 25px at 1080p. */
-  .tv-clue__value .stamp {
-    font-size: 0.55em;
+  .tv-clue__stake {
+    font-size: calc(46 * var(--u));
+    font-weight: 750;
+    letter-spacing: -0.015em;
   }
 
   .tv-prompt {
     display: grid;
-    align-items: center;
-    min-height: 0;
-    padding: 0.5em 1.4em;
-    font-weight: 700;
-    line-height: 1.22;
-    text-align: center;
-    text-wrap: balance;
-    overflow-wrap: anywhere;
+    align-content: center;
+    font-size: calc(150 * var(--u));
+    font-weight: 780;
+    font-stretch: 82%;
+    line-height: 1;
+    --track: -0.008em;
   }
 
-  .tv-prompt--xl {
-    font-size: 2.6em;
+  .tv-question--picture .tv-prompt {
+    font-size: calc(100 * var(--u));
   }
 
-  .tv-prompt--l {
-    font-size: 2.15em;
-  }
-
-  .tv-prompt--m {
-    font-size: 1.75em;
-  }
-
-  .tv-prompt--s {
-    font-size: 1.4em;
-  }
-
-  .tv-prompt--xs {
-    font-size: 1em;
-  }
-
-  .tv-media {
+  .tv-question__foot {
     display: flex;
-    gap: 1.2em;
-    min-height: 0;
-    padding: 0.8em 1em 0.5em;
-  }
-
-  .tv-picture {
-    flex: none;
-    height: 100%;
-    aspect-ratio: 16 / 9;
-    max-width: 55%;
-    box-shadow: 0.15em 0.15em 0 var(--ink);
-  }
-
-  .tv-media > .tv-prompt {
-    flex: 1;
-    min-width: 0;
-    padding: 0;
-    text-align: left;
-  }
-
-  /* The scrolling layout has no row height to fill, so the picture sits above the prompt. */
-  @media (max-width: 900px), (max-height: 520px) {
-    .tv-media {
-      flex-direction: column;
-    }
-
-    .tv-picture {
-      align-self: center;
-      height: 45vh;
-      max-width: 100%;
-    }
-
-    .tv-media > .tv-prompt {
-      text-align: center;
-    }
-  }
-
-  .tv-answer {
-    justify-self: center;
-    display: grid;
-    gap: 0.1em;
-    max-width: 90%;
-    margin: 0 1em 0.8em;
-    padding: 0.4em 1.2em 0.5em;
-    text-align: center;
-    background: var(--highlight);
-    border: 2px solid var(--ink);
-    box-shadow: 0.15em 0.15em 0 var(--ink);
-    transform: rotate(-1deg);
-    animation: stamp-in 320ms var(--ease) both;
-  }
-
-  .tv-answer p {
-    font-size: 2em;
-    font-weight: 700;
-    line-height: 1.15;
-    overflow-wrap: anywhere;
-  }
-
-  .tv-clue__foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    align-items: end;
     justify-content: space-between;
-    gap: 0.6em 1.5em;
-    min-height: 3.2em;
-    padding: 0.6em 1em;
-    background: var(--paper);
-    border-top: 2px dashed var(--rule);
+    gap: calc(40 * var(--u));
   }
 
   .tv-cue {
-    font-size: 1.3em;
-    font-weight: 700;
+    font-size: calc(54 * var(--u));
+    font-weight: 750;
+    line-height: 1;
+    letter-spacing: -0.012em;
   }
 
-  .tv-cue--wait {
-    color: var(--muted);
+  .tv-cue__go {
+    display: block;
+    font-size: calc(84 * var(--u));
+    font-weight: 900;
+    font-stretch: 125%;
+    letter-spacing: -0.02em;
+    animation: fit-spread 0.5s var(--ease) backwards;
   }
 
-  .tv-cue .stamp {
-    font-size: 0.65em;
-    vertical-align: 0.2em;
-  }
-
-  .tv-cue__burst {
-    display: inline-block;
-    padding: 0.1em 0.6em;
-    font-family: var(--font-display);
-    font-size: 1.4em;
-    font-weight: 800;
-    color: var(--surface);
-    background: var(--blue);
-    border: 2px solid var(--ink);
-    box-shadow: 0.12em 0.12em 0 var(--ink);
-    transform: rotate(-2deg);
-    animation: stamp-in 260ms var(--ease) both;
-  }
-
-  .tv-cue--answering {
-    font-size: 1.6em;
-  }
-
-  .tv-cue--answering strong {
-    padding: 0 0.2em;
-    background: var(--blue-tint);
-  }
-
-  /* The winning margin, stamped beside "<name> buzzed in!" a beat after it:
-     0.6 of the 1.6em cue, about 29 px at 1080p. Not uppercase, so the
-     seconds read "s". */
-  .tv-margin {
-    display: inline-block;
-    margin-left: 0.25em;
-    padding: 0.08em 0.45em 0.12em;
-    font-size: 0.6em;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.2;
+  .tv-question__number {
+    font-size: calc(84 * var(--u));
+    font-weight: 900;
+    font-stretch: 110%;
+    line-height: 0.85;
+    letter-spacing: -0.03em;
     white-space: nowrap;
-    vertical-align: 0.3em;
-    color: var(--ink);
-    background: var(--surface);
-    border: 2px solid var(--ink);
-    transform: rotate(-2deg);
-    animation: stamp-in 260ms 140ms var(--ease) both;
   }
 
-  .tv-countdown {
-    flex: 1 1 14em;
-    max-width: 24em;
-    font-size: 1.05em;
+  /* Somebody answers a wager clue: the seconds are huge, and get the row for it. */
+  .tv-question:not(.tv-question--floor) {
+    --foot-row: calc(155 * var(--u));
   }
 
-  .tv-countdown .countdown__label {
-    font-size: 0.8em;
+  .tv-question:not(.tv-question--floor) .tv-question__number {
+    font-size: calc(210 * var(--u));
+    font-stretch: 80%;
+    line-height: 0.74;
+    letter-spacing: -0.015em;
   }
 
-  .tv-countdown .countdown__track {
-    height: 0.7em;
+  .tv-picture {
+    border-radius: calc(30 * var(--u));
   }
 
-  @keyframes stamp-in {
-    from {
-      opacity: 0;
-      transform: scale(1.25) rotate(-6deg);
-    }
+  .tv-picture .clue-picture__failed {
+    font-size: calc(46 * var(--u));
   }
 
-  /* ----------------------------------------------------- wager: Hot HAM! */
+  /* ----------------------------------------------------------------- lobby */
+  .tv-lobby {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: calc(90 * var(--u));
+    min-height: 0;
+  }
+
+  .tv-lobby__title {
+    font-size: calc(164 * var(--u));
+    text-wrap: initial;
+  }
+
+  .tv-lobby__how {
+    margin-top: calc(44 * var(--u));
+    font-size: calc(46 * var(--u));
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.012em;
+  }
+
+  .tv-code {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: calc(8 * var(--u));
+    min-height: 0;
+    margin-top: calc(40 * var(--u));
+    font-weight: 750;
+  }
+
+  .tv-code__letters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    font-size: calc(500 * var(--u));
+  }
+
+  .tv-lobby__qr {
+    grid-area: 1 / 2 / 4;
+    align-self: center;
+    width: calc(570 * var(--u));
+    border-radius: calc(44 * var(--u));
+  }
+
+  /* ----------------------------------------------------------------- board */
+  .tv-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: calc(200 * var(--u)) minmax(0, 1fr);
+    row-gap: calc(14 * var(--u));
+    min-height: 0;
+    padding-top: calc(12 * var(--u));
+  }
+
+  .tv-board__picks {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    font-size: calc(262 * var(--u));
+  }
+
+  .board--stage {
+    --gap: calc(10 * var(--u));
+    --title: calc(30 * var(--u));
+    --title-least: calc(24 * var(--u)); /* still readable from the sofa */
+    --value: calc(66 * var(--u));
+  }
+
+  /* Long titles make the cells low: then the digits get smaller too, so there
+     is always air above and below them. */
+  .board--stage .board__cell {
+    container-type: size;
+  }
+
+  .board--stage .board__value {
+    font-size: min(1em, 88cqh);
+  }
+
+  /* -------------------------------------------------------------- Hot HAM! */
+  .tv--hot .tv-floor {
+    padding-bottom: calc(56 * var(--u));
+    clip-path: inset(0 round 0);
+  }
+
+  .tv--hot .tv-scores {
+    transform: translateY(100%);
+  }
+
   .tv-hot {
     display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: 0.7em;
-    text-align: center;
-  }
-
-  .tv-hot__stage {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: min(100%, 24em);
-    aspect-ratio: 1.5;
-  }
-
-  .tv-hot__burst {
-    position: absolute;
-    inset: 0;
-    margin: auto;
-    height: 100%;
-    aspect-ratio: 1;
-    background: var(--red);
-    animation: burst-in 520ms var(--ease) both;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
   }
 
   .tv-hot__title {
-    position: relative;
-    font-size: 4.2em;
-    animation: stamp-in 420ms 120ms var(--ease) both;
+    align-self: center;
+    font-size: calc(470 * var(--u));
+    line-height: 0.8;
   }
 
-  .tv-hot__cat {
-    padding: 0.2em 0.8em;
-    font-size: 1.4em;
-    font-weight: 700;
-    color: var(--ink);
-    background: var(--paper);
-    border: 2px solid var(--ink);
+  .tv-hot .hot-ham {
+    margin-left: -0.03em;
   }
 
-  .tv-hot__sub {
-    font-size: 1.3em;
+  .tv-hot .hot-ham__word {
+    animation: tv-hot-word 0.7s var(--ease) backwards;
   }
 
-  @keyframes burst-in {
+  .tv-hot .hot-ham__ham {
+    animation: tv-hot-ham 0.7s var(--ease) backwards;
+  }
+
+  @keyframes tv-hot-word {
     from {
-      transform: scale(0.3) rotate(-40deg);
+      transform: translateY(30%);
+      opacity: 0;
     }
   }
 
-  /* --------------------------------------------------------------- final */
-  .tv-final--wagers {
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: 0.8em;
-    text-align: center;
+  @keyframes tv-hot-ham {
+    from {
+      transform: scale(0.55) rotate(-7deg);
+    }
   }
 
-  .tv-final--wagers .tv-progress {
-    justify-items: center;
-  }
-
-  .tv-final--wagers .tv-tags {
-    justify-content: center;
-  }
-
-  .tv-progress {
-    display: grid;
-    gap: 0.5em;
-  }
-
-  .tv-clue .tv-progress .tv-eyebrow {
-    color: var(--muted);
-  }
-
-  .tv-clue .tv-tag--wait {
-    color: var(--muted);
-    border-color: var(--muted);
-  }
-
-  .tv-clue .tv-tag {
-    font-size: 0.85em;
-  }
-
-  /*
-    Judging and done: head, a two-line recap of the prompt, the responses,
-    then the answer. The responses get their full height first and the
-    prompt is centred in whatever is left; when space runs out the
-    responses shrink instead (long typed answers are clamped), so names,
-    verdicts and the answer always show and nothing runs under the score
-    strip.
-  */
-  .tv-final--judging,
-  .tv-final--done {
-    grid-template-rows: auto minmax(min-content, 1fr) minmax(0, max-content) auto;
-  }
-
-  /* No block padding: a clamped box would show the next line through it. */
-  .tv-prompt--recap {
-    align-self: center;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-    margin: 0.35em 0 0.25em;
-    padding: 0 1.4em;
-    font-size: 1.4em;
-  }
-
-  .tv-responses {
-    display: grid;
-    grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
-    grid-auto-rows: minmax(0, max-content);
-    gap: 0.7em 0.8em;
-    min-height: 0;
-    margin: 0;
-    padding: 0.3em 1em 0.6em;
-    list-style: none;
-  }
-
-  /*
-    Four or more responses make two rows. Names drop to 1em (a 30-character
-    username still fits one line in three columns) and the recap gets
-    smaller; once the answer is on screen it keeps a single line.
-  */
-  .tv-final--dense .tv-prompt--recap {
-    font-size: 1.2em;
-  }
-
-  .tv-final--done.tv-final--dense .tv-prompt--recap {
-    -webkit-line-clamp: 1;
-  }
-
-  .tv-final--done.tv-final--dense .tv-answer p {
-    font-size: 1.75em;
-  }
-
-  .tv-response {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: 0.2em;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    padding: 0.45em 0.8em 0.55em;
-    background: var(--paper);
-    border: 2px solid var(--ink);
-  }
-
-  .tv-response__who {
-    font-family: var(--font-display);
-    font-size: 1.2em;
-    font-weight: 800;
-    line-height: 1.1;
-    text-wrap: balance;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-  }
-
-  /* max-height keeps a clamped answer inside its row, off the verdict. */
-  .tv-response__said {
-    align-self: start;
-    max-height: 100%;
-    font-size: 1.3em;
-    font-weight: 700;
-    line-height: 1.2;
-    overflow-wrap: break-word;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
-    overflow: hidden;
-  }
-
-  .tv-final--dense .tv-response {
-    padding-block: 0.4em 0.5em;
-  }
-
-  .tv-final--dense .tv-response__who {
-    font-size: 1em;
-  }
-
-  .tv-final--dense .tv-response__said {
-    font-size: 1.1em;
-    -webkit-line-clamp: 3;
-  }
-
-  .tv-final--done.tv-final--dense .tv-response__said {
-    -webkit-line-clamp: 2;
-  }
-
-  .tv-response__result {
+  .tv-hot__line {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.1em 0.45em;
-    min-height: 1.4em;
-    font-size: 1em;
-    font-weight: 700;
-    line-height: 1.2;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: calc(60 * var(--u));
+    font-size: calc(54 * var(--u));
+    font-weight: 750;
+    letter-spacing: -0.012em;
   }
 
-  .tv-response__result .stamp {
-    font-size: 0.8em;
-  }
-
-  .tv-response__delta {
-    font-family: var(--font-display);
-    font-size: 1.3em;
-    font-weight: 800;
-    line-height: 1;
-  }
-
-  .tv-response__wager {
-    font-size: 0.8em;
-    font-weight: 400;
-  }
-
-  .tv-response--hidden {
-    color: var(--muted);
-    background: transparent;
-    border-style: dashed;
-  }
-
-  .tv-response--hidden .tv-response__said {
-    font-family: var(--font-display);
-    font-size: 2em;
-    line-height: 1.1;
-  }
-
-  /* The correct answer, last and centred, under every response. */
-  .tv-final--done .tv-answer {
-    grid-row: 4;
-    margin: 0.15em auto 0.6em;
-  }
-
-  .tv-response--revealed {
-    border-color: var(--blue);
-    box-shadow: inset 0 0 0 2px var(--blue);
-    animation: stamp-in 300ms var(--ease) both;
-  }
-
-  .tv-response.is-good {
-    background: var(--good-tint);
-    border-color: var(--good);
-  }
-
-  .tv-response.is-bad {
-    background: var(--bad-tint);
-    border-color: var(--bad);
-  }
-
-  /* ------------------------------------------------------------- results */
-  .tv-results {
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: 1.2em;
-  }
-
-  .tv-podium {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 1.5em;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .tv-podium__slip {
-    display: grid;
-    justify-items: center;
-    gap: 0.1em;
-    max-width: 26em;
-    padding: 0.6em 1.4em 0.8em;
-    color: var(--ink);
-    background: var(--surface);
-    border: 0.1em solid var(--ink);
-    box-shadow: 0.25em 0.25em 0 var(--red);
-    transform: rotate(var(--tilt, 0deg));
-    animation: stamp-in 480ms var(--ease) both;
-  }
-
-  .tv-podium__rank {
-    font-size: 0.8em;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .tv-podium__name {
-    max-width: 100%;
-    font-family: var(--font-display);
-    font-size: 3em;
-    font-weight: 800;
-    line-height: 1.05;
-    text-align: center;
-    text-wrap: balance;
+  .tv-hot__line > :last-child {
+    flex: none;
+    max-width: 45%;
     overflow-wrap: anywhere;
+    text-align: right;
   }
 
-  .tv-podium__name--long {
-    font-size: 2.1em;
-  }
-
-  .tv-podium__name--xlong {
-    font-size: 1.6em;
-  }
-
-  /* A shared win among three or more: smaller slips, three to a row. */
-  .tv-podium--crowd {
-    gap: 1em 1.2em;
-    max-width: 62em;
-  }
-
-  .tv-podium--crowd .tv-podium__slip {
-    width: 18em;
-    padding: 0.5em 1em 0.6em;
-  }
-
-  .tv-podium--crowd .tv-podium__name {
-    font-size: 1.6em;
-  }
-
-  .tv-podium--crowd .tv-podium__name--xlong {
-    font-size: 1.35em;
-  }
-
-  .tv-podium--crowd .tv-podium__score {
-    font-size: 1.6em;
-  }
-
-  .tv-podium__score {
-    font-family: var(--font-display);
-    font-size: 2em;
-    font-weight: 800;
-  }
-
-  .tv-standings {
-    display: grid;
-    gap: 0.25em;
-    min-width: min(30em, 100%);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 1.3em;
-  }
-
-  .tv-standings li {
-    display: grid;
-    grid-template-columns: 3em minmax(0, 1fr) auto;
-    gap: 0.8em;
-    padding: 0.2em 0;
-    border-bottom: 2px dashed #f6f1e533;
-  }
-
-  /* -------------------------------------------------------- score strip */
+  /* ------------------------------------------------------- the score strip */
   .tv-scores {
-    padding: 0.2em 0 0.9em;
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 2;
+    padding: 0 var(--pad) var(--foot);
+    transition: transform 0.55s var(--ease);
   }
 
   .tv-scores ul {
     display: grid;
     grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-    gap: 0.6em;
+    column-gap: var(--gap);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  /*
-    Tiles in a row stretch to the tallest one; the name sits at the top and
-    the score at the bottom, so every score is on one line even when one
-    name wraps to two.
-  */
-  .tv-score {
+  /* The tab's paint is a layer of its own, so it can stand up (--up, 0 to 1)
+     while the name and score stay where they are. */
+  .tv-score.on-seat {
     position: relative;
+    isolation: isolate;
     display: grid;
-    grid-template-rows: 1fr auto;
-    gap: 0;
-    min-width: 0;
-    padding: 0.5em 0.7em 0.5em;
-    background: var(--stage-raise);
-    border: 2px solid #f6f1e533;
+    grid-template: "name pts" minmax(0, 1fr) "tag pts" auto / minmax(0, 1fr) auto;
+    column-gap: calc(18 * var(--u));
+    height: var(--low);
+    padding: calc(16 * var(--u)) calc(28 * var(--u));
+    background: none;
+    transition: color 0.25s var(--wait, 0s);
+  }
+
+  .tv-score::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    z-index: -1;
+    height: calc(var(--low) + var(--up, 0) * var(--rise));
+    background: var(--field);
+    border-radius: calc(24 * var(--u));
     transition:
-      transform 200ms var(--ease),
-      background-color 200ms;
+      height 0.5s var(--ease),
+      border-radius 0.5s var(--ease),
+      background-color 0.25s var(--wait, 0s);
   }
 
   .tv-score__name {
-    align-self: start;
-    font-size: 0.85em;
-    font-weight: 700;
-    line-height: 1.2;
-    overflow-wrap: break-word;
-    text-wrap: balance;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    grid-area: name;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+    font-size: calc(38 * var(--u));
   }
 
-  /* Five or six players: narrower tiles, so the name gets a little more room. */
-  .tv-scores--dense .tv-score {
-    padding-inline: 0.5em;
-  }
-
-  .tv-scores--dense .tv-score__name {
-    font-size: 0.8em;
+  .tv-score__name .fit {
+    font-weight: 800;
   }
 
   .tv-score__pts {
-    font-family: var(--font-display);
-    font-size: 1.75em;
-    font-weight: 800;
-    line-height: 1.05;
-  }
-
-  .tv-score__pts.is-neg {
-    color: var(--stage-bad);
-  }
-
-  /* State tags hang on the tile's top edge; 0.8em is 24px on a 1080p TV. */
-  .tv-score__tag {
-    position: absolute;
-    top: 0;
-    right: 0.5em;
-    padding: 0.05em 0.45em;
-    font-size: 0.8em;
-    font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    transform: translateY(-62%);
-  }
-
-  .tv-score__tag:empty {
-    display: none;
-  }
-
-  .tv-score--picks {
-    border-color: var(--stage-blue);
-  }
-
-  .tv-score--picks .tv-score__tag {
-    color: var(--ink);
-    background: var(--stage-blue);
-  }
-
-  .tv-score--answering {
-    background: var(--blue);
-    border-color: var(--stage-text);
-    transform: translateY(-0.3em);
-  }
-
-  .tv-score--answering .tv-score__tag {
-    color: var(--ink);
-    background: var(--stage-text);
-  }
-
-  .tv-score--answering,
-  .tv-score--answering .tv-score__pts.is-neg {
-    color: var(--stage-text);
-  }
-
-  .tv-score--away {
-    border-style: dashed;
-  }
-
-  /* Muted text only on the dark tile: on the blue answering tile it would fail contrast. */
-  .tv-score--away:not(.tv-score--answering) {
-    color: var(--stage-muted);
-  }
-
-  /* Locked out: a dashed tile and a dimmed score, not only the tag. */
-  .tv-score--locked {
-    border-style: dashed;
-    border-color: var(--stage-faint);
-  }
-
-  .tv-score--locked .tv-score__pts:not(.is-neg) {
-    color: var(--stage-muted);
-  }
-
-  .tv-score--away:not(.tv-score--answering) .tv-score__tag,
-  .tv-score--locked .tv-score__tag {
-    color: var(--stage-text);
-    background: var(--stage);
-    border: 2px solid var(--stage-faint);
-  }
-
-  .tv-score--pulse {
-    animation: pulse 500ms var(--ease);
-  }
-
-  @keyframes pulse {
-    40% {
-      transform: translateY(-0.5em) scale(1.06);
-    }
-  }
-
-  /* ------------------------------------------------------- judged stamp */
-  .tv-judged {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    z-index: 5;
-    display: grid;
-    justify-items: center;
-    gap: 0.1em;
-    padding: 0.4em 1.2em 0.6em;
-    color: var(--surface);
-    border: 0.12em solid var(--ink);
-    box-shadow: 0.25em 0.25em 0 #000;
-    pointer-events: none;
-    transform: translate(-50%, -50%) rotate(-4deg);
-    animation: judged 2.4s var(--ease) forwards;
-  }
-
-  .tv-judged--good {
-    background: var(--good);
-  }
-
-  .tv-judged--bad {
-    background: var(--bad);
-  }
-
-  .tv-judged__word {
-    font-family: var(--font-display);
-    font-size: 3.6em;
-    font-weight: 800;
+    grid-area: pts;
+    align-self: center;
+    font-size: min(calc(54 * var(--u)), calc(215 * var(--u) / (var(--len) * 0.56)));
+    font-weight: 900;
+    font-stretch: 88%;
     line-height: 1;
+    letter-spacing: -0.02em;
   }
 
-  .tv-judged__who {
-    font-size: 1.4em;
+  .tv-score__tag {
+    grid-area: tag;
+    font-size: calc(24 * var(--u));
+    font-weight: 750;
+    line-height: 1.1;
+  }
+
+  /* Five or six players: the name gets the whole width, the score sits below. */
+  .tv--dense .tv-score.on-seat {
+    grid-template: "name name" minmax(0, 1fr) "pts tag" auto / auto minmax(0, 1fr);
+    row-gap: calc(12 * var(--u));
+    padding: calc(18 * var(--u)) calc(22 * var(--u));
+  }
+
+  .tv--dense .tv-score__name {
+    font-size: calc(38 * var(--u));
+  }
+
+  .tv--dense .tv-score__pts {
+    font-size: min(calc(46 * var(--u)), calc(200 * var(--u) / (var(--len) * 0.56)));
+    line-height: 0.85;
+  }
+
+  .tv--dense .tv-score__tag {
+    align-self: end;
+    text-align: right;
+  }
+
+  /* Whoever has the floor: their tab joins onto it like a folder's. */
+  .tv-score--lit::before {
+    height: calc(var(--strip) - var(--foot) + 1px);
+    border-radius: 0 0 calc(24 * var(--u)) calc(24 * var(--u));
+  }
+
+  /* The two curves. They reach 2 px over the floor and the tab, so no hairline
+     of the dark room can show between them. */
+  .tv-score--lit::after {
+    --curve: calc(var(--pad) / 2);
+    content: "";
+    position: absolute;
+    bottom: calc(var(--strip) - var(--foot) - var(--curve));
+    left: calc(-1 * var(--curve));
+    right: calc(-1 * var(--curve));
+    height: calc(var(--curve) + 2px);
+    background:
+      radial-gradient(
+          circle at 0 100%,
+          transparent calc(var(--curve) - 0.5px),
+          var(--field) var(--curve)
+        )
+        left / calc(var(--curve) + 2px) 100% no-repeat,
+      radial-gradient(
+          circle at 100% 100%,
+          transparent calc(var(--curve) - 0.5px),
+          var(--field) var(--curve)
+        )
+        right / calc(var(--curve) + 2px) 100% no-repeat;
+    animation: tv-join 0.3s 0.3s backwards;
+  }
+
+  @keyframes tv-join {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Out of this clue: low, dimmed, and it says so. After a wrong answer the
+     floor drains back into the tab first; only then does the tab dim. */
+  .tv-score--out.on-seat {
+    --field: var(--seat-low);
+    --ink: var(--paper);
+    --wait: 0.4s;
+  }
+
+  .tv-response {
+    position: absolute;
+    inset: auto calc(28 * var(--u)) calc(var(--low) + 6 * var(--u));
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    row-gap: calc(10 * var(--u));
+    height: calc(var(--rise) - 30 * var(--u));
+    animation: tv-join 0.4s 0.3s backwards;
+  }
+
+  .tv--dense .tv-response {
+    inset-inline: calc(22 * var(--u));
+  }
+
+  .tv-response__said {
+    font-size: calc(46 * var(--u));
     font-weight: 700;
+    font-stretch: 92%;
+    line-height: 1.05;
+    --track: -0.012em;
   }
 
-  @keyframes judged {
-    0% {
-      opacity: 0;
-      transform: translate(-50%, -50%) rotate(-10deg) scale(1.6);
-    }
-    12%,
-    78% {
-      opacity: 1;
-      transform: translate(-50%, -50%) rotate(-4deg) scale(1);
-    }
-    100% {
-      opacity: 0;
-      visibility: hidden;
-      transform: translate(-50%, -50%) rotate(-4deg) scale(1);
+  /* Nobody can scroll a TV, and the whole answer was just up in large: "…". */
+  .tv-response__said[data-more] {
+    mask-image: none;
+  }
+
+  .tv-response__said[data-more] .fit-block__body {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lines);
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+
+  .tv-response__result {
+    font-size: calc(30 * var(--u));
+    font-weight: 850;
+    letter-spacing: -0.01em;
+  }
+
+  /* The lobby's six seats, wider for a longer name (--len letters). */
+  .tv-seats ul {
+    display: flex;
+  }
+
+  .tv-seat {
+    flex: clamp(7, var(--len, 7), 18) 1 0;
+    min-width: 0;
+  }
+
+  .tv-seat.on-seat {
+    grid-template: "name" minmax(0, 1fr) / minmax(0, 1fr);
+  }
+
+  .tv-seat.on-seat::before {
+    animation: tv-sit 0.6s var(--ease) backwards;
+  }
+
+  @keyframes tv-sit {
+    from {
+      height: 0;
     }
   }
 
-  /* --------------------------------------------------- pause, host offline */
-  .tv-overlay {
+  .tv-seat--open {
+    display: grid;
+    align-items: center;
+    height: var(--low);
+    padding: 0 calc(28 * var(--u));
+    font-size: calc(30 * var(--u));
+    color: var(--dim);
+    border: calc(3 * var(--u)) solid var(--line);
+    border-radius: calc(24 * var(--u));
+  }
+
+  /* --------------------------------------------------------------- results */
+  .tv-results,
+  .tv-results ol {
     position: absolute;
     inset: 0;
-    z-index: 10;
     display: grid;
-    place-items: center;
-    background: #1c1a17d9;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  .tv-overlay__card {
+  .tv-share {
     display: grid;
-    justify-items: center;
-    gap: 0.5em;
-    max-width: 28em;
-    padding: 1.2em 2em 1.5em;
-    text-align: center;
-    color: var(--ink);
-    background: var(--surface);
-    border: 0.1em solid var(--ink);
-    box-shadow: 0.3em 0.3em 0 #000;
+    grid-template-columns: minmax(0, 1fr) 38%;
+    grid-template-rows: minmax(0, 1fr);
+    column-gap: calc(40 * var(--u));
+    min-height: 0;
+    padding: calc(var(--h) * 0.15 * var(--u)) var(--pad);
+    font-size: calc(430 * var(--u));
+    /* Last place first, the winner at the end. */
+    --wait: calc(var(--late) * 0.24s);
+    animation: tv-share 0.7s var(--ease) var(--wait) backwards;
   }
 
-  .tv-overlay__card h2 {
-    font-size: 2.6em;
+  .tv-share .fit__line {
+    animation-delay: var(--wait);
   }
 
-  .tv-overlay__card p {
-    font-size: 1.2em;
+  @keyframes tv-share {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
   }
 
-  .tv-hostoff {
-    position: absolute;
-    top: 0.6em;
-    right: 50%;
-    z-index: 6;
-    padding: 0.2em 0.8em;
-    font-weight: 700;
-    color: var(--ink);
-    background: var(--highlight);
-    border: 2px solid var(--ink);
-    transform: translateX(50%);
-  }
-
-  /* ------------------------------------------------------- closed/loading */
-  .tv--notice {
+  .tv-share__name,
+  .tv-share__score {
     display: grid;
-    grid-template-rows: none;
-    justify-items: center;
-    align-content: center;
-    gap: 0.7em;
-    padding: 2em;
-    text-align: center;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
   }
 
-  .tv--notice h1 {
-    max-width: 22em;
-    font-size: 2.6em;
+  /* Room for the tail of a comma. */
+  .tv-share__score {
+    margin-block: calc(var(--h) * 0.04 * var(--u));
   }
 
-  .tv--notice p {
-    max-width: 30em;
-    font-size: 1.2em;
-    color: var(--stage-muted);
+  .tv-share:not(.tv-share--won) {
+    padding-block: calc(var(--h) * 0.22 * var(--u));
+  }
+
+  .tv-share:not(.tv-share--won) .tv-share__name .fit__line {
+    font-size: min(var(--fit), var(--most, 1em));
+  }
+
+  .tv-share__name {
+    padding-right: calc(292 * var(--u));
+  }
+
+  .tv-share__rank {
+    margin-left: calc(26 * var(--u));
+    font-size: calc(46 * var(--u));
+    font-weight: 800;
+    font-stretch: 100%;
+    line-height: 1;
+    letter-spacing: -0.015em;
+  }
+
+  /* --------------------------------------------------------------- notices */
+  .tv-notice {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    row-gap: calc(60 * var(--u));
+    padding: calc(40 * var(--u)) var(--pad) calc(70 * var(--u));
   }
 
   .tv-notice__lockup {
-    font-size: 2.4em;
-    margin-bottom: 0.6em;
+    font-size: calc(38 * var(--u));
   }
 
-  .notice--stage {
-    color: var(--stage-text);
+  .tv-notice h1 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    font-size: calc(330 * var(--u));
+    text-wrap: initial;
+  }
+
+  .tv-notice p {
+    max-width: calc(1300 * var(--u));
+    font-size: calc(54 * var(--u));
+    line-height: 1.2;
+  }
+
+  /* ---------------------------------------------------------- a tall window */
+  /*
+    A screen on its side, or the TV page open on a phone. The unit follows the
+    width, things stack, and the tabs wrap into rows of up to three. Tabs that
+    wrap can't stand up or join the floor, so they stay put.
+  */
+  @media (max-aspect-ratio: 1/1) {
+    .tv {
+      --u: min(calc(100vw / 860), calc(100vh / 1240));
+      --pad: calc(44 * var(--u));
+      --low: calc(132 * var(--u));
+      --rise: 0px;
+      --strip: calc(
+        var(--rows) * (var(--low) + var(--rise)) + (var(--rows) - 1) * var(--gap) + 40 * var(--u)
+      );
+    }
+
+    .tv--lobby {
+      --low: calc(104 * var(--u));
+    }
+
+    .tv--tall {
+      --rise: calc(170 * var(--u));
+    }
+
+    .tv-floor {
+      --tab-shape: inset(calc(100% - var(--strip)) 35% var(--strip) 35% round calc(30 * var(--u)));
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .tv-head {
+      grid-template-columns: auto minmax(0, 1fr);
+      row-gap: calc(14 * var(--u));
+    }
+
+    .tv-head__title {
+      max-width: none;
+      text-align: right;
+    }
+
+    /* A whole row, so the room code at its end is never cut off. */
+    .tv-head__join {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      text-align: left;
+    }
+
+    /* On two lines, so it stays clear of the logo. */
+    .tv-conn {
+      max-width: calc(480 * var(--u));
+    }
+
+    .tv-scores ul {
+      display: grid;
+      grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+      grid-auto-rows: calc(var(--low) + var(--rise));
+      align-items: end;
+      row-gap: var(--gap);
+    }
+
+    .tv-score.on-seat:not(.tv-seat),
+    .tv--dense .tv-score.on-seat:not(.tv-seat) {
+      grid-template: "name name" minmax(0, 1fr) "pts tag" auto / auto minmax(0, 1fr);
+      row-gap: calc(6 * var(--u));
+      padding: calc(16 * var(--u)) calc(22 * var(--u));
+    }
+
+    .tv-score__tag {
+      align-self: end;
+      text-align: right;
+    }
+
+    .tv-score--lit::before {
+      height: var(--low);
+      border-radius: calc(24 * var(--u));
+    }
+
+    .tv-score--lit::after {
+      display: none;
+    }
+
+    .tv-moment--picture {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+    }
+
+    .tv-moment--picture .tv-picture {
+      grid-area: 1 / 1;
+    }
+
+    .tv-moment__foot {
+      gap: calc(24 * var(--u)) calc(40 * var(--u));
+    }
+
+    .tv-moment__number {
+      font-size: min(calc(170 * var(--u)), calc(620 * var(--u) / (var(--len) * 0.5)));
+    }
+
+    .tv-moment__recap {
+      max-height: calc(300 * var(--u));
+      font-size: calc(38 * var(--u));
+    }
+
+    .tv-question--floor,
+    .tv-moment--floor {
+      padding-bottom: 0;
+    }
+
+    .tv-question--picture {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1.4fr) minmax(0, 1fr) var(--foot-row);
+    }
+
+    .tv-question--picture .tv-picture {
+      grid-area: 2 / 1;
+    }
+
+    .tv-question__top {
+      gap: calc(30 * var(--u));
+    }
+
+    .tv-cue {
+      font-size: calc(46 * var(--u));
+    }
+
+    .tv-cue__go {
+      font-size: calc(84 * var(--u));
+    }
+
+    .tv-lobby {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      row-gap: calc(34 * var(--u));
+    }
+
+    .tv-lobby__how,
+    .tv-code {
+      margin-top: 0;
+    }
+
+    .tv-lobby__qr {
+      grid-area: 3 / 1;
+      aspect-ratio: 1;
+      width: auto;
+      height: min(100%, calc(560 * var(--u)));
+    }
+
+    .tv-code__letters {
+      height: calc(170 * var(--u));
+    }
+
+    .tv-board {
+      grid-template-rows: calc(150 * var(--u)) minmax(0, 1fr);
+    }
+
+    .board--stage {
+      --gap: calc(8 * var(--u));
+      --title-least: calc(18 * var(--u));
+      --long: 8;
+      max-height: calc(860 * var(--u));
+    }
+
+    /* "Hot" over "HAM!" */
+    .tv-hot .hot-ham {
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      gap: calc(50 * var(--u)) calc(24 * var(--u));
+    }
+
+    .tv-hot .hot-ham__word:first-child {
+      flex: 0 0 100%;
+    }
+
+    .tv-hot .hot-ham__ham {
+      height: calc(280 * var(--u));
+    }
+
+    .tv-hot__line {
+      flex-direction: column;
+      gap: calc(24 * var(--u));
+      font-size: calc(46 * var(--u));
+    }
+
+    .tv-hot__line > :last-child {
+      max-width: none;
+      text-align: left;
+    }
+
+    .tv-share__name {
+      padding-right: calc(84 * var(--u));
+    }
+
+    .tv-share__rank {
+      margin-left: calc(14 * var(--u));
+      font-size: calc(38 * var(--u));
+    }
+
+    /* "Winner" is too long to go after the name, so it goes under it. */
+    .tv-share--won .tv-share__name {
+      padding: 0 0 calc(70 * var(--u));
+    }
+
+    .tv-share--won .fit__after {
+      top: calc(100% + 24 * var(--u));
+      bottom: auto;
+      left: 0;
+      font-size: 0; /* the label sets its own; the name's would push it down */
+    }
+
+    .tv-share--won .tv-share__rank {
+      margin-left: 0.04em;
+      font-size: calc(46 * var(--u));
+      white-space: nowrap; /* drops the space that stands before it on one line */
+    }
+  }
+
+  /* A tablet held upright isn't tall enough to have the code to scan in a row
+     of its own, so there it goes beside the text. */
+  @media (min-aspect-ratio: 3/5) and (max-aspect-ratio: 1/1) {
+    .tv-lobby {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      column-gap: calc(30 * var(--u));
+    }
+
+    .tv-lobby__title,
+    .tv-code {
+      grid-column: 1 / -1;
+    }
+
+    .tv-lobby__how {
+      align-self: center;
+      font-size: calc(30 * var(--u));
+      overflow-wrap: anywhere;
+    }
+
+    .tv-lobby__qr {
+      grid-area: 2 / 2;
+      width: calc(280 * var(--u));
+      height: auto;
+    }
   }
 }

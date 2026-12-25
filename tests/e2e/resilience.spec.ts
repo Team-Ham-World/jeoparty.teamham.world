@@ -19,6 +19,7 @@ import {
   revealAndReturn,
   saveSettings,
   setTimers,
+  yourTurn,
 } from "./helpers";
 
 test("lobby tools, pause, reconnects, host leaving, score correction, round 2 and sign out", async ({
@@ -44,7 +45,7 @@ test("lobby tools, pause, reconnects, host leaving, score correction, round 2 an
     dani.page.getByRole("heading", { name: "You were removed from this room" }),
   ).toBeVisible();
   await expect(H.locator(".host-roster li")).toHaveCount(3);
-  await expect(tv.page.locator(".tv-tags")).not.toContainText("r-dani");
+  await expect(tv.page.locator(".tv-seats")).not.toContainText("r-dani");
 
   // --- Rotate the TV link: the old screen is revoked, the old key is dead --
   await H.getByRole("button", { name: "Make a new link" }).click();
@@ -55,7 +56,7 @@ test("lobby tools, pause, reconnects, host leaving, score correction, round 2 an
   expect(newLink).not.toBe(firstLink);
   const tv2 = await device(browser, "tv2", LAPTOP);
   await openDisplay(tv2.page, newLink);
-  await expect(tv2.page.getByText("3 players in")).toBeVisible();
+  await expect(tv2.page.getByLabel("3 players in")).toBeVisible();
   const stale = await device(browser, "old-tv", LAPTOP);
   await stale.page.goto(firstLink);
   await expect(
@@ -82,7 +83,7 @@ test("lobby tools, pause, reconnects, host leaving, score correction, round 2 an
   await expect(H.getByRole("button", { name: "Resume game" })).toBeVisible();
   await expect(tv2.page.getByRole("heading", { name: "Quick break" })).toBeVisible();
   await expect(bea.page.getByRole("button", { name: "Paused" })).toBeDisabled();
-  await expect(bea.page.locator(".countdown")).toContainText("Paused");
+  await expect(bea.page.getByText("The host paused the game. Timers are frozen.")).toBeVisible();
   await H.getByRole("button", { name: "Resume game" }).click();
   await expect(tv2.page.getByRole("heading", { name: "Quick break" })).toBeHidden();
 
@@ -90,7 +91,7 @@ test("lobby tools, pause, reconnects, host leaving, score correction, round 2 an
   await bea.page.reload();
   await expect(bea.page.locator(".pl-me .name")).toHaveText("r-bea");
   await bea.page.getByRole("button", { name: "Buzz!" }).click();
-  await expect(bea.page.getByText("You're up!", { exact: true })).toBeVisible();
+  await expect(yourTurn(bea.page)).toBeVisible();
   await H.getByRole("button", { name: /^Correct/ }).click();
   await expect(phoneScore(bea.page)).toHaveText("100");
   await bea.page.reload();
@@ -114,18 +115,20 @@ test("lobby tools, pause, reconnects, host leaving, score correction, round 2 an
 
   // --- The host's tab closes: everyone sees the auto-pause; the host returns --
   await H.close();
-  await expect(alice.page.getByText("Paused: host offline")).toBeVisible();
+  const hostIsGone = alice.page.getByText(/^The host lost their connection\./);
+  await expect(hostIsGone).toBeVisible();
   await expect(tv2.page.getByRole("heading", { name: "Waiting for the host" })).toBeVisible();
   await expect(alice.page.getByRole("button", { name: "Paused" })).toBeDisabled();
   const H2 = await host.context.newPage();
   await H2.goto(`/host/${code}`);
   await expect(H2.getByText("Paused: host offline")).toBeVisible();
   await H2.getByRole("button", { name: "Resume game" }).click();
-  await expect(alice.page.getByText("Paused: host offline")).toBeHidden();
+  await expect(hostIsGone).toBeHidden();
   await expect(tv2.page.getByRole("heading", { name: "Waiting for the host" })).toBeHidden();
 
   // --- Score correction with a reason -------------------------------------
-  await H2.getByRole("button", { name: "Adjust r-alice's score" }).click();
+  const adjust = H2.getByRole("button", { name: "Adjust r-alice’s score" });
+  await adjust.click();
   const dialog = H2.getByRole("dialog", { name: "Adjust a score" });
   await dialog.getByRole("button", { name: "Apply" }).click(); // Empty form: explains what's missing.
   await expect(dialog.getByText("Say why, so everyone can see it in the score log.")).toBeVisible();
@@ -133,6 +136,7 @@ test("lobby tools, pause, reconnects, host leaving, score correction, round 2 an
   await dialog.getByLabel("Reason").fill("Accepted a misspelling");
   await dialog.getByRole("button", { name: "Add 50" }).click();
   await expect(dialog).toBeHidden();
+  await expect(adjust).toBeFocused(); // So the host's keyboard carries on from there.
   await expect(H2.locator(".host-log")).toContainText("Adjusted: Accepted a misspelling");
   await expect(phoneScore(alice.page)).toHaveText("50");
 
@@ -149,7 +153,7 @@ test("lobby tools, pause, reconnects, host leaving, score correction, round 2 an
     }
   };
   await playOutRound();
-  await expect(tv2.page.getByText("Round 2 of 2")).toBeVisible();
+  await expect(tv2.page.getByText("2nd of 2 rounds")).toBeVisible();
   await expect(alice.page.getByText("Round 2 of 2")).toBeVisible();
   await H2.getByRole("button", { name: "Show the board" }).click();
   await expect(H2.locator(".board--host .board__value").first()).toHaveText("200"); // Round 2 uses the pack's second scoring round.

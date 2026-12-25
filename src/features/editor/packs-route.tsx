@@ -38,7 +38,7 @@ function WithSession({
   if (session.status === "error")
     return (
       <ErrorNotice
-        title="Can't reach the quiz server"
+        title="Can’t reach the quiz server"
         body={session.message}
         onRetry={session.reload}
       />
@@ -98,7 +98,7 @@ function PacksPage({ csrf }: { csrf: string }) {
     load();
   }, [load]);
 
-  if (error && !packs) return <ErrorNotice title="Can't load packs" body={error} onRetry={load} />;
+  if (error && !packs) return <ErrorNotice title="Can’t load packs" body={error} onRetry={load} />;
   if (!packs) return <LoadingNotice label="Loading packs" />;
 
   return (
@@ -182,8 +182,8 @@ function EditorPage({
   if (state.status === "error")
     return (
       <ErrorNotice
-        title="Can't open this pack"
-        body={`${state.message} Built-in packs can't be edited directly; copy one to your packs first.`}
+        title="Can’t open this pack"
+        body={`${state.message} Built-in packs can’t be edited directly; copy one to your packs first.`}
       />
     );
 

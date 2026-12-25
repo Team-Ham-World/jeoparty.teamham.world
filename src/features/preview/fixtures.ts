@@ -36,6 +36,13 @@ export const LONG_NAME = "Maximilian Featherstonehaugh III"; // 32 characters
 export const LONG_PROMPT =
   "This sprawling clue exists to test wrapping on every screen: it describes a fictional hardware store that stays open past midnight, sells exactly one left-handed screwdriver per customer, keeps a parrot named Torque behind the counter, and hands out free coffee to anyone who can name the store's founder.";
 
+/** 500 characters: the longest prompt or answer a pack may have. */
+export const LONGEST_TEXT =
+  `${LONG_PROMPT} The founder also wrote the shop's only rule, painted above the door in green: never lend anyone a ladder you would miss, and never ask a parrot for directions to the plumbing aisle after dark on Tuesday`.slice(
+    0,
+    500,
+  );
+
 // ---------------------------------------------------------------- players
 
 export const PLAYERS: PublicPlayer[] = [
@@ -43,6 +50,16 @@ export const PLAYERS: PublicPlayer[] = [
   { id: "p-medchu", name: "Medchu", score: 800, connected: true },
   { id: "p-scarlet", name: "Scarlet", score: -200, connected: true },
   { id: "p-max", name: LONG_NAME, score: 2400, connected: false },
+];
+
+/** Six seats, taken by the long unbroken usernames HAM sign-in can return. */
+export const SIX_PLAYERS: PublicPlayer[] = [
+  { id: "p1", name: "maximiliana.delacruz-santos_jr", score: 1200, connected: true },
+  { id: "p2", name: "bartholomewfeatherstonehaughthe3", score: 12400, connected: true },
+  { id: "p3", name: "scarlet_the_magnificent", score: -600, connected: true },
+  { id: "p4", name: "ivvy", score: 300, connected: true },
+  { id: "p5", name: "Medchu", score: 8800, connected: false },
+  { id: "p6", name: "x", score: 600, connected: true },
 ];
 
 const WAITING: WaitingPlayer[] = [{ id: "p-john", name: "John" }];
@@ -97,7 +114,8 @@ const MID_PLAN: CellPlan[][] = [
   ["c", "c", "c", "a", "a"],
   ["a", "a", "a", "a", "c"],
   ["c", "a", "a", "a", "a"],
-  ["a", "c", "a", "a", "a"],
+  // A second wager clue, next to the widest number: the host's "Hot" mark must fit beside it.
+  ["a", "c", "a", "a", "w"],
 ];
 
 const ACTIVE_PLAN: CellPlan[][] = MID_PLAN.map((column, c) =>
@@ -112,6 +130,9 @@ export const BOARD_MID = makeBoard(0, "Round 1", MID_PLAN);
 export const BOARD_ACTIVE = makeBoard(0, "Round 1", ACTIVE_PLAN);
 export const BOARD_WAGER_ACTIVE = makeBoard(0, "Round 1", WAGER_ACTIVE_PLAN);
 
+/** The highest values a pack may have. */
+const BOARD_MILLIONS = makeBoard(0, "Round 1", MID_PLAN, 200_000);
+
 // ---------------------------------------------------------------- clues
 
 const PROMPT =
@@ -120,7 +141,7 @@ const ANSWER = "What is Lynx?";
 
 const PICTURE = {
   src: "/preview/picture.svg",
-  alt: "Cut-paper shapes: a blue circle, a pink triangle, a white square and a yellow strip",
+  alt: "Four shapes: a blue circle, a pink triangle, a white square and a yellow strip",
 };
 
 function clue(
@@ -453,6 +474,18 @@ export const SPECS = {
     timer: timer("answer", 10_000, 8_600),
     lastEvent: { kind: "buzzAccepted", clueId: "clue-0-3-2", playerId: "p-medchu" },
   },
+  /** The attempt that `closed` then shows as missed. */
+  answeringFirst: {
+    phase: "clue",
+    board: BOARD_ACTIVE,
+    controllerId: "p-ivvy",
+    clue: clue("answering", {
+      answeringPlayerId: "p-scarlet",
+      attempts: [{ ...ATTEMPT_WRONG, result: "pending", delta: 0 }],
+      buzzResult: { winnerId: "p-scarlet", marginMs: 40, contenderCount: 2 },
+    }),
+    timer: timer("answer", 10_000, 6_800),
+  },
   closed: {
     phase: "clue",
     board: BOARD_ACTIVE,
@@ -533,9 +566,9 @@ export const SPECS = {
     board: BOARD_ACTIVE,
     controllerId: "p-ivvy",
     clue: clue("reading", {
-      categoryTitle: "Cut & Paste",
+      categoryTitle: "Shape Up",
       value: 400,
-      prompt: "Every cut-paper shape in this collage has corners except this one.",
+      prompt: "Every shape in this picture has corners except this one.",
       picture: PICTURE,
       answer: "What is the circle?",
     }),
@@ -580,7 +613,7 @@ export const SPECS = {
     final: {
       ...FINAL_BASE,
       stage: "answering",
-      categoryTitle: "Paper Craft",
+      categoryTitle: "Handmade",
       prompt:
         "This Japanese art of folding could turn the white square in this picture into a crane.",
       picture: PICTURE,
@@ -605,7 +638,119 @@ export const SPECS = {
         { id: "att-l", playerId: "p-max", result: "pending", timedOut: true, delta: null },
       ],
     }),
-    timer: timer("answer", 10_000, 0),
+  },
+  sixLobby: { phase: "lobby", players: SIX_PLAYERS.map((p) => ({ ...p, score: 0 })) },
+  sixBoard: { phase: "board", board: BOARD_MID, controllerId: "p1", players: SIX_PLAYERS },
+  sixOpen: {
+    phase: "clue",
+    board: BOARD_ACTIVE,
+    controllerId: "p1",
+    players: SIX_PLAYERS,
+    clue: clue("open", {
+      prompt: LONGEST_TEXT,
+      attempts: [{ ...ATTEMPT_WRONG, playerId: "p3" }],
+      lockedOutPlayerIds: ["p3"],
+    }),
+    timer: timer("buzz", 10_000, 7_400),
+  },
+  sixAnswering: {
+    phase: "clue",
+    board: BOARD_ACTIVE,
+    controllerId: "p1",
+    players: SIX_PLAYERS,
+    clue: clue("answering", {
+      prompt: LONGEST_TEXT,
+      answeringPlayerId: "p2",
+      attempts: [
+        { ...ATTEMPT_WRONG, playerId: "p3" },
+        { ...ATTEMPT_PENDING, playerId: "p2" },
+      ],
+      lockedOutPlayerIds: ["p3"],
+      buzzResult: { winnerId: "p2", marginMs: 120, contenderCount: 3 },
+    }),
+    timer: timer("answer", 10_000, 6_400),
+  },
+  sixRevealed: {
+    phase: "clue",
+    board: BOARD_ACTIVE,
+    controllerId: "p1",
+    players: SIX_PLAYERS,
+    clue: clue("revealed", {
+      prompt: LONGEST_TEXT,
+      answer: LONGEST_TEXT,
+      attempts: [{ ...ATTEMPT_WRONG, playerId: "p3" }],
+      lockedOutPlayerIds: ["p3"],
+    }),
+  },
+  sixJudging: {
+    phase: "final",
+    round: null,
+    players: SIX_PLAYERS,
+    final: {
+      ...FINAL_BASE,
+      stage: "judging",
+      eligiblePlayerIds: ["p6", "p5", "p4", "p2", "p1"],
+      wagerSubmittedIds: ["p6", "p5", "p4", "p2", "p1"],
+      answerSubmittedIds: ["p6", "p5", "p4", "p2", "p1"],
+      responses: [
+        {
+          playerId: "p4",
+          status: "judged",
+          answer: LONGEST_TEXT.slice(0, 200),
+          wager: 300,
+          correct: false,
+          delta: -300,
+        },
+        {
+          playerId: "p6",
+          status: "judged",
+          answer: "Deep Blue",
+          wager: 600,
+          correct: true,
+          delta: 600,
+        },
+        { playerId: "p1", status: "judged", answer: "", wager: 0, correct: false, delta: 0 },
+        {
+          playerId: "p5",
+          status: "revealed",
+          answer: LONGEST_TEXT.slice(0, 200),
+          wager: 8800,
+          correct: null,
+          delta: null,
+        },
+        {
+          playerId: "p2",
+          status: "hidden",
+          answer: "Watson",
+          wager: 12400,
+          correct: null,
+          delta: null,
+        },
+      ],
+      nextResponderId: "p5",
+    },
+  },
+  sixResults: {
+    phase: "results",
+    round: null,
+    players: SIX_PLAYERS,
+    results: {
+      standings: [
+        { playerId: "p2", name: "bartholomewfeatherstonehaughthe3", score: 12400, rank: 1 },
+        { playerId: "p5", name: "Medchu", score: 8800, rank: 2 },
+        { playerId: "p1", name: "maximiliana.delacruz-santos_jr", score: 1200, rank: 3 },
+        { playerId: "p6", name: "x", score: 600, rank: 4 },
+        { playerId: "p4", name: "ivvy", score: 300, rank: 5 },
+        { playerId: "p3", name: "scarlet_the_magnificent", score: -600, rank: 6 },
+      ],
+      winnerIds: ["p2"],
+    },
+  },
+  millions: {
+    phase: "board",
+    board: BOARD_MILLIONS,
+    controllerId: "p-ivvy",
+    players: PLAYERS.map((p) => ({ ...p, score: p.score * 1000 })),
   },
   finalWagers: {
     phase: "final",
@@ -761,10 +906,11 @@ export const HOST_ALLOWED: Record<SpecId, HostCommandType[]> = {
   reading: ["openBuzzers", "endAttempts", "reveal", ...DURING_GAME],
   open: ["endAttempts", "reveal", ...DURING_GAME],
   answering: ["judge", ...DURING_GAME],
+  answeringFirst: ["judge", ...DURING_GAME],
   answeringRace: ["judge", ...DURING_GAME],
   answeringRaceClose: ["judge", ...DURING_GAME],
-  closed: ["openBuzzers", "reveal", ...DURING_GAME],
-  judgedCorrect: ["reveal", ...DURING_GAME],
+  closed: ["openBuzzers", "endAttempts", "reveal", ...DURING_GAME],
+  judgedCorrect: ["endAttempts", "reveal", ...DURING_GAME],
   revealed: ["returnToBoard", ...DURING_GAME],
   wager: ["submitWager", "endAttempts", ...DURING_GAME],
   wagerAnswering: ["judge", ...DURING_GAME],
@@ -773,6 +919,14 @@ export const HOST_ALLOWED: Record<SpecId, HostCommandType[]> = {
   pictureWagerAnswering: ["judge", ...DURING_GAME],
   pictureFinal: ["lockFinalAnswers", ...DURING_GAME],
   longClue: ["judge", ...DURING_GAME],
+  sixLobby: ["setPack", "updateSettings", "removePlayer", "startGame"],
+  sixBoard: ["selectClue", ...DURING_GAME],
+  sixOpen: ["endAttempts", "reveal", ...DURING_GAME],
+  sixAnswering: ["judge", ...DURING_GAME],
+  sixRevealed: ["returnToBoard", ...DURING_GAME],
+  sixJudging: ["judgeFinal", ...DURING_GAME],
+  sixResults: ["adjustScore", "playAgain"],
+  millions: ["selectClue", ...DURING_GAME],
   finalWagers: ["showFinalClue", ...DURING_GAME],
   finalAnswering: ["lockFinalAnswers", ...DURING_GAME],
   finalJudging: ["judgeFinal", ...DURING_GAME],

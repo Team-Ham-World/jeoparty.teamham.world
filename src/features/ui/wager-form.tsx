@@ -13,6 +13,7 @@ export function WagerForm({
   max,
   initial,
   disabled,
+  note,
   busy,
   submitLabel,
   label = "Your wager",
@@ -22,6 +23,8 @@ export function WagerForm({
   max: number;
   initial?: number | null;
   disabled: boolean;
+  /** Right above the button, for example why it is off. */
+  note?: string | null;
   busy?: boolean;
   submitLabel: string;
   label?: string;
@@ -94,6 +97,7 @@ export function WagerForm({
           </button>
         ))}
       </div>
+      {note ? <p className="form-note">{note}</p> : null}
       <button
         type="submit"
         className="btn btn--primary btn--big btn--block"

@@ -28,7 +28,7 @@ describe("leave room", () => {
     fireEvent.click(screen.getByRole("button", { name: "Leave room" }));
 
     expect(
-      await screen.findByText("Couldn't leave the room. HAM is unavailable. Try again shortly."),
+      await screen.findByText("Couldn’t leave the room. HAM is unavailable. Try again shortly."),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Leave room" })).toBeEnabled();
   });
@@ -55,6 +55,6 @@ describe("leave room", () => {
     fireEvent.click(screen.getByRole("button", { name: "Leave room" }));
 
     await waitFor(() => expect(onLeave).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText(/Couldn't leave/)).toBeNull();
+    expect(screen.queryByText(/Couldn’t leave/)).toBeNull();
   });
 });

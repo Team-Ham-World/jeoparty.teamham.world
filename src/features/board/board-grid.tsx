@@ -11,11 +11,16 @@ import { formatScore } from "@/features/ui/format";
 
 /*
   The categories × values grid, drawn from the contract's BoardView.
-  - "stage": the TV. Paper slips pasted on the ink stage. Read-only.
+  - "stage": the TV. Read-only.
   - "host": the host's board. Available cells are buttons when `onSelect` is
-    given; wager cells (host-only data) carry a "Hot HAM" mark.
-  - "phone": a compact read-only board for players.
+    given; wager cells (host-only data) carry a "Hot" mark.
+  - "phone": for players to read, so it's a plain table: a row per category.
   The grid never decides anything: cell state and values come from the view.
+  Where the host's board is too narrow for the columns, CSS turns it on its
+  side as well (see board.css). The TV's board always keeps its columns.
+
+  Values get wider letters as they get bigger, so the board shows at a glance
+  where the points are. Played cells are simply gone.
 
   Keyboard (host, when `onSelect` is given): the board is one tab stop. The
   arrow keys move between open cells, Home and End jump to the first and last
@@ -28,6 +33,15 @@ const STATE_WORD = { available: "open", active: "now playing", completed: "done"
 
 function isWagerCell(cell: BoardCellView): cell is HostBoardCellView {
   return "wager" in cell && (cell as HostBoardCellView).wager === true;
+}
+
+/** Letter width of the values in a row, in percent: condensed at the top, very wide at the bottom. */
+function valueWidth(row: number, rows: number): string {
+  return `${Math.round(62.5 + (51.5 * row) / Math.max(1, rows - 1))}%`;
+}
+
+function longestWord(title: string): number {
+  return Math.max(...title.split(/\s+/).map((word) => word.length));
 }
 
 /** A cell position: `col` is the category, `row` the value tier. */
@@ -60,14 +74,30 @@ function nearestInColumn(grid: PickGrid, col: number, row: number): CellPosition
   return null;
 }
 
+/** The same board turned on its side, with a category per row. */
+function turnedGrid(grid: PickGrid): PickGrid {
+  const rows = Math.max(0, ...grid.map((column) => column.length));
+  return Array.from({ length: rows }, (_, row) => grid.map((column) => column[row] ?? null));
+}
+
 /**
  * Where a navigation key moves focus from `from`, skipping cells that can't
  * be picked. Up/Down stay in the category. Left/Right keep the same value
  * when a category in that direction has it open, otherwise they go to the
  * nearest open value in the next category that has one. Returns null when
- * nothing is in that direction.
+ * nothing is in that direction. On a board that is turned on its side, the
+ * two directions trade places.
  */
-export function nextCell(grid: PickGrid, from: CellPosition, key: string): CellPosition | null {
+export function nextCell(
+  grid: PickGrid,
+  from: CellPosition,
+  key: string,
+  isTurned = false,
+): CellPosition | null {
+  if (isTurned) {
+    const to = nextCell(turnedGrid(grid), { col: from.row, row: from.col }, key);
+    return to && { col: to.row, row: to.col };
+  }
   const order = readingOrder(grid);
   switch (key) {
     case "Home":
@@ -126,6 +156,13 @@ export function BoardGrid<Cell extends BoardCellView>({
   // One cell is the tab stop: the last one focused while it's still open,
   // otherwise the first open cell.
   const first = readingOrder(grid)[0];
+  // The longest value of each row. Lets the type shrink for boards worth
+  // millions, and lines the values up on a phone (see board.css).
+  const longest = Array.from({ length: rows }, (_, row) =>
+    board.categories
+      .map(({ cells }) => (cells[row] ? formatScore(cells[row].value) : ""))
+      .reduce((a, b) => (b.length > a.length ? b : a), ""),
+  );
   const tabStop =
     focusedClue && grid.some((column) => column.includes(focusedClue))
       ? focusedClue
@@ -136,7 +173,9 @@ export function BoardGrid<Cell extends BoardCellView>({
   function onCellKeyDown(event: KeyboardEvent<HTMLButtonElement>, from: CellPosition) {
     if (!MOVE_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
-    const to = nextCell(grid, from, event.key);
+    const isTurned =
+      getComputedStyle(event.currentTarget).getPropertyValue("--turned").trim() === "1";
+    const to = nextCell(grid, from, event.key, isTurned);
     const clueId = to ? grid[to.col][to.row] : null;
     if (!clueId) return;
     setFocusedClue(clueId);
@@ -146,7 +185,14 @@ export function BoardGrid<Cell extends BoardCellView>({
   return (
     <div
       className={`board board--${variant}`}
-      style={{ "--cols": board.categories.length, "--rows": rows } as React.CSSProperties}
+      style={
+        {
+          "--cols": board.categories.length,
+          "--rows": rows,
+          "--len": Math.max(...longest.map((value) => value.length)),
+          "--letters": longest.join("").length,
+        } as React.CSSProperties
+      }
       role="group"
       aria-labelledby={`${id}-title`}
       aria-describedby={onSelect ? `${id}-keys` : undefined}
@@ -160,77 +206,89 @@ export function BoardGrid<Cell extends BoardCellView>({
           Use the arrow keys to move between open clues.
         </p>
       ) : null}
-      {board.categories.map((category, columnIndex) => {
-        const headingId = `board-${variant}-${board.roundIndex}-${columnIndex}`;
-        return (
-          <section key={category.id} className="board__col" aria-labelledby={headingId}>
-            <h3 id={headingId} className="board__cat">
-              <span>{category.title}</span>
-            </h3>
-            {category.cells.map((cell, rowIndex) => {
-              const wager = isWagerCell(cell);
-              const value = formatScore(cell.value);
-              const className = `board__cell board__cell--${cell.state} ${wager ? "board__cell--wager" : ""}`;
-              if (onSelect && cell.state === "available") {
-                return (
-                  <button
-                    key={cell.clueId}
-                    ref={(element) => {
-                      if (element) buttons.current.set(cell.clueId, element);
-                      else buttons.current.delete(cell.clueId);
-                    }}
-                    type="button"
-                    className={className}
-                    disabled={disabled}
-                    tabIndex={cell.clueId === tabStop ? 0 : -1}
-                    onFocus={() => setFocusedClue(cell.clueId)}
-                    onKeyDown={(event) => onCellKeyDown(event, { col: columnIndex, row: rowIndex })}
-                    onClick={() => onSelect(cell.clueId)}
-                    aria-label={`${category.title} for ${value}${wager ? ", wager clue (Hot HAM)" : ""}`}
-                  >
-                    <span className="board__value">{value}</span>
-                    {wager ? (
-                      <span className="board__hot" aria-hidden="true">
-                        Hot
+      <div className="board__grid">
+        {board.categories.map((category, columnIndex) => {
+          const headingId = `board-${variant}-${board.roundIndex}-${columnIndex}`;
+          return (
+            <section key={category.id} className="board__col" aria-labelledby={headingId}>
+              <h3
+                id={headingId}
+                className="board__cat"
+                style={
+                  {
+                    "--chars": category.title.length,
+                    "--word": longestWord(category.title),
+                  } as React.CSSProperties
+                }
+              >
+                {category.title}
+              </h3>
+              <div className="board__values">
+                {category.cells.map((cell, rowIndex) => {
+                  const wager = isWagerCell(cell);
+                  const value = formatScore(cell.value);
+                  const className = `board__cell board__cell--${cell.state} ${wager ? "board__cell--wager" : ""}`;
+                  const style = { "--wide": valueWidth(rowIndex, rows) } as React.CSSProperties;
+                  if (onSelect && cell.state === "available") {
+                    return (
+                      <button
+                        key={cell.clueId}
+                        ref={(element) => {
+                          if (element) buttons.current.set(cell.clueId, element);
+                          else buttons.current.delete(cell.clueId);
+                        }}
+                        type="button"
+                        className={className}
+                        style={style}
+                        disabled={disabled}
+                        tabIndex={cell.clueId === tabStop ? 0 : -1}
+                        onFocus={() => setFocusedClue(cell.clueId)}
+                        onKeyDown={(event) =>
+                          onCellKeyDown(event, { col: columnIndex, row: rowIndex })
+                        }
+                        onClick={() => onSelect(cell.clueId)}
+                        aria-label={`${category.title} for ${value}${wager ? ", wager clue (Hot HAM)" : ""}`}
+                      >
+                        <span className="board__value">{value}</span>
+                        {wager ? (
+                          <span className="board__hot" aria-hidden="true">
+                            Hot
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  }
+                  return (
+                    <div
+                      key={cell.clueId}
+                      className={className}
+                      style={style}
+                      data-longest={variant === "phone" ? longest[rowIndex] : undefined}
+                    >
+                      <span
+                        className="board__value"
+                        aria-hidden={cell.state === "completed" ? true : undefined}
+                      >
+                        {value}
                       </span>
-                    ) : null}
-                  </button>
-                );
-              }
-              return (
-                <div key={cell.clueId} className={className}>
-                  <span
-                    className="board__value"
-                    aria-hidden={cell.state === "completed" ? true : undefined}
-                  >
-                    {value}
-                  </span>
-                  {cell.state === "completed" ? (
-                    <span className="board__done" aria-hidden="true">
-                      done
-                    </span>
-                  ) : null}
-                  {cell.state === "active" ? (
-                    <span className="board__now" aria-hidden="true">
-                      now
-                    </span>
-                  ) : null}
-                  {wager && cell.state !== "completed" ? (
-                    <span className="board__hot" aria-hidden="true">
-                      Hot
-                    </span>
-                  ) : null}
-                  <span className="sr-only">
-                    {cell.state === "completed" ? `${value}, ` : ""}
-                    {STATE_WORD[cell.state]}
-                    {wager ? ", wager clue" : ""}
-                  </span>
-                </div>
-              );
-            })}
-          </section>
-        );
-      })}
+                      {wager && cell.state !== "completed" ? (
+                        <span className="board__hot" aria-hidden="true">
+                          Hot
+                        </span>
+                      ) : null}
+                      <span className="sr-only">
+                        {cell.state === "completed" ? `${value}, ` : ""}
+                        {STATE_WORD[cell.state]}
+                        {wager ? ", wager clue" : ""}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

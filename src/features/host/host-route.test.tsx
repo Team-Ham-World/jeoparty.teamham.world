@@ -88,7 +88,7 @@ describe("closing the room", () => {
     await click("Close room");
     await click("Close room", within(screen.getByRole("dialog")));
 
-    expect(screen.getByText("Couldn't close the room. The server hiccuped.")).toBeVisible();
+    expect(screen.getByText("Couldn’t close the room. The server hiccuped.")).toBeVisible();
     expect(mocks.push).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Close room" })).toBeEnabled();
   });
@@ -117,6 +117,35 @@ describe("the TV link", () => {
     await click("TV link");
 
     expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(LINK);
+    expect(mocks.createDisplayLink).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the newest link in the lobby after the dialog made another one", async () => {
+    await openRoute(hostFixture("lobby"));
+    await click("Get display link");
+    mocks.createDisplayLink.mockResolvedValue({ url: "https://quiz.example/display/BCDFG#key=k2" });
+    await click("TV link");
+    await click("Make a new link", within(screen.getByRole("dialog")));
+    await click("Done");
+    expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(
+      "https://quiz.example/display/BCDFG#key=k2",
+    );
+  });
+
+  it("makes one link at a time, wherever the host asks for it", async () => {
+    const { promise, resolve } = Promise.withResolvers<{ url: string }>();
+    mocks.createDisplayLink.mockReturnValue(promise);
+    await openRoute(hostFixture("lobby"));
+    await click("Get display link");
+    await click("TV link");
+
+    const dialog = within(screen.getByRole("dialog"));
+    const making = dialog.getByRole("button", { name: "Making link…" });
+    expect(making).toBeDisabled();
+    fireEvent.click(making);
+    await act(async () => resolve({ url: LINK }));
+
+    expect(dialog.getByRole("textbox", { name: "Display link" })).toHaveValue(LINK);
     expect(mocks.createDisplayLink).toHaveBeenCalledTimes(1);
   });
 

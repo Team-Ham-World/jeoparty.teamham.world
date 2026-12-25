@@ -182,7 +182,7 @@ export function withPicture(
  * anything else passes through unchanged.
  */
 export function friendlyMessage(message: string): string {
-  if (message === "Expected a non-empty string.") return "Can't be empty.";
+  if (message === "Expected a non-empty string.") return "Can’t be empty.";
   if (message === "Expected a positive safe integer.") return "Use a whole number above 0.";
   if (message === "Expected an integer tier between 1 and 5.") return "Pick a tier from 1 to 5.";
   const clues = /^Expected (\d+) clues from dimensions\.cluesPerCategory, but found (\d+)\.$/.exec(

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { TimerView } from "@/features/engine/contract";
+import type { TimerView, ViewCommon } from "@/features/engine/contract";
 
 /*
   One shared ticking clock for every countdown on the page. Components read it
@@ -39,6 +39,20 @@ export function useNow(): number {
     () => now,
     () => 0,
   );
+}
+
+/**
+ * The view a screen shows. Without a connection nobody knows if the time still
+ * runs (the game pauses when the host drops), so then it has no timer.
+ */
+export function shownView<V extends ViewCommon>({
+  view,
+  stale,
+}: {
+  view: V | null;
+  stale: boolean;
+}): V | null {
+  return view && stale ? { ...view, timer: null } : view;
 }
 
 /**

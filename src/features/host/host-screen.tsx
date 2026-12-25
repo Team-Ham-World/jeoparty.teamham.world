@@ -13,18 +13,21 @@ import { errorMessage } from "@/features/network/client/api";
 import type { ClientCommand, ClientHostCommand, PackSummary } from "@/features/network/protocol";
 import { BoardGrid } from "@/features/board/board-grid";
 import { Lockup } from "@/features/ui/brand";
+import { shownView } from "@/features/ui/clock";
 import { ClosedNotice, ConnectionPill, StaleBanner } from "@/features/ui/connection-status";
 import { ConfirmDialog, Dialog } from "@/features/ui/dialog";
 import { describeEvent, pauseMessage } from "@/features/ui/events";
 import { formatDelta, formatScore, nameOf, namedInEvents } from "@/features/ui/format";
+import { Icon } from "@/features/ui/icons";
 import { NoticeShell } from "@/features/ui/page-chrome";
+import { seatOf } from "@/features/ui/seat";
 import { ToastProvider, useToast } from "@/features/ui/toasts";
 import { useCommand } from "@/features/ui/use-command";
 import { useFreshEvent } from "@/features/ui/use-fresh-event";
-import { DisplayLinkPanel } from "./display-link";
+import { DisplayLinkPanel, useTvLink } from "./display-link";
 import { HostClue, HostFinal, HostResults } from "./host-clue";
 import { HostLobby } from "./host-lobby";
-import { PingChip } from "./ping";
+import { RosterRow } from "./roster-row";
 import { SWAP_GUARD_MS, hostStepKey, swapGuardProps, useSettled } from "./swap-guard";
 
 export interface HostActions {
@@ -37,15 +40,17 @@ export interface HostActions {
 /**
  * The host's control room. Shows the private HostView (answers, wager
  * cells) and only enables commands listed in `allowedCommands`.
+ *
+ * What the host reads is on a dark panel. What they do next is right below
+ * it, in the color of whoever has the floor, so a glance says who that is.
  */
 export function HostScreen(props: {
   code: string;
   connection: RoomConnection<HostView>;
   packs: PackSummary[];
   joinUrl: string;
+  /** Makes a fresh link for the TV; rejects if it couldn't. */
   onCreateDisplayLink: () => Promise<string>;
-  /** The newest display link made during this visit, if any. */
-  displayLink?: string | null;
   /** Closes the room for everyone and leaves this page; rejects if it couldn't. */
   onCloseRoom?: () => Promise<void>;
 }) {
@@ -62,7 +67,6 @@ function HostBody({
   packs,
   joinUrl,
   onCreateDisplayLink,
-  displayLink = null,
   onCloseRoom,
 }: {
   code: string;
@@ -70,13 +74,14 @@ function HostBody({
   packs: PackSummary[];
   joinUrl: string;
   onCreateDisplayLink: () => Promise<string>;
-  displayLink?: string | null;
   onCloseRoom?: () => Promise<void>;
 }) {
-  const { view, status, stale } = connection;
+  const { status, stale } = connection;
+  const view = shownView(connection);
   const { run, pending } = useCommand(connection);
-  const fresh = useFreshEvent(view);
+  const fresh = useFreshEvent(view, stale);
   const toast = useToast();
+  const tvLink = useTvLink(onCreateDisplayLink);
   const [dialog, setDialog] = useState<
     null | "end" | "close" | "display" | { adjust: PlayerId | null }
   >(null);
@@ -100,9 +105,8 @@ function HostBody({
   if (!view) {
     return (
       <NoticeShell busy>
-        <span className="stamp stamp--dashed">Room {code}</span>
         <h1>
-          Opening the control room
+          Opening room {code}
           <span className="loading-dots" />
         </h1>
       </NoticeShell>
@@ -122,7 +126,7 @@ function HostBody({
       await onCloseRoom?.();
     } catch (error) {
       setClosing(false);
-      toast(`Couldn't close the room. ${errorMessage(error)}`);
+      toast(`Couldn’t close the room. ${errorMessage(error)}`);
     }
   }
 
@@ -131,23 +135,21 @@ function HostBody({
       <header className="topbar host-top">
         <Lockup href={homeLink ? "/" : undefined} />
         <div className="topbar__mid">
-          <span className="host-top__room">
-            Room <span className="room-code">{view.roomCode}</span>
+          <span>
+            Room <strong className="room-code">{view.roomCode}</strong>
           </span>
           {view.pack ? <span className="host-top__pack name">{view.pack.title}</span> : null}
           {view.round && view.phase !== "final" && view.phase !== "results" ? (
-            <span className="stamp stamp--flat">{roundLabel(view.round)}</span>
+            <span>{roundLabel(view.round)}</span>
           ) : view.phase === "final" ? (
-            <span className="stamp stamp--flat">Final round</span>
+            <span>Final round</span>
           ) : null}
         </div>
         <div className="topbar__end">
           <ConnectionPill status={status} />
-          {inGame ? (
-            <button type="button" className="btn btn--small" onClick={() => setDialog("display")}>
-              TV link
-            </button>
-          ) : null}
+          <button type="button" className="btn btn--small" onClick={() => setDialog("display")}>
+            TV link
+          </button>
           {homeLink && onCloseRoom ? (
             <button
               type="button"
@@ -186,7 +188,7 @@ function HostBody({
       <div className="host-banners">
         <StaleBanner status={status} />
         {view.paused ? (
-          <div className="banner banner--warn" role="status">
+          <div className="banner host-paused" role="status">
             <span>{pauseMessage(view.paused.reason).title}</span>
             <p>
               {view.paused.reason === "host"
@@ -208,9 +210,9 @@ function HostBody({
       {view.phase === "lobby" ? (
         <main id="main-content" className="host-page" {...swapGuard}>
           <div className="host-intro">
-            <h1 className="marker">Set up the game</h1>
+            <h1>Set up the game</h1>
             <p className="muted">
-              You run the show: you read clues, judge answers and keep score. You don&apos;t play.
+              You run the show: you read clues, judge answers and keep score. You don’t play.
             </p>
           </div>
           <HostLobby
@@ -219,8 +221,7 @@ function HostBody({
             joinUrl={joinUrl}
             pings={connection.pings}
             actions={actions}
-            onCreateDisplayLink={onCreateDisplayLink}
-            displayLink={displayLink}
+            tvLink={tvLink}
           />
         </main>
       ) : (
@@ -255,7 +256,7 @@ function HostBody({
       <ConfirmDialog
         open={dialog === "close"}
         title="Close this room?"
-        description="Everyone in the room is disconnected, including the big screen. The room can't be reopened."
+        description="Everyone in the room is disconnected, including the big screen. The room can’t be reopened."
         confirmLabel="Close room"
         cancelLabel="Keep it open"
         onCancel={() => setDialog(null)}
@@ -271,7 +272,7 @@ function HostBody({
           </button>
         }
       >
-        <DisplayLinkPanel onCreate={onCreateDisplayLink} link={displayLink} confirmFirst />
+        <DisplayLinkPanel link={tvLink} confirmFirst={inGame} />
       </Dialog>
       {typeof dialog === "object" && dialog !== null ? (
         <AdjustDialog
@@ -307,30 +308,34 @@ function HostPhase({
   clockOffsetMs: number;
 }) {
   const controller = nameOf(view.players, view.controllerId);
+  const seat = seatOf(view.players, view.controllerId);
   switch (view.phase) {
     case "lobby":
       return null;
     case "roundIntro":
       return (
-        <div className="stack">
-          <section className="panel host-intro-card">
-            <span className="stamp stamp--red">Up next</span>
-            <h1>{view.round?.title ?? "Next round"}</h1>
-            <p className="host-lede">
-              <strong className="name">{controller}</strong> picks first. The big screen is showing
-              the round title.
-            </p>
-            <div className="row">
-              <button
-                type="button"
-                className="btn btn--primary btn--big"
-                disabled={!actions.can("continue")}
-                onClick={() => actions.run({ type: "continue" })}
-              >
-                Show the board
-              </button>
+        <section
+          className="host-board on-seat"
+          data-seat={seat}
+          aria-label={view.round?.title ?? "Next round"}
+        >
+          <div className="host-board__head">
+            <div className="host-callout">
+              <h1>{view.round?.title ?? "Next round"}</h1>
+              <p>
+                <strong className="name">{controller}</strong> picks first. The big screen is
+                showing the round title.
+              </p>
             </div>
-          </section>
+            <button
+              type="button"
+              className="btn btn--primary btn--big"
+              disabled={!actions.can("continue")}
+              onClick={() => actions.run({ type: "continue" })}
+            >
+              Show the board
+            </button>
+          </div>
           {view.board ? (
             <BoardGrid
               board={view.board}
@@ -338,20 +343,22 @@ function HostPhase({
               label={`${view.board.roundTitle} board preview`}
             />
           ) : null}
-        </div>
+        </section>
       );
     case "board":
       return (
-        <div className="stack">
-          <p className="host-picker">
-            <span>
-              <strong className="name">{controller}</strong> picks. Click the clue they call out.
-            </span>
-            <span className="host-legend">
-              <span className="board__hot board__hot--inline">Hot</span> = wager clue (only you can
-              see these)
-            </span>
-          </p>
+        <div className="host-board on-seat" data-seat={seat}>
+          <div className="host-board__head">
+            <p className="host-callout host-picker">
+              <span className="host-callout__main">
+                <strong className="name">{controller}</strong> picks
+              </span>{" "}
+              Click the clue they call out.
+            </p>
+            <p className="host-legend">
+              <span className="board__hot">Hot</span> Wager clue. Only you can see these.
+            </p>
+          </div>
           {view.board ? (
             <BoardGrid
               board={view.board}
@@ -394,10 +401,12 @@ function Scores({
 }) {
   const answeringId = view.clue?.stage === "answering" ? view.clue.answeringPlayerId : null;
   const showPicks = view.phase === "roundIntro" || view.phase === "board" || view.phase === "clue";
+  // On the results screen the final scores are the main thing, so only the log is left here.
+  const isOver = view.phase === "results";
   return (
-    <section className="panel panel--flat host-scores" aria-labelledby="host-scores-title">
-      <div className="panel__title">
-        <h2 id="host-scores-title">Scores</h2>
+    <section className="host-scores" aria-labelledby="host-scores-title">
+      <div className="host-side__head">
+        <h2 id="host-scores-title">{isOver ? "Score log" : "Scores"}</h2>
         <button
           type="button"
           className="btn btn--small"
@@ -407,40 +416,39 @@ function Scores({
           Adjust a score
         </button>
       </div>
-      <ul className="host-roster host-roster--scores">
-        {view.players.map((player) => (
-          <li key={player.id} className={player.id === answeringId ? "is-answering" : undefined}>
-            <span className="host-roster__name">
-              <span className="name">{player.name}</span>
-              <span className="host-roster__tags">
-                {showPicks && player.id === view.controllerId ? (
-                  <span className="stamp stamp--blue stamp--flat">Picks</span>
-                ) : null}
-                {player.id === answeringId ? (
-                  <span className="stamp stamp--good stamp--flat">Answering</span>
-                ) : null}
-                {!player.connected ? <span className="host-away">away</span> : null}
-                <PingChip ms={pings[player.id]} connected={player.connected} />
-              </span>
-            </span>
-            <span className={`score ${player.score < 0 ? "score--neg" : ""}`}>
-              {formatScore(player.score)}
-            </span>
-            <button
-              type="button"
-              className="btn btn--small host-adjust"
-              disabled={!canAdjust}
-              onClick={() => onAdjust(player.id)}
-              aria-label={`Adjust ${player.name}'s score`}
-              title="Adjust score"
+      {isOver ? null : (
+        <ul className="host-roster">
+          {view.players.map((player) => (
+            <RosterRow
+              key={player.id}
+              view={view}
+              player={player}
+              ping={pings[player.id]}
+              doing={
+                player.id === answeringId
+                  ? "Answering"
+                  : showPicks && player.id === view.controllerId
+                    ? "Picks"
+                    : null
+              }
             >
-              ±
-            </button>
-          </li>
-        ))}
-      </ul>
+              <span className="score">{formatScore(player.score)}</span>
+              <button
+                type="button"
+                className="btn host-roster__button"
+                disabled={!canAdjust}
+                onClick={() => onAdjust(player.id)}
+                aria-label={`Adjust ${player.name}’s score`}
+                title="Adjust score"
+              >
+                <Icon name="plusMinus" />
+              </button>
+            </RosterRow>
+          ))}
+        </ul>
+      )}
       {view.waitingPlayers.length > 0 ? (
-        <p className="muted host-waiting">
+        <p className="host-waiting">
           Next game: {view.waitingPlayers.map((w) => w.name).join(", ")}
         </p>
       ) : null}
@@ -451,23 +459,18 @@ function Scores({
 function ScoreLog({ view }: { view: HostView }) {
   const entries = [...view.scoreLog].reverse();
   return (
-    <section className="host-log" aria-labelledby="host-log-title">
-      <h2 id="host-log-title" className="eyebrow">
-        Score log
-      </h2>
+    <section className="host-log" aria-label="Score log">
       {entries.length === 0 ? (
-        <p className="muted">No points yet.</p>
+        <p>No points yet.</p>
       ) : (
         <ol>
           {entries.map((entry) => (
-            <li key={`${entry.revision}-${entry.playerId}`}>
-              <span className={`num host-log__delta ${entry.delta < 0 ? "score--neg" : ""}`}>
-                {formatDelta(entry.delta)}
-              </span>
-              <span className="name">
-                <strong>{nameOf(view.players, entry.playerId)}</strong> ·{" "}
-                {entry.kind === "adjustment" ? `Adjusted: ${entry.reason}` : entry.reason}
-              </span>
+            <li key={`${entry.revision}-${entry.playerId}`} className="name">
+              <strong>
+                <span className="num">{formatDelta(entry.delta)}</span>{" "}
+                {nameOf(view.players, entry.playerId)}
+              </strong>{" "}
+              · {entry.kind === "adjustment" ? `Adjusted: ${entry.reason}` : entry.reason}
             </li>
           ))}
         </ol>
@@ -512,7 +515,7 @@ function AdjustDialog({
       open
       onClose={onClose}
       title="Adjust a score"
-      description="Fix a judging mistake. This is logged and doesn't change clue progress."
+      description="Fix a judging mistake. This is logged and doesn’t change clue progress."
     >
       <form id={`${id}-form`} className="stack" onSubmit={submit} noValidate>
         <div className="field">

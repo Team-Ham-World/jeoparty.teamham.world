@@ -12,10 +12,13 @@ import {
 import type { ClueView, PlayerView } from "@/features/engine/contract";
 import type { CommandOutcome } from "@/features/network/connection";
 import type { ClientCommand } from "@/features/network/protocol";
+import { clueTime, timerLabel } from "@/features/ui/countdown";
+import { FitText } from "@/features/ui/fit-text";
 import { answeringMargin, nameOf } from "@/features/ui/format";
 import { vibrate } from "@/features/ui/haptics";
-import { useBuzzerTiming } from "./use-buzzer-timing";
+import { seatOf } from "@/features/ui/seat";
 import type { RunOptions } from "@/features/ui/use-command";
+import { useBuzzerTiming } from "./use-buzzer-timing";
 
 /** What the big button says and why, from the view alone. */
 export function buzzCopy(
@@ -24,7 +27,7 @@ export function buzzCopy(
   stale: boolean,
 ): { label: string; help: string } {
   if (stale) return { label: "Offline", help: "Reconnecting. Buzzing is off until we catch up." };
-  if (view.paused) return { label: "Paused", help: "The game is paused." };
+  if (view.paused) return { label: "Paused", help: "Buzzing is off until the host resumes." };
   if (view.can.buzz)
     return {
       label: "Buzz!",
@@ -32,15 +35,18 @@ export function buzzCopy(
         ? "Fastest reaction wins."
         : "First buzz the server gets wins.",
     };
-  if (clue.lockedOutPlayerIds.includes(view.me.id))
+  const isLockedOut = clue.lockedOutPlayerIds.includes(view.me.id);
+  if (isLockedOut && clue.stage !== "answering")
     return { label: "Locked", help: "You already had a go at this clue." };
   switch (clue.stage) {
     case "reading":
       return { label: "Wait", help: "Buzzers open when the host finishes reading." };
     case "open":
-      return { label: "Wait", help: "You can't buzz on this clue." };
+      return { label: "Wait", help: "You can’t buzz on this clue." };
     case "answering": {
       const who = nameOf(view.players, clue.answeringPlayerId);
+      // Someone who already missed wasn't in this race.
+      if (isLockedOut) return { label: "Hold", help: `${who} is answering.` };
       const margin = answeringMargin(clue);
       return {
         label: "Hold",
@@ -48,7 +54,8 @@ export function buzzCopy(
       };
     }
     case "closed":
-      return { label: "Closed", help: "No more buzzes on this clue." };
+      // The host may still open them again, and may not: the view doesn't tell.
+      return { label: "Closed", help: "Buzzers are closed. Wait for the host." };
     default:
       return { label: "Closed", help: "Buzzing is closed." };
   }
@@ -64,6 +71,13 @@ const TOO_EARLY_COPY = {
 const AFTER_EARLY_HELP = "Go! You were held back for tapping early.";
 
 /**
+ * What the button can say from one moment to the next. All of these are fitted
+ * when the clue comes up and then only shown or hidden, so a phone has nothing
+ * to work out at the moment the buzzers open.
+ */
+const RACE_WORDS = ["Wait", "Buzz!", "Too early!", "Sent!"];
+
+/**
  * Previews only: holds the buzzer in a timing state that lasts a moment in
  * play (the 250 ms "Too early!" lockout), so it can be looked at. Play never
  * provides it.
@@ -74,17 +88,35 @@ export const PinnedBuzzerTiming = createContext<{
   falseStart: boolean;
 } | null>(null);
 
-/** The buzzer is drawn as a circle, so the empty corners of its box don't count as a tap. */
-function insideBuzzer(bounds: DOMRect, x: number, y: number) {
-  const dx = (x - (bounds.left + bounds.width / 2)) / (bounds.width / 2);
-  const dy = (y - (bounds.top + bounds.height / 2)) / (bounds.height / 2);
-  return dx * dx + dy * dy <= 1;
+/**
+ * Whether a tap landed on the button. The gaps outside its round corners don't
+ * count; which corners are round depends on how the phone is held (player.css).
+ */
+function isOnButton(button: HTMLElement, x: number, y: number) {
+  const box = button.getBoundingClientRect();
+  if (x < box.left || x > box.right || y < box.top || y > box.bottom) return false;
+  const fromLeft = x - box.left;
+  const fromRight = box.right - x;
+  const fromTop = y - box.top;
+  const fromBottom = box.bottom - y;
+  const style = getComputedStyle(button);
+  const [left, right] =
+    fromTop < fromBottom
+      ? [style.borderTopLeftRadius, style.borderTopRightRadius]
+      : [style.borderBottomLeftRadius, style.borderBottomRightRadius];
+  const radius = parseFloat(fromLeft < fromRight ? left : right) || 0;
+  const inX = radius - Math.min(fromLeft, fromRight);
+  const inY = radius - Math.min(fromTop, fromBottom);
+  return inX <= 0 || inY <= 0 || Math.hypot(inX, inY) <= radius;
 }
 
 /**
- * The phone buzzer. Fires on pointer-down for the fastest possible send
- * (and on click for keyboards). It only sends when the view says `can.buzz`
- * and the connection is fresh.
+ * The phone buzzer: the whole lower part of the screen. Fires on pointer-down
+ * for the fastest possible send (and on click for keyboards). It only sends
+ * when the view says `can.buzz` and the connection is fresh.
+ *
+ * It lights in this player's color. When somebody else gets there first it
+ * turns their color and shows their name.
  */
 export function BuzzButton({
   view,
@@ -118,7 +150,8 @@ export function BuzzButton({
   const early = visiblyLit && timing.lockedOut;
   const enabled = visiblyLit && !timing.lockedOut;
   const openingKey = `${clue.clueId}:${clue.opensAt}`;
-  const sent = sentFor === openingKey && clue.stage === "open";
+  const hasSent = sentFor === openingKey;
+  const sent = hasSent && clue.stage === "open" && !stale && !view.paused;
   const copy =
     stale || view.paused
       ? buzzCopy(view, clue, stale)
@@ -136,7 +169,7 @@ export function BuzzButton({
   }, [early, pinned]);
 
   function buzz() {
-    if (!enabled || sent) return;
+    if (!enabled || hasSent) return;
     setSentFor(openingKey);
     vibrate(35);
     // Losing the race is normal: the button already says who got there first, so no error toast.
@@ -163,15 +196,39 @@ export function BuzzButton({
     if (event.detail === 0) buzz();
   }
 
+  const isTaken = clue.stage === "answering" && !stale && !view.paused;
+  const isLockedOut = clue.lockedOutPlayerIds.includes(view.me.id);
+  const isDimmed = early || copy.label === "Locked";
+  // The server takes `can.buzz` back once it has this player's buzz; the color stays.
+  const isLit = visiblyLit || sent;
+  const word = isTaken ? null : sent ? "Sent!" : copy.label;
+  const words = word === null || RACE_WORDS.includes(word) ? RACE_WORDS : [...RACE_WORDS, word];
+  const time = clueTime(view, clockOffsetMs);
   return (
     <div
-      className="buzz-zone"
+      className={[
+        "pl-block",
+        "buzz-zone",
+        (isLit || isTaken) && !early && "on-seat",
+        isTaken && "buzz-zone--taken",
+        isDimmed && "buzz-zone--low",
+        sent && "buzz-zone--sent",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      data-seat={seatOf(view.players, isTaken ? clue.answeringPlayerId : view.me.id)}
+      // The other player's color rises over the color this buzzer had until now.
+      style={
+        isTaken
+          ? ({ "--was": isLockedOut ? "var(--me-low)" : "var(--me)" } as React.CSSProperties)
+          : undefined
+      }
       onPointerDownCapture={(event) => {
         earlyTapUndo.current.delete(event.pointerId);
         if (stale || view.paused || event.button !== 0) return;
         // Disabled buttons pass pointer events to the wrapper, including taps outside the button.
-        const bounds = buttonRef.current?.getBoundingClientRect();
-        if (bounds && insideBuzzer(bounds, event.clientX, event.clientY))
+        const button = buttonRef.current;
+        if (button && isOnButton(button, event.clientX, event.clientY))
           earlyTapUndo.current.set(event.pointerId, timing.recordEarlyTap());
       }}
       onPointerUpCapture={(event) => earlyTapUndo.current.delete(event.pointerId)}
@@ -181,26 +238,40 @@ export function BuzzButton({
         earlyTapUndo.current.delete(event.pointerId);
       }}
     >
-      {/* The base under the live button; it glows while buzzing is open. Decoration only. */}
-      {visiblyLit ? (
-        <span
-          className={`buzz-halo ${sent || early ? "buzz-halo--still" : ""}`}
-          aria-hidden="true"
-        />
-      ) : null}
       <button
         ref={buttonRef}
         type="button"
-        className={`buzz ${early ? "buzz--early" : visiblyLit ? "buzz--live" : ""} ${sent ? "buzz--sent" : ""}`}
+        className={`buzz ${early ? "buzz--early" : isLit ? "buzz--live" : ""} ${sent ? "buzz--sent" : ""}`}
         disabled={!enabled}
         aria-disabled={sent || undefined}
         onPointerDown={onPointerDown}
         onClick={onClick}
         aria-describedby="buzz-help"
       >
-        <span className="buzz__label">{sent ? "Sent!" : copy.label}</span>
+        {isTaken ? <span className="sr-only">{copy.label}</span> : null}
+        <span className="pl-block__words buzz__words">
+          {words.map((each) => (
+            <span key={each} style={{ visibility: each === word ? undefined : "hidden" }}>
+              <FitText text={each} lines={2} fill />
+            </span>
+          ))}
+          {isTaken ? (
+            <span aria-hidden="true">
+              <FitText text={nameOf(view.players, clue.answeringPlayerId)} lines={3} fill spread />
+            </span>
+          ) : null}
+        </span>
       </button>
-      <p id="buzz-help" className="buzz-help">
+      {/* Drawn over the button, but taps go through to it. */}
+      <p className="pl-block__top">
+        {time ? (
+          <>
+            <span>{timerLabel(clue.stage === "answering" ? "answer" : "buzz")}</span>
+            <span className="num">{time}</span>
+          </>
+        ) : null}
+      </p>
+      <p id="buzz-help" className="pl-block__note">
         {sent ? "Buzz sent. Waiting for the server…" : copy.help}
       </p>
     </div>

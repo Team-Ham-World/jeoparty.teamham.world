@@ -25,6 +25,7 @@ import {
   saveSettings,
   setTimers,
   signIn,
+  yourTurn,
   type Person,
 } from "./helpers";
 
@@ -104,7 +105,7 @@ test("game screens", async ({ browser }) => {
   await snap(tv.page, "display-open");
   await snap(ana.page, "player-open");
   await ana.page.getByRole("button", { name: "Buzz!" }).click();
-  await expect(ana.page.getByText("You're up!", { exact: true })).toBeVisible();
+  await expect(yourTurn(ana.page)).toBeVisible();
   await snap(H, "host-answering");
   await snap(ana.page, "player-answering-you");
   await H.getByRole("button", { name: /^Correct/ }).click();
@@ -177,21 +178,21 @@ test("game screens", async ({ browser }) => {
   await expect(ana.page.getByText("Submitted")).toBeVisible();
   await snap(ana.page, "player-final-answer-submitted");
   await H.getByRole("button", { name: "Lock answers" }).click();
-  await H.getByRole("button", { name: /^Reveal .*'s response$/ }).click();
+  await H.getByRole("button", { name: /^Reveal .*’s response$/ }).click();
   await H.getByRole("button", { name: /^Incorrect/ }).click();
-  await H.getByRole("button", { name: /^Reveal .*'s response$/ }).click();
-  await expect(tv.page.locator(".tv-response--revealed")).toBeVisible();
+  await H.getByRole("button", { name: /^Reveal .*’s response$/ }).click();
+  await expect(tv.page.locator(".tv-final--revealed")).toBeVisible();
   await snap(H, "host-final-judging");
   await snap(tv.page, "display-final-judging");
   await H.getByRole("button", { name: /^Correct/ }).click();
-  await H.getByRole("button", { name: /^Reveal .*'s response$/ }).click();
+  await H.getByRole("button", { name: /^Reveal .*’s response$/ }).click();
   await H.getByRole("button", { name: /^Correct/ }).click();
   await H.getByRole("button", { name: "Show results" }).click();
   await expect(tv.page.locator(".tv-results")).toBeVisible();
   await snap(H, "host-results");
   await snap(tv.page, "display-results");
   for (const player of [ana, ben, cy]) {
-    if (/You won!|Shared win!/.test(await player.page.locator(".pl-big").first().innerText())) {
+    if (/You\s+won!|Shared\s+win!/.test(await player.page.locator(".pl-big").first().innerText())) {
       await snap(player.page, "player-results-win");
       break;
     }
@@ -242,7 +243,7 @@ test("long names and long clues", async ({ browser }) => {
   }).click();
   await H.getByRole("button", { name: /^Open buzzers/ }).click();
   await players[0].page.getByRole("button", { name: "Buzz!" }).click();
-  await expect(players[0].page.getByText("You're up!", { exact: true })).toBeVisible();
+  await expect(yourTurn(players[0].page)).toBeVisible();
   await H.evaluate(() => window.scrollTo(0, 0));
   await snap(H, "host-long");
   await snap(players[1].page, "player-long");

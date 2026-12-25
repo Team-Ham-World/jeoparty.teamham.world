@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type {
   AttemptView,
   ClueView,
@@ -11,7 +11,8 @@ import type {
 } from "@/features/engine/contract";
 import { HotHam } from "@/features/ui/brand";
 import { CluePicture } from "@/features/ui/clue-picture";
-import { Countdown } from "@/features/ui/countdown";
+import { Seconds } from "@/features/ui/countdown";
+import { FitBlock, FitText } from "@/features/ui/fit-text";
 import {
   answeringMargin,
   formatDelta,
@@ -20,6 +21,8 @@ import {
   nameOf,
   ordinal,
 } from "@/features/ui/format";
+import { Icon, type IconName } from "@/features/ui/icons";
+import { floorOwner, seatOf } from "@/features/ui/seat";
 import { WagerForm } from "@/features/ui/wager-form";
 import type { HostActions } from "./host-screen";
 
@@ -74,13 +77,16 @@ function ActionButton({
   label,
   hint,
   tone = "",
+  icon,
   enabled,
   busy,
   onClick,
 }: {
   label: string;
   hint?: string;
-  tone?: "" | "btn--primary" | "btn--good" | "btn--bad";
+  /** Right and wrong look the same on every color: white with a check, black with a cross. */
+  tone?: "" | "btn--primary" | "host-right" | "host-wrong";
+  icon?: IconName;
   enabled: boolean;
   busy?: boolean;
   onClick: () => void;
@@ -88,44 +94,136 @@ function ActionButton({
   return (
     <button
       type="button"
-      className={`btn btn--big ${tone}`}
+      className={`btn host-button ${tone}`}
       disabled={!enabled}
       aria-busy={busy || undefined}
       aria-keyshortcuts={hint}
       onClick={onClick}
     >
-      {label}
+      {icon ? <Icon name={icon} /> : null}
+      <span>{label}</span>
       {hint ? <kbd aria-hidden="true" data-key={hint} /> : null}
     </button>
   );
 }
 
-/**
- * The line above the action buttons: what is happening now, plus the timer
- * while one runs. It is always at least one timer tall, so the buttons below
- * it stay in the same place from one stage to the next.
- */
-function ActionStatus({
-  children,
-  timer,
-  clockOffsetMs,
+/** The two judging buttons, the same for a clue and for a final answer. */
+function JudgeButtons({
+  stake,
+  enabled,
+  busy,
+  onJudge,
 }: {
-  children: ReactNode;
-  timer: TimerView | null;
-  clockOffsetMs: number;
+  stake: number | null;
+  enabled: boolean;
+  busy: boolean;
+  onJudge: (correct: boolean) => void;
 }) {
   return (
-    <div className="host-status">
-      <p className="host-callout">{children}</p>
-      {timer ? (
-        <Countdown timer={timer} clockOffsetMs={clockOffsetMs} className="host-status__timer" />
-      ) : null}
+    <>
+      <ActionButton
+        label={`Correct ${stake !== null ? formatDelta(stake) : ""}`}
+        hint="C"
+        tone="host-right"
+        icon="check"
+        enabled={enabled}
+        busy={busy}
+        onClick={() => onJudge(true)}
+      />
+      <ActionButton
+        label={`Incorrect ${stake !== null ? formatDelta(-stake) : ""}`}
+        hint="X"
+        tone="host-wrong"
+        icon="cross"
+        enabled={enabled}
+        busy={busy}
+        onClick={() => onJudge(false)}
+      />
+    </>
+  );
+}
+
+/**
+ * The part under the reading panel: what is happening now and the buttons for
+ * it, in the color of whoever has the floor. It keeps one height, so the
+ * buttons stay in the same place from one stage to the next.
+ */
+function ActionArea({
+  seat,
+  status,
+  timer,
+  clockOffsetMs,
+  children,
+}: {
+  seat: number | undefined;
+  /** The main words in <strong>, then the rest of the sentence. */
+  status: ReactNode;
+  timer: TimerView | null;
+  clockOffsetMs: number;
+  /** The buttons. */
+  children: ReactNode;
+}) {
+  return (
+    <div className={`host-act ${seat ? "on-seat" : ""}`} data-seat={seat}>
+      <div className="host-status">
+        <p className="host-callout">{status}</p>
+        {timer ? (
+          <span className="host-status__seconds num">
+            <Seconds
+              timer={timer}
+              clockOffsetMs={clockOffsetMs}
+              over={<span className="host-status__over">Time’s up</span>}
+            />
+          </span>
+        ) : null}
+      </div>
+      <div className="host-act__buttons">{children}</div>
     </div>
   );
 }
 
-function promptLabel(shown: PromptView, where: string): string {
-  return `${shown.picture ? "Prompt and picture" : "Prompt"} · ${where}`;
+/** A name as the main words. A long one gets narrower letters, then a second line. */
+function Who({ name }: { name: string }) {
+  return (
+    <strong className="name">
+      <FitText text={name} lines={2} natural />
+    </strong>
+  );
+}
+
+/** What the host reads: the prompt with its picture, and the answer only they see. */
+function Reading({
+  shown,
+  answer,
+  answerNote,
+  isBrief = false,
+}: {
+  shown: PromptView;
+  answer: string | null;
+  answerNote: string;
+  /** Everyone has read it already, so it makes room for what comes after. */
+  isBrief?: boolean;
+}) {
+  return (
+    <>
+      <div
+        className={`host-prompt ${shown.picture ? "host-prompt--picture" : ""} ${isBrief ? "host-prompt--brief" : ""}`}
+      >
+        {shown.picture ? <CluePicture picture={shown.picture} className="host-picture" /> : null}
+        <FitBlock
+          className="host-prompt__text"
+          refit={shown.prompt ?? ""}
+          least={shown.picture ? 0.5 : 0.36}
+        >
+          {shown.prompt}
+        </FitBlock>
+      </div>
+      <div className="host-answer">
+        <p style={{ "--len": answer?.length ?? 0 } as CSSProperties}>{answer}</p>
+        <span>{answerNote}</span>
+      </div>
+    </>
+  );
 }
 
 export function HostClue({
@@ -165,9 +263,9 @@ export function HostClue({
       (clue.stage === "closed" && view.allowedCommands.includes("openBuzzers")));
   const canOpen = can("openBuzzers") && (clue.stage === "reading" || clue.stage === "closed");
   const canJudge = can("judge") && clue.stage === "answering" && attempt !== null;
-  const canEnd =
-    can("endAttempts") &&
-    (clue.stage === "reading" || clue.stage === "open" || clue.stage === "wager");
+  // Once nobody may buzz again, there is nothing left to end.
+  const showEnd = clue.stage === "open" || showOpen;
+  const canEnd = can("endAttempts") && (showEnd || clue.stage === "wager");
   const canReveal =
     can("reveal") &&
     clue.stage !== "answering" &&
@@ -185,214 +283,209 @@ export function HostClue({
     { key: "b", run: () => canBack && back() },
   ]);
 
+  const missed = last?.result === "incorrect" ? nameOf(view.players, last.playerId) : null;
+  // A pause doesn't change whose turn it is, so the color stays.
+  const seat = seatOf(view.players, floorOwner({ ...view, paused: null }));
+
   return (
     <section className={`host-clue host-clue--${clue.stage}`} aria-labelledby="host-clue-title">
-      <header className="host-clue__head">
-        <h2 id="host-clue-title" className="name">
-          {clue.categoryTitle} <span className="num">· {formatScore(clue.value)}</span>
-        </h2>
-        <div className="row">
-          {/* While the wager is placed, the Hot HAM! slip below already says it. */}
-          {clue.kind === "wager" && clue.stage !== "wager" ? (
-            <span className="stamp stamp--hot stamp--flat">Wager clue</span>
+      <div className="host-read">
+        <header className="host-read__head">
+          <h2 id="host-clue-title" className="name">
+            {clue.categoryTitle} <span className="num">· {formatScore(clue.value)}</span>
+          </h2>
+          {/* While the wager is placed, "Hot HAM!" already says what this is. */}
+          {clue.kind === "wager" ? (
+            clue.stage === "wager" ? (
+              <HotHam />
+            ) : (
+              <span className="tag">Wager clue</span>
+            )
           ) : null}
-          <span className="stamp stamp--ink stamp--flat" role="status">
+          {clue.wager !== null ? (
+            <p className="host-note">
+              <strong className="name">{controller}</strong> wagered{" "}
+              <strong className="num">{formatScore(clue.wager)}</strong>.
+            </p>
+          ) : null}
+          <Attempts view={view} attempts={clue.attempts} />
+          <span className="host-read__note">
+            {clue.stage === "wager"
+              ? "Hidden from everyone else"
+              : clue.stage === "reading" || (clue.kind === "wager" && clue.stage === "answering")
+                ? "Read this aloud"
+                : "On the big screen"}
+          </span>
+          <span className="sr-only" role="status">
             {skipped ? "Skipped" : STAGE_LABEL[clue.stage]}
           </span>
-        </div>
-      </header>
-
-      <div className="host-clue__body">
-        {clue.kind === "wager" && clue.stage === "wager" ? (
-          <div className="host-clue__hot">
-            <HotHam />
-            <p>
-              The screen shows the wager clue. <strong className="name">{controller}</strong> wagers
-              before anyone sees the clue.
-            </p>
-          </div>
-        ) : null}
-
-        <div
-          className={`host-prompt ${(clue.prompt ?? "").length > 160 ? "host-prompt--long" : ""}`}
-        >
-          <span className="eyebrow">
-            {promptLabel(
-              clue,
-              clue.kind === "wager" && clue.stage === "wager"
-                ? "hidden from everyone else"
-                : "read this aloud",
-            )}
-          </span>
-          {clue.picture ? <CluePicture picture={clue.picture} className="host-picture" /> : null}
-          <p>{clue.prompt}</p>
-        </div>
-
-        <div className="host-answer">
-          <span className="eyebrow">
-            {clue.stage === "revealed"
-              ? "Answer · now on the big screen"
-              : "Answer · only you can see this"}
-          </span>
-          <p>{clue.answer}</p>
-        </div>
-
-        {clue.wager !== null ? (
-          <p className="host-note">
-            <strong className="name">{controller}</strong> wagered{" "}
-            <strong className="num">{formatScore(clue.wager)}</strong>.
-          </p>
-        ) : null}
+        </header>
+        <Reading
+          shown={clue}
+          answer={clue.answer}
+          answerNote={clue.stage === "revealed" ? "Now on the big screen" : "Only you can see this"}
+        />
       </div>
 
-      {/* Same shape in every stage after the wager: status line, then buttons. */}
-      <div className="host-clue__actions">
-        {clue.stage === "wager" ? (
+      {clue.stage === "wager" ? (
+        <div className="host-act host-act--wager on-seat" data-seat={seat}>
           <div className="host-wager">
-            <h3>
-              Waiting for <span className="name">{controller}</span>&apos;s wager
-            </h3>
-            <p className="muted">
+            <p className="host-callout">
+              <Who name={controller} /> wagers before anyone sees the clue.
+            </p>
+            <p>
               They lock it in on their phone. If they say it out loud instead, enter it for them
               here.
             </p>
-            {view.wagerBounds ? (
-              <WagerForm
-                min={view.wagerBounds.min}
-                max={view.wagerBounds.max}
-                disabled={!can("submitWager")}
-                busy={actions.pending === "submitWager"}
-                label={`${controller}'s wager`}
-                submitLabel={`Lock in for ${controller}`}
-                onSubmit={(amount) =>
-                  actions.run({ type: "submitWager", clueId: clue.clueId, amount })
-                }
-              />
-            ) : null}
-            <button type="button" className="btn btn--quiet" disabled={!canEnd} onClick={end}>
+            <button type="button" className="btn" disabled={!canEnd} onClick={end}>
               Skip this clue (no score change)
             </button>
           </div>
-        ) : (
-          <>
-            <ActionStatus timer={timer} clockOffsetMs={clockOffsetMs}>
-              {clue.stage === "reading" ? (
-                "Read the clue aloud, then open the buzzers."
-              ) : clue.stage === "open" ? (
-                "Buzzers are open. Waiting for a buzz…"
-              ) : clue.stage === "answering" ? (
-                <>
-                  <strong className="name">{answering}</strong> is answering
-                  {attempt?.timedOut ? (
-                    " · time ran out, judge anyway"
-                  ) : margin ? (
-                    <span className="host-margin"> · first {margin}</span>
-                  ) : null}
-                  .
-                </>
-              ) : clue.stage === "revealed" ? (
-                "The answer is on the big screen."
-              ) : solved && last ? (
-                <>
-                  <strong className="name">{nameOf(view.players, last.playerId)}</strong> got it.
-                  Reveal the answer, then head back to the board.
-                </>
-              ) : skipped ? (
-                "Wager clue skipped with no score change. Reveal the answer to move on."
-              ) : clue.kind === "wager" && last ? (
-                <>
-                  <strong className="name">{nameOf(view.players, last.playerId)}</strong> missed it.
-                  Reveal the answer to move on.
-                </>
-              ) : view.paused ? (
-                "The game is paused. Resume it to carry on."
-              ) : showOpen ? (
-                "Reopen for players who haven't tried, or reveal the answer."
-              ) : (
-                "No more attempts on this clue. Reveal the answer."
-              )}
-            </ActionStatus>
-            <div className="row">
-              {clue.stage === "answering" ? (
-                <>
-                  <ActionButton
-                    label={`Correct ${formatDelta(stake)}`}
-                    hint="C"
-                    tone="btn--good"
-                    enabled={canJudge}
-                    busy={actions.pending === "judge"}
-                    onClick={() => judge(true)}
-                  />
-                  <ActionButton
-                    label={`Incorrect ${formatDelta(-stake)}`}
-                    hint="X"
-                    tone="btn--bad"
-                    enabled={canJudge}
-                    busy={actions.pending === "judge"}
-                    onClick={() => judge(false)}
-                  />
-                </>
-              ) : clue.stage === "revealed" ? (
+          {view.wagerBounds ? (
+            <WagerForm
+              min={view.wagerBounds.min}
+              max={view.wagerBounds.max}
+              disabled={!can("submitWager")}
+              busy={actions.pending === "submitWager"}
+              label={`${controller}’s wager`}
+              submitLabel={`Lock in for ${controller}`}
+              onSubmit={(amount) =>
+                actions.run({ type: "submitWager", clueId: clue.clueId, amount })
+              }
+            />
+          ) : null}
+        </div>
+      ) : (
+        <ActionArea
+          seat={seat}
+          timer={timer}
+          clockOffsetMs={clockOffsetMs}
+          status={
+            clue.stage === "reading" ? (
+              <>
+                <strong>Read the clue aloud.</strong> Then open the buzzers.
+              </>
+            ) : clue.stage === "open" ? (
+              <>
+                <strong>Buzzers are open.</strong> Waiting for a buzz…
+              </>
+            ) : clue.stage === "answering" ? (
+              <>
+                <Who name={answering} /> is answering
+                {attempt?.timedOut ? (
+                  " · time ran out, judge anyway"
+                ) : margin ? (
+                  <span className="host-margin"> · first {margin}</span>
+                ) : null}
+                .
+              </>
+            ) : clue.stage === "revealed" ? (
+              <strong>The answer is on the big screen.</strong>
+            ) : solved && last ? (
+              <>
+                <Who name={nameOf(view.players, last.playerId)} /> got it. Reveal the answer, then
+                head back to the board.
+              </>
+            ) : skipped ? (
+              <>
+                <strong>Wager clue skipped.</strong> No score change. Reveal the answer to move on.
+              </>
+            ) : clue.kind === "wager" && missed ? (
+              <>
+                <Who name={missed} /> missed it. Reveal the answer to move on.
+              </>
+            ) : view.paused ? (
+              <>
+                <strong>The game is paused.</strong> Resume it to carry on.
+              </>
+            ) : showOpen ? (
+              <>
+                <strong>Buzzers are closed.</strong> Reopen for players who haven’t tried, or reveal
+                the answer.
+              </>
+            ) : (
+              <>
+                <strong>No more attempts on this clue.</strong> Reveal the answer.
+              </>
+            )
+          }
+        >
+          {clue.stage === "answering" ? (
+            <JudgeButtons
+              stake={stake}
+              enabled={canJudge}
+              busy={actions.pending === "judge"}
+              onJudge={judge}
+            />
+          ) : clue.stage === "revealed" ? (
+            <ActionButton
+              label="Back to board"
+              hint="B"
+              tone="btn--primary"
+              enabled={canBack}
+              busy={actions.pending === "returnToBoard"}
+              onClick={back}
+            />
+          ) : (
+            <>
+              {showOpen ? (
                 <ActionButton
-                  label="Back to board"
-                  hint="B"
+                  label={clue.stage === "closed" ? "Reopen buzzers" : "Open buzzers"}
+                  hint="O"
                   tone="btn--primary"
-                  enabled={canBack}
-                  busy={actions.pending === "returnToBoard"}
-                  onClick={back}
+                  enabled={canOpen}
+                  busy={actions.pending === "openBuzzers"}
+                  onClick={open}
                 />
-              ) : (
-                <>
-                  {showOpen ? (
-                    <ActionButton
-                      label={clue.stage === "closed" ? "Reopen buzzers" : "Open buzzers"}
-                      hint="O"
-                      tone="btn--primary"
-                      enabled={canOpen}
-                      busy={actions.pending === "openBuzzers"}
-                      onClick={open}
-                    />
-                  ) : null}
-                  <ActionButton
-                    label="Reveal answer"
-                    hint="R"
-                    tone={clue.stage === "closed" && !showOpen ? "btn--primary" : ""}
-                    enabled={canReveal}
-                    busy={actions.pending === "reveal"}
-                    onClick={reveal}
-                  />
-                  {clue.stage !== "closed" ? (
-                    <ActionButton
-                      label="End attempts"
-                      hint="E"
-                      enabled={canEnd}
-                      busy={actions.pending === "endAttempts"}
-                      onClick={end}
-                    />
-                  ) : null}
-                </>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* Below the buttons, so a new attempt never pushes them down. */}
-      {clue.attempts.length > 0 ? (
-        <ol className="host-attempts" aria-label="Attempts on this clue">
-          {clue.attempts.map((a) => (
-            <li key={a.id} className={`host-attempt host-attempt--${a.result}`}>
-              <span className="name">{nameOf(view.players, a.playerId)}</span>
-              <span>
-                {a.result === "pending" ? "answering" : a.result}
-                {a.timedOut ? " · time ran out" : ""}
-              </span>
-              <span className="num">{a.delta !== null ? formatDelta(a.delta) : ""}</span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
+              ) : null}
+              <ActionButton
+                label="Reveal answer"
+                hint="R"
+                tone={clue.stage === "closed" && !showOpen ? "btn--primary" : ""}
+                enabled={canReveal}
+                busy={actions.pending === "reveal"}
+                onClick={reveal}
+              />
+              {showEnd ? (
+                <ActionButton
+                  label="End attempts"
+                  hint="E"
+                  enabled={canEnd}
+                  busy={actions.pending === "endAttempts"}
+                  onClick={end}
+                />
+              ) : null}
+            </>
+          )}
+        </ActionArea>
+      )}
     </section>
+  );
+}
+
+/** Who has tried this clue, in the panel's title row: there a new one never moves the buttons. */
+function Attempts({ view, attempts }: { view: HostView; attempts: AttemptView[] }) {
+  if (attempts.length === 0) return null;
+  return (
+    <ol className="host-attempts" aria-label="Attempts on this clue">
+      {attempts.map((a) => (
+        <li
+          key={a.id}
+          className={`tag on-seat ${a.result === "incorrect" ? "is-low" : ""}`}
+          data-seat={seatOf(view.players, a.playerId)}
+        >
+          {a.result === "pending" ? null : (
+            <Icon name={a.result === "correct" ? "check" : "cross"} />
+          )}
+          <span className="name">{nameOf(view.players, a.playerId)}</span>{" "}
+          <span>
+            {a.result === "pending" ? "answering" : <span className="sr-only">{a.result}</span>}
+            {a.delta !== null ? <span className="num">{formatDelta(a.delta)}</span> : null}
+            {a.timedOut ? " · time ran out" : ""}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -456,7 +549,7 @@ export function HostFinal({
   useEffect(() => {
     const row = responsesRef.current?.querySelector<HTMLElement>(".is-next");
     if (!row) return;
-    const bar = row.closest(".host-clue")?.querySelector<HTMLElement>(".host-clue__actions");
+    const bar = row.closest(".host-clue")?.querySelector<HTMLElement>(".host-act");
     row.style.scrollMarginBottom = `${(bar?.offsetHeight ?? 0) + 16}px`;
     row.scrollIntoView({ block: "nearest" });
   }, [nextKey]);
@@ -466,40 +559,30 @@ export function HostFinal({
       className={`host-clue host-final host-final--${final.stage}`}
       aria-labelledby="host-final-title"
     >
-      <header className="host-clue__head">
-        <h2 id="host-final-title" className="name">
-          Final round · {final.categoryTitle}
-        </h2>
-        <span className="stamp stamp--ink stamp--flat" role="status">
-          {final.stage === "wagers"
-            ? "Wagers"
-            : final.stage === "answering"
-              ? "Answering"
-              : final.stage === "judging"
-                ? "Judging"
-                : "Done"}
-        </span>
-      </header>
-
-      <div className="host-clue__body">
-        <div className="host-prompt">
-          <span className="eyebrow">
-            {promptLabel(
-              final,
-              final.stage === "wagers" ? "hidden until wagers lock" : "on the big screen",
-            )}
+      <div className="host-read">
+        <header className="host-read__head">
+          <h2 id="host-final-title" className="name">
+            Final round · {final.categoryTitle}
+          </h2>
+          <span className="host-read__note">
+            {final.stage === "wagers" ? "Hidden until wagers lock" : "On the big screen"}
           </span>
-          {final.picture ? <CluePicture picture={final.picture} className="host-picture" /> : null}
-          <p>{final.prompt}</p>
-        </div>
-        <div className="host-answer">
-          <span className="eyebrow">
-            {final.stage === "done"
-              ? "Answer · now on the big screen"
-              : "Answer · only you can see this"}
+          <span className="sr-only" role="status">
+            {final.stage === "wagers"
+              ? "Wagers"
+              : final.stage === "answering"
+                ? "Answering"
+                : final.stage === "judging"
+                  ? "Judging"
+                  : "Done"}
           </span>
-          <p>{final.answer}</p>
-        </div>
+        </header>
+        <Reading
+          shown={final}
+          answer={final.answer}
+          answerNote={final.stage === "done" ? "Now on the big screen" : "Only you can see this"}
+          isBrief={final.stage === "judging" || final.stage === "done"}
+        />
 
         {final.stage === "wagers" || final.stage === "answering" ? (
           <ul
@@ -511,11 +594,17 @@ export function HostFinal({
                 final.stage === "wagers" ? final.wagerSubmittedIds : final.answerSubmittedIds
               ).includes(id);
               return (
-                <li key={id} className={done ? "is-done" : undefined}>
-                  <span aria-hidden="true">{done ? "✓" : "○"}</span>
-                  <span className="name">{nameOf(view.players, id)}</span>
-                  <span className="muted">
-                    {done ? (final.stage === "wagers" ? "wagered" : "answered") : "waiting"}
+                <li
+                  key={id}
+                  className={`on-seat ${done ? "is-done" : "is-low"}`}
+                  data-seat={seatOf(view.players, id)}
+                >
+                  <span className="name">
+                    <FitText text={nameOf(view.players, id)} lines={2} natural />
+                  </span>
+                  <span className="host-checklist__state">
+                    {done ? <Icon name="check" /> : null}
+                    {done ? (final.stage === "wagers" ? "Wagered" : "Answered") : "Waiting"}
                   </span>
                 </li>
               );
@@ -526,112 +615,124 @@ export function HostFinal({
             {final.responses.map((r) => (
               <li
                 key={r.playerId}
-                className={`host-response host-response--${r.status} ${r.playerId === final.nextResponderId ? "is-next" : ""}`}
+                className={`on-seat ${r.playerId === final.nextResponderId ? "is-next" : "is-low"}`}
+                data-seat={seatOf(view.players, r.playerId)}
               >
-                <div className="host-response__who">
-                  <strong className="name">{nameOf(view.players, r.playerId)}</strong>
-                  <span className="muted">
-                    {r.status === "hidden"
-                      ? "not revealed yet"
-                      : r.status === "revealed"
-                        ? "on screen"
-                        : r.correct
-                          ? "correct"
-                          : "incorrect"}
-                    {r.wager !== null ? ` · wager ${formatScore(r.wager)}` : ""}
-                  </span>
-                </div>
-                <p className="host-response__said">{r.answer ? `“${r.answer}”` : "(no answer)"}</p>
-                {r.delta !== null ? (
-                  <span className="num host-response__delta">{formatDelta(r.delta)}</span>
-                ) : null}
+                <span className="host-responses__who">
+                  <strong className="name">
+                    <FitText text={nameOf(view.players, r.playerId)} lines={2} natural />
+                  </strong>
+                  {r.wager !== null ? <span>wager {formatScore(r.wager)}</span> : null}
+                </span>
+                <span className="host-responses__said">
+                  {r.answer ? `“${r.answer}”` : "(no answer)"}
+                </span>
+                <span className="host-responses__state num">
+                  {r.status === "judged" ? (
+                    <>
+                      <Icon name={r.correct ? "check" : "cross"} />
+                      <span className="sr-only">{r.correct ? "correct" : "incorrect"}</span>
+                      {r.delta !== null ? formatDelta(r.delta) : null}
+                    </>
+                  ) : r.status === "revealed" ? (
+                    "On screen"
+                  ) : (
+                    "Not shown yet"
+                  )}
+                </span>
               </li>
             ))}
           </ol>
         )}
       </div>
 
-      <div className="host-clue__actions">
-        <ActionStatus timer={timer} clockOffsetMs={clockOffsetMs}>
-          {step === "showClue" ? (
-            `${final.wagerSubmittedIds.length} of ${final.eligiblePlayerIds.length} wagers in. Missing wagers count as 0.`
+      <ActionArea
+        seat={seatOf(view.players, floorOwner({ ...view, paused: null }))}
+        timer={timer}
+        clockOffsetMs={clockOffsetMs}
+        status={
+          step === "showClue" ? (
+            <>
+              <strong>
+                {final.wagerSubmittedIds.length} of {final.eligiblePlayerIds.length} wagers in.
+              </strong>{" "}
+              Missing wagers count as 0.
+            </>
           ) : step === "lock" ? (
-            `${final.answerSubmittedIds.length} of ${final.eligiblePlayerIds.length} answers in. ${
-              timer ? "Answers lock when time runs out." : "Lock them once everyone has answered."
-            }`
+            <>
+              <strong>
+                {final.answerSubmittedIds.length} of {final.eligiblePlayerIds.length} answers in.
+              </strong>{" "}
+              {view.settings.timers.enabled
+                ? "Answers lock when time runs out."
+                : "Lock them once everyone has answered."}
+            </>
           ) : step === "reveal" ? (
             <>
-              Next up: <strong className="name">{nextName}</strong>. Reveal their response, then
-              judge it.
+              <Who name={nextName} /> is next. Reveal their response, then judge it.
             </>
           ) : step === "judge" ? (
             <>
-              Judge <strong className="name">{nextName}</strong>:{" "}
-              {next?.answer ? `“${next.answer}”` : "(no answer)"}
+              <span className="name">{nextName} wrote</span>{" "}
+              <strong
+                className="host-callout__said"
+                style={{ "--len": next?.answer?.length ?? 0 } as CSSProperties}
+              >
+                {next?.answer ? `“${next.answer}”` : "(no answer)"}
+              </strong>
             </>
           ) : (
-            "Every response is judged. The answer is on the big screen."
-          )}
-        </ActionStatus>
-        <div className="row">
-          {step === "showClue" ? (
-            <ActionButton
-              label="Show final clue"
-              hint="S"
-              tone="btn--primary"
-              enabled={canShowClue}
-              busy={actions.pending === "showFinalClue"}
-              onClick={showClue}
-            />
-          ) : step === "lock" ? (
-            <ActionButton
-              label="Lock answers"
-              hint="L"
-              tone="btn--primary"
-              enabled={canLock}
-              busy={actions.pending === "lockFinalAnswers"}
-              onClick={lock}
-            />
-          ) : step === "reveal" ? (
-            <ActionButton
-              label={`Reveal ${nextName}'s response`}
-              hint="R"
-              tone="btn--primary"
-              enabled={canReveal}
-              busy={actions.pending === "revealFinalResponse"}
-              onClick={revealNext}
-            />
-          ) : step === "judge" ? (
             <>
-              <ActionButton
-                label={`Correct ${nextWager !== null ? formatDelta(nextWager) : ""}`}
-                hint="C"
-                tone="btn--good"
-                enabled={canJudge}
-                busy={actions.pending === "judgeFinal"}
-                onClick={() => judgeNext(true)}
-              />
-              <ActionButton
-                label={`Incorrect ${nextWager !== null ? formatDelta(-nextWager) : ""}`}
-                hint="X"
-                tone="btn--bad"
-                enabled={canJudge}
-                busy={actions.pending === "judgeFinal"}
-                onClick={() => judgeNext(false)}
-              />
+              <strong>Every response is judged.</strong> The answer is on the big screen.
             </>
-          ) : (
-            <ActionButton
-              label="Show results"
-              hint="F"
-              tone="btn--primary"
-              enabled={canFinish}
-              busy={actions.pending === "finishGame"}
-              onClick={finish}
-            />
-          )}
-        </div>
-      </div>
+          )
+        }
+      >
+        {step === "showClue" ? (
+          <ActionButton
+            label="Show final clue"
+            hint="S"
+            tone="btn--primary"
+            enabled={canShowClue}
+            busy={actions.pending === "showFinalClue"}
+            onClick={showClue}
+          />
+        ) : step === "lock" ? (
+          <ActionButton
+            label="Lock answers"
+            hint="L"
+            tone="btn--primary"
+            enabled={canLock}
+            busy={actions.pending === "lockFinalAnswers"}
+            onClick={lock}
+          />
+        ) : step === "reveal" ? (
+          <ActionButton
+            label={`Reveal ${nextName}’s response`}
+            hint="R"
+            tone="btn--primary"
+            enabled={canReveal}
+            busy={actions.pending === "revealFinalResponse"}
+            onClick={revealNext}
+          />
+        ) : step === "judge" ? (
+          <JudgeButtons
+            stake={nextWager}
+            enabled={canJudge}
+            busy={actions.pending === "judgeFinal"}
+            onJudge={judgeNext}
+          />
+        ) : (
+          <ActionButton
+            label="Show results"
+            hint="F"
+            tone="btn--primary"
+            enabled={canFinish}
+            busy={actions.pending === "finishGame"}
+            onClick={finish}
+          />
+        )}
+      </ActionArea>
     </section>
   );
 }
@@ -639,41 +740,53 @@ export function HostFinal({
 export function HostResults({ view, actions }: { view: HostView; actions: HostActions }) {
   const results = view.results;
   if (!results) return null;
-  const winners = results.standings
-    .filter((s) => results.winnerIds.includes(s.playerId))
-    .map((s) => s.name);
+  const { standings, winnerIds } = results;
+  const winners = standings.filter((s) => winnerIds.includes(s.playerId));
+  const isShared = winners.length > 1;
+  const seat = isShared ? undefined : seatOf(view.players, winners[0]?.playerId);
   return (
-    <section className="panel host-results" aria-labelledby="host-results-title">
-      <span className="stamp stamp--red">Game over</span>
-      <h2 id="host-results-title" className="host-results__title">
-        {winners.length > 1
-          ? `Shared win: ${listNames(winners)}`
-          : `${winners[0] ?? "Nobody"} wins!`}
-      </h2>
-      <ol className="host-standings">
-        {results.standings.map((s) => (
-          <li
-            key={s.playerId}
-            className={results.winnerIds.includes(s.playerId) ? "is-winner" : undefined}
-          >
-            <span className="num">{ordinal(s.rank)}</span>
-            <span className="name">{s.name}</span>
-            <span className={`score ${s.score < 0 ? "score--neg" : ""}`}>
-              {formatScore(s.score)}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <div className="row">
-        <button
-          type="button"
-          className="btn btn--primary btn--big"
-          disabled={!actions.can("playAgain")}
-          onClick={() => actions.run({ type: "playAgain" })}
-        >
-          Play again
-        </button>
-        <span className="muted">Everyone goes back to the lobby with scores reset.</span>
+    <section className="host-clue" aria-labelledby="host-results-title">
+      <div className="host-read">
+        <header className="host-read__head">
+          <h2>Final scores</h2>
+          <span className="host-read__note">On the big screen</span>
+        </header>
+        <ol className="host-standings" style={{ "--n": standings.length } as CSSProperties}>
+          {standings.map((s) => (
+            <li key={s.playerId} className="on-seat" data-seat={seatOf(view.players, s.playerId)}>
+              <span className="host-standings__rank num">{ordinal(s.rank)}</span>
+              <span className="name">
+                <FitText text={s.name} lines={2} natural />
+              </span>
+              <span className="score">{formatScore(s.score)}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className={`host-act ${seat ? "on-seat" : ""}`} data-seat={seat}>
+        <div className="host-callout">
+          <h1 id="host-results-title">
+            <FitText
+              text={
+                isShared
+                  ? `Shared win: ${listNames(winners.map((winner) => winner.name))}`
+                  : `${winners[0]?.name ?? "Nobody"} wins!`
+              }
+              lines={2}
+              natural
+            />
+          </h1>
+          Playing again takes everyone back to the lobby and resets the scores.
+        </div>
+        <div className="host-act__buttons">
+          <ActionButton
+            label="Play again"
+            tone="btn--primary"
+            enabled={actions.can("playAgain")}
+            busy={actions.pending === "playAgain"}
+            onClick={() => actions.run({ type: "playAgain" })}
+          />
+        </div>
       </div>
     </section>
   );

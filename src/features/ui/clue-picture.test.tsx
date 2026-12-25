@@ -17,7 +17,7 @@ describe("clue picture", () => {
       <CluePicture picture={{ src: "/api/pictures/a", alt: "A red barn" }} className="x" />,
     );
     fireEvent.error(screen.getByRole("img", { name: "A red barn" }));
-    expect(screen.getByText("Picture didn't load")).toBeVisible();
+    expect(screen.getByText("Picture didn’t load")).toBeVisible();
     expect(screen.queryByRole("img")).toBeNull();
     expect(document.body).not.toHaveTextContent("A red barn");
 
@@ -28,7 +28,7 @@ describe("clue picture", () => {
       "src",
       "/api/pictures/b",
     );
-    expect(screen.queryByText("Picture didn't load")).toBeNull();
+    expect(screen.queryByText("Picture didn’t load")).toBeNull();
   });
 
   it("tries a picture again when it comes back after another one", () => {
@@ -40,6 +40,6 @@ describe("clue picture", () => {
     );
     rerender(<CluePicture picture={a} className="x" />);
     expect(screen.getByRole("img", { name: "A red barn" })).toHaveAttribute("src", a.src);
-    expect(screen.queryByText("Picture didn't load")).toBeNull();
+    expect(screen.queryByText("Picture didn’t load")).toBeNull();
   });
 });

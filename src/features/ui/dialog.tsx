@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 /**
  * A native <dialog> shown with showModal(): the browser traps focus, closes
@@ -41,6 +41,15 @@ export function Dialog({
     }
   }, [open]);
 
+  // Some dialogs leave the page while they are open. The browser only gives focus back to the
+  // button that opened them if they are closed first.
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (dialog?.open && typeof dialog.close === "function") dialog.close();
+    };
+  }, []);
+
   return (
     <dialog
       ref={ref}
@@ -61,7 +70,7 @@ export function Dialog({
           <div className="dialog__head">
             <h2 id={titleId}>{title}</h2>
             {description ? (
-              <p id={descId} className="muted" style={{ marginTop: "0.4rem" }}>
+              <p id={descId} className="muted">
                 {description}
               </p>
             ) : null}

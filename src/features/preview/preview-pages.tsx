@@ -29,11 +29,11 @@ export function PreviewIndex() {
       <header className="topbar">
         <Lockup href="/" />
         <div className="topbar__mid">
-          <span className="stamp stamp--dashed">Dev only · mock data</span>
+          <span className="tag">Dev only · mock data</span>
         </div>
       </header>
       <main id="main-content" className="page preview-index">
-        <h1 className="marker">Screen gallery</h1>
+        <h1>Screen gallery</h1>
         <p className="muted">
           Every screen and state, rendered from typed fixture views with a mock connection. Commands
           are logged to the console.

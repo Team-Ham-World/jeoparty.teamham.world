@@ -3,7 +3,16 @@
 import { useId, useRef, useState } from "react";
 
 /** A read-only link with a Copy button. Falls back to selecting the text. */
-export function CopyField({ value, label }: { value: string; label: string }) {
+export function CopyField({
+  value,
+  label,
+  hideLabel = false,
+}: {
+  value: string;
+  label: string;
+  /** For where the text around it already says what the link is. */
+  hideLabel?: boolean;
+}) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);
@@ -20,7 +29,7 @@ export function CopyField({ value, label }: { value: string; label: string }) {
 
   return (
     <div className="field">
-      <label className="field__label" htmlFor={id}>
+      <label className={hideLabel ? "sr-only" : "field__label"} htmlFor={id}>
         {label}
       </label>
       <div className="copy-field">

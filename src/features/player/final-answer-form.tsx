@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { MAX_FINAL_ANSWER_LENGTH } from "@/features/engine/contract";
+import { Icon } from "@/features/ui/icons";
 
 // Limit automatic sends to about one every 0.7 seconds.
 const AUTOSAVE_DELAY_MS = 700;
@@ -10,12 +11,15 @@ const AUTOSAVE_DELAY_MS = 700;
 export function FinalAnswerForm({
   submitted,
   disabled,
+  note,
   busy,
   autosave,
   onSubmit,
 }: {
   submitted: string | null;
   disabled: boolean;
+  /** Right above the button, for example why it is off: the page's own banner may be out of sight. */
+  note?: string | null;
   busy: boolean;
   /** True in the last seconds before answers lock; typed text is then sent without pressing the button. */
   autosave: boolean;
@@ -49,7 +53,7 @@ export function FinalAnswerForm({
   }
 
   return (
-    <form className="stack stack--tight" onSubmit={submit}>
+    <form className="stack" onSubmit={submit}>
       <div className="field">
         <label className="field__label" htmlFor={`${id}-answer`}>
           Your answer
@@ -70,17 +74,19 @@ export function FinalAnswerForm({
         </span>
       </div>
       {autosave && unsaved ? (
-        <p className="final-status" role="status">
+        <p className="pl-status" role="status">
           Time is almost up. Saving what you typed.
         </p>
       ) : submitted !== null ? (
-        <p className="final-status" role="status">
-          <span className="stamp stamp--good stamp--flat">Submitted</span>
+        <p className="pl-status" role="status">
+          <Icon name="check" />
+          <strong>Submitted</strong>{" "}
           <span>
             {dirty ? "You have unsaved changes." : "You can still change it until answers lock."}
           </span>
         </p>
       ) : null}
+      {note ? <p className="form-note">{note}</p> : null}
       <button
         type="submit"
         className="btn btn--primary btn--big btn--block"

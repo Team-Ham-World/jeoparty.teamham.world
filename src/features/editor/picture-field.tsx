@@ -24,7 +24,7 @@ export async function storePicture(
 
 async function toJpeg(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error(`${file.name} isn't a picture this browser can open.`);
+    throw new Error(`${file.name} isn’t a picture this browser can open.`);
   });
   try {
     for (const [edge, quality] of JPEG_ATTEMPTS) {
@@ -33,7 +33,7 @@ async function toJpeg(file: File): Promise<Blob> {
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
       const context = canvas.getContext("2d");
-      if (!context) throw new Error(`Couldn't prepare ${file.name} for upload.`);
+      if (!context) throw new Error(`Couldn’t prepare ${file.name} for upload.`);
       // JPEG has no transparency: see-through parts would otherwise turn black.
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, canvas.width, canvas.height);
@@ -41,7 +41,7 @@ async function toJpeg(file: File): Promise<Blob> {
       const jpeg = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, "image/jpeg", quality),
       );
-      if (!jpeg) throw new Error(`Couldn't prepare ${file.name} for upload.`);
+      if (!jpeg) throw new Error(`Couldn’t prepare ${file.name} for upload.`);
       if (jpeg.size <= MAX_PICTURE_BYTES) return jpeg;
     }
   } finally {

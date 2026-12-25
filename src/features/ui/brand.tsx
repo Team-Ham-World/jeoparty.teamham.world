@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { HamWordmark } from "./ham-wordmark";
 
-/** "HAM Quiz": the traced HAM wordmark plus "Quiz" in the display face. */
+/** "HAM Quiz": the traced HAM wordmark plus "Quiz" in type. */
 export function Lockup({ href, className = "" }: { href?: string; className?: string }) {
   const content = (
     <>
@@ -35,7 +35,7 @@ export function HotHam({ className = "" }: { className?: string }) {
   );
 }
 
-/** Small "Dev sign-in fixture" stamp shown whenever auth is not live HAM. */
-export function FixtureStamp() {
-  return <span className="stamp stamp--dashed">Dev sign-in fixture · not live HAM</span>;
+/** Small "Dev sign-in fixture" tag shown whenever auth is not live HAM. */
+export function FixtureTag() {
+  return <span className="tag">Dev sign-in fixture · not live HAM</span>;
 }
