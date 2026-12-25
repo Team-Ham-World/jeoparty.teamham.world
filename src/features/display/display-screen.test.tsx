@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DisplayView, FinalView, GameEvent } from "@/features/engine/contract";
 import {
@@ -99,14 +99,21 @@ describe("display privacy", () => {
     expect(screen.getByRole("heading", { name: "What is Lynx?" })).toBeVisible();
   });
 
-  it("has no controls: the TV never sends commands", () => {
+  it("only controls local sound and never sends game commands", () => {
+    const onSend = vi.fn();
     const { container } = render(
       <DisplayScreen
-        connection={mockConnection(displayFixture("board"))}
+        connection={mockConnection(displayFixture("board"), { onSend })}
         joinUrl="https://quiz.example/r/BCDFG"
       />,
     );
-    expect(container.querySelector("button, input, select, textarea")).toBeNull();
+    const sound = screen.getByRole("button", { name: "Sound, off" });
+    expect([...container.querySelectorAll("button, input, select, textarea")]).toEqual([sound]);
+    fireEvent.click(sound);
+    fireEvent.change(screen.getByRole("slider", { name: "Volume" }), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mute all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it("shows join instructions with the room code in the lobby", () => {

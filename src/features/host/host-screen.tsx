@@ -12,6 +12,7 @@ import type { RoomConnection } from "@/features/network/connection";
 import { errorMessage } from "@/features/network/client/api";
 import type { ClientCommand, ClientHostCommand, PackSummary } from "@/features/network/protocol";
 import { BoardGrid } from "@/features/board/board-grid";
+import { SoundControls } from "@/features/sound/sound-controls";
 import { Lockup } from "@/features/ui/brand";
 import { shownView } from "@/features/ui/clock";
 import { ClosedNotice, ConnectionPill, StaleBanner } from "@/features/ui/connection-status";
@@ -147,6 +148,12 @@ function HostBody({
         </div>
         <div className="topbar__end">
           <ConnectionPill status={status} />
+          <SoundControls
+            view={view}
+            fresh={fresh}
+            stale={stale}
+            clockOffsetMs={connection.clockOffsetMs}
+          />
           <button type="button" className="btn btn--small" onClick={() => setDialog("display")}>
             TV link
           </button>

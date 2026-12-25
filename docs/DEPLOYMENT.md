@@ -71,7 +71,7 @@ The container runs as `node`, with a persistent SQLite volume, a read-only root,
 
 ## Current deployment
 
-First deployed 2026-11-07 at **https://quiz.teamham.world**. Last redeployed on 2026-12-25 from `main` at the merge of PR #6 (The Floor). It replaced the broadcast-studio release of 2026-11-18, which shipped from `feature/broadcast-studio-ui` and never reached `main`; PR #6 carries over that release's security updates and bug fixes. `DEPLOYED_COMMIT` on the host records the exact commit.
+First deployed 2026-11-07 at **https://quiz.teamham.world**. The 2026-12-25 releases from `main` include The Floor (PR #6) and [optional game audio](../README.md#sound-on-game-night). `DEPLOYED_COMMIT` on the host records the exact commit. PR #6 carried over the security updates and bug fixes from the 2026-11-18 broadcast-studio release, which shipped from `feature/broadcast-studio-ui` and never reached `main`.
 
 - **DNS:** `quiz.teamham.world` is a Cloudflare-proxied CNAME to `oracle.cyr1en.dev`, the same as Strokies.
 - **Ingress:** the shared Caddy on the Oracle host serves `/opt/stacks/caddy/sites/quiz.caddy` (a copy of `deploy/quiz.caddy`), with a Let's Encrypt certificate.

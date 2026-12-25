@@ -43,6 +43,18 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   await openDisplay(tv.page, await displayLink(H));
   await expect(tv.page.getByLabel(`Room code ${code.split("").join(" ")}`)).toBeVisible();
 
+  // Opt into sound on just the TV. Exercise the real MP3s and browser decoder.
+  await tv.page.getByRole("button", { name: "Sound, off" }).click();
+  const sound = tv.page.getByRole("dialog", { name: "Sound on this screen" });
+  await sound.getByRole("checkbox", { name: "Sound effects" }).check();
+  await sound.getByRole("button", { name: "Test buzzer" }).click();
+  const music = sound.getByRole("checkbox", { name: "Music" });
+  await music.check();
+  await expect(sound.getByText("Loading…")).toHaveCount(0);
+  await expect(music).toBeChecked();
+  await sound.getByRole("button", { name: "Done" }).click();
+  await expect(H.getByRole("button", { name: "Sound, off" })).toBeVisible();
+
   for (const player of players) await joinAsPlayer(player, code);
   await expect(tv.page.locator(".tv-seats")).toContainText("g-carlo");
   await expect(H.locator(".host-roster li")).toHaveCount(3);
@@ -228,6 +240,12 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   await expect(dani.page.getByRole("heading", { name: "You’re in!" })).toBeVisible();
   await expect(phoneScore(winner.page)).toHaveText("0");
   await expect(tv.page.getByLabel("4 players in")).toBeVisible();
+  await tv.page.getByRole("button", { name: "Sound, on" }).click();
+  await sound.getByRole("button", { name: "Mute all" }).click();
+  await expect(music).not.toBeChecked();
+  await expect(sound.getByRole("checkbox", { name: "Sound effects" })).not.toBeChecked();
+  await sound.getByRole("button", { name: "Done" }).click();
+  await expect(tv.page.getByRole("button", { name: "Sound, off" })).toBeVisible();
 
   const errors = [host, tv, ...players, dani].flatMap((p) => p.errors);
   expect(errors).toEqual([]);

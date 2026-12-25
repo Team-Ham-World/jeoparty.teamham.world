@@ -16,6 +16,7 @@ Labels: **Agreed** (owner decided), **Implemented** (code exists), **Verified** 
 | Runtime: one persistent Node 24 service (Next.js + `/api` + `/ws`) with SQLite, deployed with Docker behind the shared Caddy on the Oracle host | Agreed, implemented, deployed; see the [deployment record](DEPLOYMENT.md#current-deployment) |
 | Introspection: fresh on every HTTP request, WebSocket connect and `startGame`; ≤ 30 s lease for other in-socket commands | Agreed; see [security decisions](SECURITY.md) |
 | Its own look, "The Floor", unique to this game; no imitation of the TV show or of other HAM apps | Agreed 2026-12-24, implemented. Replaces HAM's "Cut & Paste" look here |
+| Optional [sound on the host and TV](../README.md#sound-on-game-night). Each screen uses public game events and server times for playback and keeps its volume and switches local. | Implemented and verified with screen and end-to-end tests |
 | Picture clues have one optional JPEG; bytes live in SQLite, URLs are public and unguessable, phones show pictures where there is no buzzer | Agreed, implemented; verified by content, engine, HTTP, socket, screen and end-to-end tests |
 | Players 2–6, one non-playing host, verbal answers judged by the host | Agreed, implemented |
 

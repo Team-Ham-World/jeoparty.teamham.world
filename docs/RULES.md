@@ -14,6 +14,8 @@ Wording: never use "Jeopardy", "Daily Double", or "Final Jeopardy" in product UI
 
 A room code alone never grants host powers. Identity is the HAM account (server-derived, never client-supplied).
 
+Music and sound effects are optional on the host and display. Each screen starts silent and controls only its own speakers. The opening cue waits for the same `opensAt` as the light, and a player's buzz sounds only after the server awards it. Sound never starts or stops a timer, picks a winner or sends a command. Phones stay silent.
+
 ## Lobby
 
 - Signed-in accounts join with the room code or link. At most 6 players. The host cannot also be a player in their own room.

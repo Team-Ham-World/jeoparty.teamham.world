@@ -1076,6 +1076,52 @@
     padding: 1rem 1.75rem 1.75rem;
   }
 
+  .sound-dialog {
+    font-size: var(--fs-md);
+    font-weight: 500;
+    line-height: 1.45;
+    letter-spacing: normal;
+  }
+
+  .sound-dialog .muted {
+    font-size: var(--fs-sm);
+  }
+
+  .sound-channel .check {
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--fs-lg);
+  }
+
+  .sound-dialog .btn--quiet {
+    margin-right: auto;
+  }
+
+  @media (max-width: 480px) {
+    .sound-dialog .dialog__foot .btn--quiet {
+      flex-basis: 100%;
+    }
+  }
+
+  .sound-volume {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 3.5em;
+    align-items: center;
+    gap: 0.75rem;
+    font-weight: 700;
+  }
+
+  .sound-volume input {
+    width: 100%;
+    min-height: 44px;
+    accent-color: var(--ink);
+    cursor: pointer;
+  }
+
+  .sound-volume .num {
+    text-align: right;
+  }
+
   @keyframes dialog-in {
     from {
       opacity: 0;

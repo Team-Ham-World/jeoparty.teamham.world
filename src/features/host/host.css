@@ -1042,6 +1042,15 @@
       justify-content: flex-start;
     }
 
+    .host-top .sound-button {
+      min-width: 44px;
+      padding-inline: 0;
+    }
+
+    .host-top .sound-button span {
+      display: none;
+    }
+
     .host-board,
     .host-read,
     .host-act {
@@ -1173,6 +1182,18 @@
 
   /* The points go under the word, so the check and the cross stay next to it. */
   @media (max-width: 480px) {
+    .host-top .topbar__end {
+      gap: 0.25rem;
+    }
+
+    .host-top .conn {
+      margin-right: 0.15rem;
+    }
+
+    .host-top .btn:not(.sound-button) {
+      padding-inline: 0.45rem;
+    }
+
     .host-button:is(.host-right, .host-wrong) span {
       width: min-content;
       text-align: left;
