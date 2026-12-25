@@ -23,7 +23,7 @@ HAM is a private, friends-only group of people who make things on the internet. 
 
 - **Host (one, non-playing).** A HAM member runs the game from a laptop at `/host/CODE`. They read each clue aloud, open the buzzers, judge spoken answers, correct scores and pause. They watch the room more than the screen, so the controls must work at a glance and from the keyboard. Hosting from a phone works but is secondary (inferred from the single-column host layout).
 - **Players (2–6).** Signed-in HAM members stand or sit in a living room with their own phone (iOS Safari or Android Chrome, per the roadmap). They look up at the TV most of the time and down at the phone only to buzz, wager or type the final answer. They use it one-handed, in a hurry, often while laughing and talking (inferred).
-- **The room (TV).** Everyone reads a TV or projector at `/display/CODE` from about 10 feet. It has no sign-in and takes no input. The host often previews it on their own 1366×768 laptop first.
+- **The room (TV).** Everyone reads a TV or projector at `/display/CODE` from about 10 feet. It has no sign-in or game controls. Its speaker button only changes local sound. The host often previews it on their own 1366×768 laptop first.
 - **Pack authors.** Members write or remix question packs at `/packs` and `/packs/ID` on a laptop, ahead of game night (inferred: the editor is a desktop table layout).
 
 ## Product Purpose
@@ -51,7 +51,7 @@ This is a game made by and for one friend group, signed in with their own TeamHa
 - Players: 2–6. One host who never plays. Room codes are 5 letters with no vowels.
 - Terminology: "wager clue" (UI brand "Hot HAM!"), "final round", "room code", "display link", "pack". Never "Jeopardy", "Daily Double" or "Final Jeopardy" anywhere in product text or identifiers.
 - English only (inferred: no i18n layer exists).
-- No sound yet; richer sound and animation are in the backlog.
+- The host and TV can each play music and sound effects. Both start silent. Players use the existing visual and vibration cues on their phones.
 - Stack: Next.js 16, React 19, TypeScript, Tailwind 4 (used mainly for the reset; styles are hand-written CSS per feature), one Node 24 service with SQLite, deployed at https://quiz.teamham.world.
 
 ## Brand Commitments

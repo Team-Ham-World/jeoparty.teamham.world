@@ -15,6 +15,8 @@ The original milestones 0–5 are implemented and covered by automated tests:
 
 UI/UX polish (2026-11-08): an [Impeccable](https://github.com/pbakaus/impeccable) audit of every screen at phone, laptop and TV sizes found 48 issues (one blocking: the 6-player final round ran off the TV). All were fixed or deliberately adjusted; the design system as built is recorded in [DESIGN.md](../DESIGN.md) and the product context in [PRODUCT.md](../PRODUCT.md).
 
+The host and TV have optional [music and sound effects](../README.md#sound-on-game-night).
+
 Evidence: `npm run check` (engine, content, server, security and UI tests), `npm run test:smoke` (production build plays a clue), `npm run test:e2e` (separate browsers for host, TV and players play complete games).
 
 ## Before launch
@@ -27,4 +29,4 @@ Evidence: `npm run check` (engine, content, server, security and UI tests), `npm
 
 ## Backlog
 
-Choose from actual playtests, one at a time, each with its rules written in [RULES.md](RULES.md) first: teams, chat/reactions, media clues, configurable rules, host transfer, statistics/history, richer sound and animation, spectators.
+Choose from actual playtests, one at a time, each with its rules written in [RULES.md](RULES.md) first: teams, chat/reactions, media clues, configurable rules, host transfer, statistics/history, richer animation, spectators.

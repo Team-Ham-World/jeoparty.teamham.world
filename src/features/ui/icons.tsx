@@ -11,6 +11,8 @@ const PATHS = {
   up: "M12 19V5.5M5.8 11.6 12 5.4l6.2 6.2",
   down: "M12 5v13.5M5.8 12.4 12 18.6l6.2-6.2",
   back: "M19 12H5.5M11.6 5.8 5.4 12l6.2 6.2",
+  speaker: "M3 9h3l5.5-4.5v15L6 15H3ZM16 9a5 5 0 0 1 0 6M19.5 5.5a10 10 0 0 1 0 13",
+  muted: "M3 9h3l5.5-4.5v15L6 15H3ZM16.5 9.5l5 5m0-5-5 5",
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -22,7 +24,7 @@ export function Icon({ name, className = "" }: { name: IconName; className?: str
         d={PATHS[name]}
         fill="none"
         stroke="currentColor"
-        strokeWidth="3.6"
+        strokeWidth={name === "speaker" || name === "muted" ? 2.5 : 3.6}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

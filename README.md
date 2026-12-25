@@ -17,6 +17,16 @@ Open http://127.0.0.1:3000. Locally, "Sign in with HAM" uses a **development fix
 
 Use another port with `PORT=3001 PUBLIC_ORIGIN=http://127.0.0.1:3001 npm run dev`. Stop with Ctrl+C.
 
+## Sound on game night
+
+Choose **Sound** on the host screen or the TV. Use one screen to avoid an echo. Each tab starts silent, and the phones stay quiet.
+
+- Turn on **Sound effects**, then use **Test buzzer** in the lobby to set the volume. Each seat has its own pitch when the player joins and when they win a buzz.
+- Turn on **Music** to hear [The Floor Is Yours](public/audio/the-floor-is-yours.mp3) in the lobby and final round, with short fanfares for new rounds and results.
+- During play, use the speaker button to change the mix or **Mute all**. The settings last until you leave or reload the page.
+
+In the final round, the music starts with 42 seconds left so its last chord lands just before the bell. Shorter timers start partway through the tune. With timers off, the tune plays once. Pausing or losing the connection quiets both channels.
+
 ## Commands
 
 | Command | What it does |
@@ -57,6 +67,7 @@ src/features/engine/     rules, views, restore; contract.ts is the shared interf
 src/features/content/    question-pack format v3, validator, built-in packs in samples/
 src/features/network/    protocol.ts (wire types), connection.ts, client/ (WebSocket hook + API helpers)
 src/features/ui/         shared components and the seat colors ("The Floor", see DESIGN.md)
+src/features/sound/      local host and TV audio controls and cue timing, with clips in public/audio/
 src/features/{board,player,host,display,lobby,editor,preview}/   screens
 src/server/              HTTP + WebSocket server, HAM OAuth, rooms, SQLite storage, tests
 tests/e2e/               Playwright end-to-end tests

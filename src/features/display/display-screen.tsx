@@ -10,6 +10,7 @@ import type {
 } from "@/features/engine/contract";
 import type { RoomConnection } from "@/features/network/connection";
 import { BoardGrid } from "@/features/board/board-grid";
+import { SoundControls } from "@/features/sound/sound-controls";
 import { HotHam, Lockup } from "@/features/ui/brand";
 import { CluePicture } from "@/features/ui/clue-picture";
 import { closedCopy } from "@/features/ui/connection-status";
@@ -111,6 +112,8 @@ export function DisplayScreen({
         { "--n": count, "--rows": rows, "--across": Math.ceil(count / rows) } as React.CSSProperties
       }
     >
+      {/* Outside Floor so changing seats never duplicates or unmounts the local mixer. */}
+      <SoundControls view={view} fresh={fresh} stale={stale} clockOffsetMs={clockOffsetMs} />
       {isResults ? (
         <DisplayResults view={view} />
       ) : (

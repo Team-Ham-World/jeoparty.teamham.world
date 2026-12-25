@@ -12,6 +12,7 @@
     --u: min(calc(100vw / 1920), calc(100vh / 1080));
     --pad: calc(60 * var(--u));
     --gap: calc(16 * var(--u));
+    --head-height: max(36px, calc(48 * var(--u)));
     /* A tab at rest, how far it can stand up, and the strip it sits in. */
     --low: calc(116 * var(--u));
     --rise: calc(110 * var(--u));
@@ -46,6 +47,12 @@
     font-weight: 850;
   }
 
+  @media (pointer: coarse) {
+    .tv {
+      --head-height: max(44px, calc(48 * var(--u)));
+    }
+  }
+
   /* -------------------------------------------------------------- the floor */
   .tv-floor {
     /* Half the margin: at the first and last tab, this corner and the tab's
@@ -60,7 +67,7 @@
     inset: 0;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: calc(48 * var(--u)) minmax(0, 1fr);
+    grid-template-rows: var(--head-height) minmax(0, 1fr);
     row-gap: calc(26 * var(--u));
     padding: calc(34 * var(--u)) var(--pad) calc(var(--strip) + 34 * var(--u));
     clip-path: inset(0 0 var(--strip) 0 round 0 0 var(--edge-round) var(--edge-round));
@@ -118,6 +125,47 @@
     font-size: calc(38 * var(--u));
   }
 
+  /* Local sound stays beside the logo while the floor changes underneath. */
+  .tv .sound-button {
+    position: absolute;
+    z-index: 4;
+    top: calc(34 * var(--u) + var(--head-height) / 2);
+    left: calc(var(--pad) + 252 * var(--u));
+    translate: 0 -50%;
+    min-width: var(--head-height);
+    min-height: var(--head-height);
+    padding: 0;
+    font-size: max(16px, calc(26 * var(--u)));
+    border-radius: max(9px, calc(14 * var(--u)));
+  }
+
+  .tv .sound-button:focus-visible {
+    box-shadow: 0 0 0 7px var(--dark);
+  }
+
+  .tv:not(.tv--lobby) .sound-button span,
+  .tv--stale .sound-button span {
+    display: none;
+  }
+
+  .tv--lobby:not(.tv--stale) .sound-button {
+    padding-inline: 0.65em;
+  }
+
+  .tv--results .sound-button {
+    left: auto;
+    right: calc(12 * var(--u));
+  }
+
+  @media (max-width: 700px) and (min-aspect-ratio: 1/1) {
+    .tv--lobby .sound-button span {
+      display: none;
+    }
+    .tv--lobby:not(.tv--stale) .sound-button {
+      padding-inline: 0;
+    }
+  }
+
   .tv-head__title,
   .tv-head__join {
     overflow: hidden;
@@ -144,6 +192,10 @@
     color: var(--dark);
     background: var(--alert);
     border-radius: calc(18 * var(--u));
+  }
+
+  .tv--results .tv-conn {
+    right: calc(var(--head-height) + 32 * var(--u));
   }
 
   /* ----------------------------------------------- a moment: one huge thing */
@@ -746,6 +798,7 @@
     column-gap: calc(40 * var(--u));
     min-height: 0;
     padding: calc(var(--h) * 0.15 * var(--u)) var(--pad);
+    padding-right: max(var(--pad), var(--head-height) + 20 * var(--u));
     font-size: calc(430 * var(--u));
     /* Last place first, the winner at the end. */
     --wait: calc(var(--late) * 0.24s);
@@ -862,12 +915,18 @@
 
     .tv-head {
       grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: var(--head-height) auto;
       row-gap: calc(14 * var(--u));
     }
 
     .tv-head__title {
       max-width: none;
       text-align: right;
+      padding-left: calc(var(--head-height) + 20 * var(--u));
+    }
+
+    .tv--lobby .tv-head__title {
+      padding-left: max(105px, calc(190 * var(--u)));
     }
 
     /* A whole row, so the room code at its end is never cut off. */
@@ -877,9 +936,9 @@
       text-align: left;
     }
 
-    /* On two lines, so it stays clear of the logo. */
+    /* On two lines, so it stays clear of the logo and sound control. */
     .tv-conn {
-      max-width: calc(480 * var(--u));
+      max-width: calc(492 * var(--u) - var(--head-height));
     }
 
     .tv-scores ul {
