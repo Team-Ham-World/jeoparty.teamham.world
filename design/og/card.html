@@ -5,164 +5,161 @@
     <title>HAM Quiz social card</title>
     <style>
       @font-face {
-        font-family: Bricolage;
-        src: url("{{displayFont}}") format("woff2");
-        font-weight: 200 800;
-      }
-      @font-face {
-        font-family: Atkinson;
-        src: url("{{bodyFont}}") format("woff2");
-        font-weight: 400;
-      }
-      @font-face {
-        font-family: Atkinson;
-        src: url("{{boldFont}}") format("woff2");
-        font-weight: 700;
+        font-family: Georama;
+        src: url("{{font}}") format("woff2");
+        font-weight: 100 900;
+        font-stretch: 62.5% 150%;
       }
       * {
         box-sizing: border-box;
-      }
-      html,
-      body {
         margin: 0;
+      }
+      /* The same colors as src/app/globals.css: a floor in one player's color,
+         and the six seats along the bottom edge. */
+      body {
+        --pad: 44px;
+        --strip: 96px;
+        --gap: 12px;
         width: 1200px;
         height: 630px;
         overflow: hidden;
+        font-family: Georama, sans-serif;
+        font-weight: 750;
+        color: #f7f5ff;
+        background: #121017;
       }
-      body {
-        background: #f6f1e5;
-        color: #1c1a17;
-        font-family: Atkinson, sans-serif;
+      .home {
+        --field: #ffbf1f;
+        --ink: #2a1600;
       }
-      .art {
-        position: absolute;
-        inset: 0;
-        width: 1200px;
-        height: 630px;
+      .invite {
+        --field: #ff9acb;
+        --ink: #3a0020;
       }
       main {
-        position: absolute;
-        inset: 0;
+        position: relative;
+        height: calc(630px - var(--strip));
+        padding: 34px var(--pad) 0;
+        color: var(--ink);
+        background: var(--field);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 52px;
+        font-size: 31px;
       }
       .lockup {
         display: inline-flex;
         align-items: center;
-        gap: 28px;
-        white-space: nowrap;
+        gap: 14px;
+        font-size: 43px;
+        font-weight: 850;
       }
       .lockup svg {
-        width: 151px;
-        height: auto;
+        width: auto;
+        height: 58px;
+        stroke: currentColor;
+        stroke-width: 4;
       }
-      .lockup span {
-        font-family: Bricolage, sans-serif;
-        font-size: 63px;
-        font-weight: 800;
-        letter-spacing: -0.03em;
-        line-height: 1;
-      }
-      .brand {
-        position: absolute;
-        top: 65px;
-        left: 72px;
-      }
+      /* Each line is stretched to the edges by the script below. */
       h1 {
-        position: absolute;
-        margin: 0;
-        left: 72px;
-        top: 201px;
-        font-family: Bricolage, sans-serif;
-        font-size: 76px;
-        font-weight: 800;
-        line-height: 1.04;
-        letter-spacing: -0.035em;
+        display: grid;
+        align-content: center;
+        height: 432px;
+        font-weight: 900;
       }
-      h1 .line {
-        display: block;
-      }
-      .marked {
-        position: relative;
-      }
-      .marked::after {
-        content: "";
-        position: absolute;
-        left: 0;
-        right: 5px;
-        bottom: -7px;
-        height: 7px;
-        background: #d93625;
-        transform: rotate(-1deg);
-        clip-path: polygon(0 18%, 97% 0, 100% 55%, 3% 100%);
-      }
-      .note {
-        position: absolute;
-        left: 72px;
-        top: 524px;
-        padding: 7px 13px;
-        background: #fce38a;
-        font-size: 26px;
-        font-weight: 700;
-        transform: rotate(-1deg);
-      }
-      .stamp {
-        position: absolute;
-        top: 72px;
-        left: 76px;
-        border: 3px double #d93625;
-        outline: 2px solid #d93625;
-        outline-offset: 4px;
-        padding: 10px 17px;
-        font-size: 26px;
-        font-weight: 700;
-        letter-spacing: 0.09em;
-        transform: rotate(-3deg);
-        background: #fce38a;
+      .home h1 {
+        font-size: 176px;
+        line-height: 0.96;
       }
       .invite h1 {
-        top: 183px;
-        font-size: 80px;
+        font-size: 238px;
+        line-height: 0.84;
       }
-      .invite .join-brand {
-        display: flex;
-        align-items: center;
-        gap: 24px;
-        margin-top: 6px;
+      h1 span {
+        display: block;
+        width: max-content;
+        white-space: nowrap;
       }
-      .invite .lockup {
-        gap: 40px;
+      ul {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: var(--gap);
+        height: var(--strip);
+        padding: var(--gap) var(--pad) 18px;
+        list-style: none;
       }
-      .invite .lockup svg {
-        width: 202px;
+      li {
+        position: relative;
+        display: grid;
+        place-items: center;
+        font-size: 28px;
+        font-weight: 850;
+        border-radius: 18px;
       }
-      .invite .lockup span {
-        font-size: 88px;
+      /* Whoever has the floor: their tab joins onto it. */
+      .first {
+        margin-top: calc(-1 * var(--gap) - 1px);
+        padding-top: var(--gap);
+        color: var(--ink) !important;
+        background: var(--field) !important;
+        border-radius: 0 0 18px 18px;
       }
-      .instructions {
+      .first::before,
+      .first::after {
+        content: "";
         position: absolute;
-        top: 419px;
-        left: 76px;
-        margin: 0;
-        font-size: 30px;
-        line-height: 1.28;
+        top: 0;
+        width: 24px;
+        height: 24px;
       }
-      .instructions svg {
-        width: 67px;
-        height: 30px;
-        vertical-align: -5px;
-        margin: 0 3px;
+      .first::before {
+        right: 100%;
+        background: radial-gradient(circle at 0 100%, transparent 23.5px, var(--field) 24px);
       }
-      .address {
-        position: absolute;
-        left: 76px;
-        bottom: 57px;
-        font-size: 23px;
-        font-weight: 700;
-        letter-spacing: 0.025em;
+      .first::after {
+        left: 100%;
+        background: radial-gradient(circle at 100% 100%, transparent 23.5px, var(--field) 24px);
       }
     </style>
   </head>
   <body class="{{kind}}">
-    <img class="art" src="{{art}}" alt="" />
-    <main>{{content}}</main>
+    <main>
+      <header>
+        <span class="lockup">{{ham}}<span>Quiz</span></span>
+        <span>{{note}}</span>
+      </header>
+      <h1>{{lines}}</h1>
+    </main>
+    <ul>
+      {{seats}}
+    </ul>
+    <script>
+      // The typeface's width axis makes every line exactly as wide as the card.
+      window.fitLines = () => {
+        const box = document.querySelector("h1");
+        // As in the app: narrow letters have no space to give away, wide ones a little.
+        const stretch = (line, percent) => {
+          line.style.fontStretch = `${percent}%`;
+          line.style.letterSpacing = `${-0.01 * Math.min(1, (percent - 62.5) / 37.5)}em`;
+        };
+        for (const line of box.children) {
+          let low = 62.5;
+          let high = 150;
+          for (let step = 0; step < 14; step++) {
+            const middle = (low + high) / 2;
+            stretch(line, middle);
+            if (line.offsetWidth <= box.clientWidth + 6) low = middle;
+            else high = middle;
+          }
+          stretch(line, low);
+          // A short line can still fall short at its widest: make it a little bigger instead.
+          line.style.fontSize = `${Math.max(1, (box.clientWidth + 6) / line.offsetWidth)}em`;
+          line.style.marginLeft = "-5px"; // the letters' own side space
+        }
+      };
+    </script>
   </body>
 </html>

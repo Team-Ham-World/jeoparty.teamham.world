@@ -4,7 +4,7 @@ const productionOrigin = "https://quiz.teamham.world";
 const homeDescription =
   "A quiz-show party game for HAM: the host runs it, the TV shows the board, and everyone buzzes in from their phone.";
 export const inviteDescription =
-  "You're invited to a HAM Quiz game. Sign in with HAM and buzz in from your phone.";
+  "You’re invited to a HAM Quiz game. Sign in with HAM and buzz in from your phone.";
 
 /** No request headers: PUBLIC_ORIGIN is trusted server configuration, never a crawler's Host. */
 export function metadataOrigin(): URL {
@@ -35,8 +35,8 @@ export function socialMetadata({
     height: 630,
     alt:
       card === "home"
-        ? "HAM Quiz. Pick a clue. Beat your friends to the buzzer. A paper quiz board and phone buzzer."
-        : "You're invited. Join the game on HAM Quiz. Sign in with HAM and buzz in from your phone.",
+        ? "HAM Quiz. Beat your friends to the buzzer. A party quiz for 2–6 players, with a colored buzzer for each of them."
+        : "You’re invited. Join the game on HAM Quiz. Sign in with HAM and buzz in from your phone.",
   };
   return {
     metadataBase,
