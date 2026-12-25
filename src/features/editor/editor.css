@@ -111,6 +111,14 @@
     margin-top: var(--ed-gap);
   }
 
+  /* Everything you can write in; locked while a new pack is being saved. */
+  .ed-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ed-gap);
+    min-width: 0;
+  }
+
   .ed-bar {
     position: sticky;
     top: 0;
@@ -175,8 +183,8 @@
   }
 
   .ed-conflict {
+    gap: 0.75rem 0.6rem;
     align-items: center;
-    justify-content: space-between;
   }
 
   .ed-conflict p {

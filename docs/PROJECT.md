@@ -31,7 +31,7 @@ Host / player action → server identity and permission checks → engine rules
 ```
 
 - **One rule implementation.** The engine takes state and an action and returns a result. The server runs it in order. UI code requests actions; it never awards points or picks buzz winners.
-- **Safe retries.** A unique command id prevents a retry from applying an action twice. Clue-stage commands name their clue and attempt, so a delayed request cannot affect a newer clue. The server derives the actor from credentials, never from the payload.
+- **Safe retries.** A unique command ID prevents a retry from applying an action twice. Buzzes name the clue and opening, and judgments name the clue and attempt. The server derives the actor from credentials, never from the payload.
 - **Ordered updates.** Each accepted change increments the state revision. Clients ignore older revisions and get a fresh view on reconnect.
 - **Private views.** Host, player and display receive different data. Answers appear publicly only after reveal. Credentials, HAM subjects and private wagers never leave the server in public payloads. Hiding a field on screen is not enough.
 - **Pictures.** Packs hold picture references. The engine copies them next to the prompt and sends a picture URL only under the same visibility gate as the prompt. The host sees both throughout. The server owns uploads, ownership checks, quotas and cleanup. Anyone holding a picture URL can fetch it without signing in.
@@ -39,6 +39,10 @@ Host / player action → server identity and permission checks → engine rules
 - **Honest recovery.** An action is acknowledged only after it is saved. Reconnect preserves identity and score. After a restart, games resume paused.
 
 Keep typed definitions, examples and tests beside the code (`contract.ts`, `protocol.ts`, `connection.ts`) rather than in long documents.
+
+## Room setup
+
+On the home page the signed-in host picks a built-in or saved pack and creates the game. If the pack list is unavailable, the room opens with the server's default pack. In the lobby they can switch packs and change the settings until the game starts. Lobby settings use the dimensions of the room's own copy of the pack, even if the author edits or deletes the library copy. Switching packs or reloading a saved pack replaces the room's copy and resets the settings to the pack's defaults. Players use the room code, join link or QR to sign in and join. The TV uses a separate host-issued display link.
 
 ## Visual baseline
 
@@ -55,11 +59,11 @@ Keep typed definitions, examples and tests beside the code (`contract.ts`, `prot
 
 ## Fair buzzing handoff
 
-The wire protocol is version 3. Version 2 clients must reload to receive picture clues. `GameSettings` and `SettingsPatch` add `fairBuzzing` and `falseStartLockout`, both default on and editable only in the lobby. Every audience receives these two public booleans under `view.buzzing`; the host also receives the full `view.settings`.
+The wire protocol is version 4. Existing tabs on versions 1–3 must reload. `GameSettings` and `SettingsPatch` include `fairBuzzing` and `falseStartLockout`, both default on and editable only in the lobby. Every audience receives these two public booleans under `view.buzzing`; the host also receives the full `view.settings`.
 
-Every `ClueView` adds `opensAt: number | null`, in server epoch milliseconds, and `buzzResult: { winnerId: PlayerId; marginMs: number | null; contenderCount: number } | null`. `buzzResult` is set after a fair decision and cleared on reopening. Collection stays in the `open` stage. Private candidates are persisted for recovery and are never copied into a view. `can.buzz` becomes false for a player who has already submitted a candidate. The ordinary buzz countdown disappears during collection; the collection deadline still runs with game timers disabled.
+Every `ClueView` has `opensAt: number | null` in server epoch milliseconds and `openingId: number | null`. The engine uses the room revision of the command that opened the window as its ID in both modes. After a fair decision, `buzzResult` contains `winnerId`, `marginMs`, and `contenderCount`. Reopening clears it. Collection stays in the `open` stage. Private candidates are persisted for recovery and are never copied into a view. `can.buzz` becomes false for a player who has already submitted a candidate. The ordinary buzz countdown disappears during collection. The collection deadline still runs with game timers disabled.
 
-Clients still send `{ type: "openBuzzers", clueId }`. Only the server adds `leadMs` for the engine. The player wire command is `{ type: "buzz", clueId, reactionMs, falseStart }`. Only the server adds `arrivalMs`, `uplinkBoundMs`, and `maxOtherUplinkMs`; the last field is the largest other eligible connected player's bound when the buzz arrives. Strict validation rejects client attempts to provide these fields.
+Clients send `{ type: "openBuzzers", clueId }`. Only the server adds `leadMs` for the engine. The player wire command is `{ type: "buzz", clueId, openingId, reactionMs, falseStart }`. A reconnect retry keeps its original opening ID. Only the server adds `arrivalMs`, `uplinkBoundMs`, and `maxOtherUplinkMs`. The last field is the largest other eligible connected player's bound when the buzz arrives. Strict validation rejects client attempts to provide these fields and requires an opening ID.
 
 The server sends each player connection `{ t: "probe", id, at }` every two seconds, and the socket handler immediately answers `{ t: "probeAck", id }`. It retains ten RTT samples per socket and accepts outstanding probe IDs for up to ten seconds. Unknown, expired or duplicate IDs contribute no sample. The host alone receives `{ t: "pings", pings: Record<PlayerId, number | null> }` on connection changes and successful samples. Values are median RTT in ms, or null before sampling or after disconnection. With multiple sockets for one player, the host sees the lowest socket median; timing bounds remain per socket. This data is never persisted in the game.
 
@@ -78,4 +82,4 @@ The front end on top of this (see [DESIGN.md](../DESIGN.md), "The buzzer" and "S
 
 Timing choices are documented in [Rules](RULES.md#standard-clue): 300 ms fallback RTT, p90/2 uplink estimate capped at 250 ms, 40 ms tolerance, 120–400 ms opening lead including 60 ms delivery slack, at most 250 ms collection, and a 250 ms lockout for taps in the preceding second. These bounds limit waiting and dishonest timing gains while allowing ordinary Wi-Fi/mobile jitter. They assume roughly symmetric network travel. Clock estimates, browser scheduling and self-reported false starts cannot prove a phone is honest. Live mixed-network behavior still needs a real-device playtest.
 
-Pause during collection preserves candidates and decides immediately on resume. Pause before opening preserves the unused lead; resuming an open window without candidates resets the reaction epoch and preserves the remaining buzz duration. Restart restores paused at the last saved game clock, including the original pause time if already paused. Old saved games receive missing default settings and empty timing fields. Transport samples start over after reconnect or restart. Protocol versions 1 and 2 must reload.
+Pause during collection preserves candidates and decides immediately on resume. Resuming an open window without candidates gives it a new ID and starts a new reaction clock. It preserves the remaining lead and buzz time. Restart restores paused at the last saved game clock, including the original pause time if already paused. Older saves receive missing settings and timing fields, and open windows without an ID receive the saved room revision. Transport samples start over after reconnect or restart.

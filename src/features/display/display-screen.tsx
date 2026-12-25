@@ -194,7 +194,15 @@ export function DisplayScreen({
 }
 
 /** A full-screen message for a TV that isn't showing a game. */
-export function DisplayNotice({ title, children }: { title: string; children?: ReactNode }) {
+export function DisplayNotice({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <main id="main-content" className="tv tv-notice">
       <Lockup className="tv-notice__lockup" />
@@ -202,6 +210,7 @@ export function DisplayNotice({ title, children }: { title: string; children?: R
         <FitText text={title} lines={3} fill />
       </h1>
       {children ? <p>{children}</p> : null}
+      {action}
     </main>
   );
 }

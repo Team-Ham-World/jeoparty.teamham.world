@@ -7,6 +7,7 @@ import {
   type HostView,
   type PlayerId,
 } from "@/features/engine/contract";
+import type { QuestionPack } from "@/features/content";
 import type { PackSummary } from "@/features/network/protocol";
 import { CopyField } from "@/features/ui/copy-field";
 import { ConfirmDialog } from "@/features/ui/dialog";
@@ -133,11 +134,11 @@ export function HostLobby({
             <h2 id="lobby-settings">Settings</h2>
           </div>
           <SettingsEditor
-            key={JSON.stringify(view.settings) + (view.pack?.id ?? "")}
+            key={JSON.stringify([view.pack, view.settings])}
             formId={settingsFormId}
             onDirtyChange={setSettingsDirty}
             settings={view.settings}
-            pack={packs.find((p) => p.id === view.pack?.id) ?? null}
+            pack={view.pack?.dimensions ?? null}
             disabled={!actions.can("updateSettings")}
             busy={actions.pending === "updateSettings"}
             onSave={(patch) => actions.run({ type: "updateSettings", patch })}
@@ -376,16 +377,19 @@ const BUZZ_OPTIONS = [
   },
 ] as const satisfies readonly { key: keyof Draft; label: string; hint: string }[];
 
-function maxCategoriesPerRound(rounds: number, pack: PackSummary | null): number {
+/** The board shape of the room's own copy of the pack, which later edits to the pack don't change. */
+type PackSize = QuestionPack["dimensions"] | null;
+
+function maxCategoriesPerRound(rounds: number, pack: PackSize): number {
   return Math.max(1, Math.min(6, pack ? Math.floor(pack.categories / rounds) : 6));
 }
 
-function maxWagerClues(categoriesPerRound: number, pack: PackSummary | null): number {
+function maxWagerClues(categoriesPerRound: number, pack: PackSize): number {
   return Math.min(3, pack ? categoriesPerRound * pack.cluesPerCategory : 3);
 }
 
 /** Shrinks the category and wager counts to what the board's shape can hold. */
-function fitBoard(draft: Draft, pack: PackSummary | null): Draft {
+function fitBoard(draft: Draft, pack: PackSize): Draft {
   const categoriesPerRound = Math.min(
     draft.categoriesPerRound,
     maxCategoriesPerRound(draft.rounds, pack),
@@ -427,8 +431,7 @@ function SettingsEditor({
   /** Tells the lobby whether there are unsaved changes. */
   onDirtyChange: (dirty: boolean) => void;
   settings: GameSettings;
-  /** The list entry for the pack in use; null until the list has it. */
-  pack: PackSummary | null;
+  pack: PackSize;
   disabled: boolean;
   busy: boolean;
   onSave: (patch: Partial<GameSettings>) => void;
@@ -441,15 +444,8 @@ function SettingsEditor({
   useEffect(() => {
     onDirtyChange(dirty);
   }, [dirty, onDirtyChange]);
-  // fitBoard keeps the draft within these limits. A draft can only start above
-  // them when the pack was edited after the room loaded it, and the selects
-  // still include that saved value so they don't show the wrong number.
-  const categoryChoices = countTo(
-    Math.max(maxCategoriesPerRound(draft.rounds, pack), draft.categoriesPerRound),
-  ).slice(1);
-  const wagerChoices = countTo(
-    Math.max(maxWagerClues(draft.categoriesPerRound, pack), draft.wager1, draft.wager2),
-  );
+  const categoryChoices = countTo(maxCategoriesPerRound(draft.rounds, pack)).slice(1);
+  const wagerChoices = countTo(maxWagerClues(draft.categoriesPerRound, pack));
 
   function set<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((d) => ({ ...d, [key]: value }));

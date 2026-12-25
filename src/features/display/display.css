@@ -825,6 +825,11 @@
     line-height: 1.2;
   }
 
+  .tv-notice .btn {
+    justify-self: start;
+    font-size: max(var(--fs-lg), calc(46 * var(--u)));
+  }
+
   /* ---------------------------------------------------------- a tall window */
   /*
     A screen on its side, or the TV page open on a phone. The unit follows the

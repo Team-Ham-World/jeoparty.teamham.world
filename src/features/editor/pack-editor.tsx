@@ -48,6 +48,8 @@ import { PictureField, firstImageFile, storePicture } from "./picture-field";
 export interface PackEditorProps {
   initial: QuestionPack;
   isNew: boolean;
+  /** Revision of the last loaded or saved pack, when editing a server pack. */
+  savedUpdatedAt?: string | null;
   /** Saves via the API. Throw an ApiError-like `{ validationErrors }` to show field errors. */
   onSave: (pack: QuestionPack) => Promise<void>;
   onUploadPicture: (jpeg: Blob) => Promise<PictureId>;
@@ -67,6 +69,7 @@ export interface PackEditorProps {
 export function PackEditor({
   initial,
   isNew,
+  savedUpdatedAt = null,
   onSave,
   onUploadPicture,
   onNavigate,
@@ -83,15 +86,18 @@ export function PackEditor({
   const [created, setCreated] = useState(false);
   const [removingCategory, setRemovingCategory] = useState<number | null>(null);
   const [saveConflict, setSaveConflict] = useState<string | null>(null);
+  const [draftConflict, setDraftConflict] = useState<{ baseUpdatedAt: string | null } | null>(null);
+  const [discardingDraft, setDiscardingDraft] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [pendingImport, setPendingImport] = useState<{
     pack: QuestionPack;
     fileName: string;
   } | null>(null);
   // Unsaved work from an earlier visit, waiting for the author to restore or discard it.
-  const [storedDraft, setStoredDraft] = useState<QuestionPack | null>(() => {
+  const [storedDraft, setStoredDraft] = useState(() => {
     const draft = draftKey ? readStoredDraft(draftKey) : null;
     const differs =
-      draft && JSON.stringify(packForSave(draft)) !== JSON.stringify(packForSave(initial));
+      draft && JSON.stringify(packForSave(draft.pack)) !== JSON.stringify(packForSave(initial));
     return differs ? draft : null;
   });
   const fileInput = useRef<HTMLInputElement>(null);
@@ -99,8 +105,22 @@ export function PackEditor({
   const latestPictureAction = useRef(new Map<string, number>());
   const [uploading, setUploading] = useState<ReadonlySet<string>>(() => new Set());
   const dirty = JSON.stringify(packForSave(pack)) !== saved;
+  const editsLocked = isNew && (saving || created);
+  const baseUpdatedAt = draftConflict ? draftConflict.baseUpdatedAt : savedUpdatedAt;
+  const conflictMessage = draftConflict
+    ? draftConflict.baseUpdatedAt === null
+      ? "The saved version for this draft is unknown."
+      : "This pack changed elsewhere after you started this draft."
+    : saveConflict;
   const canSave =
-    !saving && !created && uploading.size === 0 && (dirty || isNew || errors.length > 0);
+    !saving &&
+    !created &&
+    !draftConflict &&
+    !storedDraft &&
+    !importing &&
+    !pendingImport &&
+    uploading.size === 0 &&
+    (dirty || isNew || errors.length > 0);
   const guard = useUnsavedGuard(dirty && !saving);
   const fieldErrors = useMemo(() => errorsByPath(errors), [errors]);
   const err = (path: string) => fieldErrors.get(path);
@@ -109,11 +129,12 @@ export function PackEditor({
   // `saved` is a dependency so edits typed during a save are stored again afterwards.
   useEffect(() => {
     if (!draftKey || storedDraft) return; // Don't overwrite a draft still awaiting a decision.
-    if (dirty) writeStoredDraft(draftKey, pack);
+    if (dirty) writeStoredDraft(draftKey, pack, baseUpdatedAt);
     else clearStoredDraft(draftKey);
-  }, [draftKey, storedDraft, dirty, pack, saved]);
+  }, [draftKey, storedDraft, dirty, pack, saved, baseUpdatedAt]);
 
   async function save() {
+    if (!canSave) return;
     const candidate = packForSave(pack);
     const local = validateQuestionPack(candidate);
     if (!local.ok) {
@@ -126,8 +147,8 @@ export function PackEditor({
     setSaveConflict(null);
     try {
       await onSave(candidate);
-      // Now, not in the effect: saving a new pack navigates away from this editor.
-      if (draftKey) clearStoredDraft(draftKey);
+      // A new pack navigates away. Existing pack drafts are updated by the effect.
+      if (isNew && draftKey) clearStoredDraft(draftKey);
       setSaved(JSON.stringify(candidate));
       if (isNew) setCreated(true);
       toast("Pack saved.", "info");
@@ -162,6 +183,7 @@ export function PackEditor({
   }
 
   async function attachPicture(clueId: string, file: File) {
+    if (editsLocked) return;
     const isLatest = startPictureAction(clueId);
     markUploading(clueId, true);
     try {
@@ -205,8 +227,17 @@ export function PackEditor({
   async function importFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
-    const result = parseQuestionPackJson(await file.text());
+    if (!file || editsLocked || importing) return;
+    setImporting(true);
+    let result;
+    try {
+      result = parseQuestionPackJson(await file.text());
+    } catch {
+      toast(`Couldn’t read ${file.name}. Try again.`);
+      return;
+    } finally {
+      setImporting(false);
+    }
     if (!result.ok) {
       setErrors([]);
       const first = result.errors[0];
@@ -270,6 +301,8 @@ export function PackEditor({
         <div className="ed-bar__status" role="status">
           {saving ? (
             <span className="tag">Saving…</span>
+          ) : uploading.size > 0 ? (
+            <span className="tag">Uploading picture…</span>
           ) : dirty ? (
             <span className="tag">Unsaved changes</span>
           ) : errors.length > 0 ? (
@@ -304,11 +337,13 @@ export function PackEditor({
             tabIndex={-1}
             onChange={importFile}
             aria-hidden="true"
+            disabled={editsLocked || importing}
           />
           <button
             type="button"
             className="btn btn--small"
             onClick={() => fileInput.current?.click()}
+            disabled={editsLocked || importing}
           >
             Import JSON
           </button>
@@ -320,15 +355,24 @@ export function PackEditor({
 
       <PackIndex pack={pack} errors={errors} />
 
-      {saveConflict ? (
+      {conflictMessage ? (
         <div className="banner ed-conflict" role="alert">
           <p>
-            <strong>{saveConflict}</strong> Your edits are still on this page. Export them so you
+            <strong>{conflictMessage}</strong> Your edits are still on this page. Export them so you
             don’t lose them.
           </p>
           <button type="button" className="btn btn--small" onClick={exportFile}>
             Export JSON
           </button>
+          {draftConflict ? (
+            <button
+              type="button"
+              className="btn btn--small"
+              onClick={() => setDiscardingDraft(true)}
+            >
+              Discard draft
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -363,452 +407,459 @@ export function PackEditor({
         </section>
       ) : null}
 
-      <section className="panel ed-section" aria-labelledby="ed-details">
-        <h2 id="ed-details" className="panel__title">
-          Details
-        </h2>
-        <div className="ed-grid">
-          <TextField
-            label="Title"
-            path="title"
-            value={pack.title}
-            error={err("title")}
-            onChange={(title) => setPack({ ...pack, title })}
-            placeholder="Friday Night Brain Melt"
-          />
-          <TextField
-            label="Description (optional)"
-            path="description"
-            value={pack.description ?? ""}
-            error={err("description")}
-            onChange={(description) => setPack({ ...pack, description })}
-            placeholder="What’s this pack about?"
-          />
-        </div>
-      </section>
+      <fieldset className="ed-fields" disabled={editsLocked}>
+        <section className="panel ed-section" aria-labelledby="ed-details">
+          <h2 id="ed-details" className="panel__title">
+            Details
+          </h2>
+          <div className="ed-grid">
+            <TextField
+              label="Title"
+              path="title"
+              value={pack.title}
+              error={err("title")}
+              onChange={(title) => setPack({ ...pack, title })}
+              placeholder="Friday Night Brain Melt"
+            />
+            <TextField
+              label="Description (optional)"
+              path="description"
+              value={pack.description ?? ""}
+              error={err("description")}
+              onChange={(description) => setPack({ ...pack, description })}
+              placeholder="What’s this pack about?"
+            />
+          </div>
+        </section>
 
-      <section className="panel ed-section" aria-labelledby="ed-scoring">
-        <div className="panel__title">
-          <h2 id="ed-scoring">Scoring</h2>
-          <button
-            type="button"
-            className="btn btn--small"
-            onClick={() =>
-              setPack({
-                ...pack,
-                scoring: {
-                  ...pack.scoring,
-                  rounds: [
-                    ...pack.scoring.rounds,
-                    blankRound(`Round ${pack.scoring.rounds.length + 1}`, 2),
-                  ],
-                },
-              })
-            }
-          >
-            Add scoring round
-          </button>
-        </div>
-        <p className="muted ed-help">
-          Points per difficulty tier. The default round scores round 1; round 2 uses the next one
-          (or doubles the default).
-        </p>
-        <div className="ed-table-wrap">
-          <table className="ed-table">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Default</th>
-                {TIERS.map((t) => (
-                  <th key={t} scope="col">
-                    Tier {t}
+        <section className="panel ed-section" aria-labelledby="ed-scoring">
+          <div className="panel__title">
+            <h2 id="ed-scoring">Scoring</h2>
+            <button
+              type="button"
+              className="btn btn--small"
+              onClick={() =>
+                setPack({
+                  ...pack,
+                  scoring: {
+                    ...pack.scoring,
+                    rounds: [
+                      ...pack.scoring.rounds,
+                      blankRound(`Round ${pack.scoring.rounds.length + 1}`, 2),
+                    ],
+                  },
+                })
+              }
+            >
+              Add scoring round
+            </button>
+          </div>
+          <p className="muted ed-help">
+            Points per difficulty tier. The default round scores round 1; round 2 uses the next one
+            (or doubles the default).
+          </p>
+          <div className="ed-table-wrap">
+            <table className="ed-table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Default</th>
+                  {TIERS.map((t) => (
+                    <th key={t} scope="col">
+                      Tier {t}
+                    </th>
+                  ))}
+                  <th scope="col">
+                    <span className="sr-only">Remove</span>
                   </th>
-                ))}
-                <th scope="col">
-                  <span className="sr-only">Remove</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {pack.scoring.rounds.map((round, r) => (
-                <tr key={round.id}>
-                  <td>
-                    <input
-                      id={fieldId(`scoring.rounds[${r}].title`)}
-                      className="input"
-                      aria-label={`Scoring round ${r + 1} name`}
-                      value={round.title}
-                      aria-invalid={err(`scoring.rounds[${r}].title`) ? true : undefined}
-                      onChange={(e) =>
-                        setPack({
-                          ...pack,
-                          scoring: {
-                            ...pack.scoring,
-                            rounds: replaceAt(pack.scoring.rounds, r, {
-                              ...round,
-                              title: e.target.value,
-                            }),
-                          },
-                        })
-                      }
-                    />
-                  </td>
-                  <td className="ed-center">
-                    <label>
+                </tr>
+              </thead>
+              <tbody>
+                {pack.scoring.rounds.map((round, r) => (
+                  <tr key={round.id}>
+                    <td>
                       <input
-                        type="radio"
-                        name="default-round"
-                        aria-label={`Use ${round.title || `round ${r + 1}`} as the default`}
-                        checked={pack.scoring.defaultRoundId === round.id}
-                        onChange={() =>
+                        id={fieldId(`scoring.rounds[${r}].title`)}
+                        className="input"
+                        aria-label={`Scoring round ${r + 1} name`}
+                        value={round.title}
+                        aria-invalid={err(`scoring.rounds[${r}].title`) ? true : undefined}
+                        onChange={(e) =>
                           setPack({
                             ...pack,
-                            scoring: { ...pack.scoring, defaultRoundId: round.id },
+                            scoring: {
+                              ...pack.scoring,
+                              rounds: replaceAt(pack.scoring.rounds, r, {
+                                ...round,
+                                title: e.target.value,
+                              }),
+                            },
                           })
                         }
                       />
-                    </label>
-                  </td>
-                  {TIERS.map((t) => {
-                    const path = `scoring.rounds[${r}].pointsByTier.${t}`;
-                    return (
-                      <td key={t}>
+                    </td>
+                    <td className="ed-center">
+                      <label>
                         <input
-                          id={fieldId(path)}
-                          className="input num ed-points"
-                          inputMode="numeric"
-                          aria-label={`${round.title || `Round ${r + 1}`}, tier ${t} points`}
-                          aria-invalid={err(path) ? true : undefined}
-                          value={String(round.pointsByTier[t] ?? "")}
-                          onChange={(e) => {
-                            const n = Number(e.target.value.replace(/[^0-9]/g, ""));
+                          type="radio"
+                          name="default-round"
+                          aria-label={`Use ${round.title || `round ${r + 1}`} as the default`}
+                          checked={pack.scoring.defaultRoundId === round.id}
+                          onChange={() =>
                             setPack({
                               ...pack,
-                              scoring: {
-                                ...pack.scoring,
-                                rounds: replaceAt(pack.scoring.rounds, r, {
-                                  ...round,
-                                  pointsByTier: { ...round.pointsByTier, [t]: n },
-                                }),
-                              },
-                            });
-                          }}
+                              scoring: { ...pack.scoring, defaultRoundId: round.id },
+                            })
+                          }
                         />
-                      </td>
-                    );
-                  })}
-                  <td>
+                      </label>
+                    </td>
+                    {TIERS.map((t) => {
+                      const path = `scoring.rounds[${r}].pointsByTier.${t}`;
+                      return (
+                        <td key={t}>
+                          <input
+                            id={fieldId(path)}
+                            className="input num ed-points"
+                            inputMode="numeric"
+                            aria-label={`${round.title || `Round ${r + 1}`}, tier ${t} points`}
+                            aria-invalid={err(path) ? true : undefined}
+                            value={String(round.pointsByTier[t] ?? "")}
+                            onChange={(e) => {
+                              const n = Number(e.target.value.replace(/[^0-9]/g, ""));
+                              setPack({
+                                ...pack,
+                                scoring: {
+                                  ...pack.scoring,
+                                  rounds: replaceAt(pack.scoring.rounds, r, {
+                                    ...round,
+                                    pointsByTier: { ...round.pointsByTier, [t]: n },
+                                  }),
+                                },
+                              });
+                            }}
+                          />
+                        </td>
+                      );
+                    })}
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn--small btn--quiet"
+                        disabled={pack.scoring.rounds.length <= 1}
+                        aria-label={`Remove scoring round ${round.title || r + 1}`}
+                        onClick={() => {
+                          const rounds = removeAt(pack.scoring.rounds, r);
+                          const defaultRoundId =
+                            pack.scoring.defaultRoundId === round.id
+                              ? rounds[0].id
+                              : pack.scoring.defaultRoundId;
+                          setPack({
+                            ...pack,
+                            scoring: { ...pack.scoring, rounds, defaultRoundId },
+                          });
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="ed-cats" aria-labelledby="ed-categories">
+          <div className="panel__title">
+            <h2 id="ed-categories">Categories ({pack.categories.length})</h2>
+            <span className="muted">
+              {pack.categories.length} × {cluesPerCategory} board
+            </span>
+          </div>
+          <p className="muted ed-help">
+            A game uses up to 6 categories per round. Give every category the same number of clues
+            {uneven ? <strong className="ed-warn"> (they differ right now)</strong> : null}. Each
+            category also needs a final-round clue.
+          </p>
+
+          {pack.categories.map((category, c) => {
+            const name = category.title.trim() || `Category ${c + 1}`;
+            const final = finalClueOf(category);
+            return (
+              <article
+                key={category.id}
+                className="panel ed-cat"
+                aria-labelledby={`cat-${category.id}`}
+              >
+                <header className="ed-cat__head">
+                  <h3 id={`cat-${category.id}`} className="ed-cat__num">
+                    <span className="sr-only">{name}, </span>Category {c + 1}
+                  </h3>
+                  <div className="ed-cat__title">
+                    <TextField
+                      label="Category title"
+                      path={`categories[${c}].title`}
+                      value={category.title}
+                      error={err(`categories[${c}].title`)}
+                      onChange={(title) =>
+                        setPack(updateCategory(pack, c, (cat) => ({ ...cat, title })))
+                      }
+                      placeholder="Internet Lore"
+                    />
+                  </div>
+                  <div className="row ed-cat__tools">
                     <button
                       type="button"
-                      className="btn btn--small btn--quiet"
-                      disabled={pack.scoring.rounds.length <= 1}
-                      aria-label={`Remove scoring round ${round.title || r + 1}`}
-                      onClick={() => {
-                        const rounds = removeAt(pack.scoring.rounds, r);
-                        const defaultRoundId =
-                          pack.scoring.defaultRoundId === round.id
-                            ? rounds[0].id
-                            : pack.scoring.defaultRoundId;
-                        setPack({ ...pack, scoring: { ...pack.scoring, rounds, defaultRoundId } });
-                      }}
+                      className="btn btn--small ed-tool"
+                      disabled={c === 0}
+                      aria-label={`Move ${name} up`}
+                      onClick={() =>
+                        setPack({ ...pack, categories: move(pack.categories, c, c - 1) })
+                      }
+                    >
+                      <Icon name="up" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--small ed-tool"
+                      disabled={c === pack.categories.length - 1}
+                      aria-label={`Move ${name} down`}
+                      onClick={() =>
+                        setPack({ ...pack, categories: move(pack.categories, c, c + 1) })
+                      }
+                    >
+                      <Icon name="down" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--small"
+                      disabled={pack.categories.length <= 1}
+                      aria-label={`Remove ${name}`}
+                      onClick={() => setRemovingCategory(c)}
                     >
                       Remove
                     </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                  </div>
+                </header>
 
-      <section className="ed-cats" aria-labelledby="ed-categories">
-        <div className="panel__title">
-          <h2 id="ed-categories">Categories ({pack.categories.length})</h2>
-          <span className="muted">
-            {pack.categories.length} × {cluesPerCategory} board
-          </span>
-        </div>
-        <p className="muted ed-help">
-          A game uses up to 6 categories per round. Give every category the same number of clues
-          {uneven ? <strong className="ed-warn"> (they differ right now)</strong> : null}. Each
-          category also needs a final-round clue.
-        </p>
+                {err(`categories[${c}].clues`) ? (
+                  <p id={fieldId(`categories[${c}].clues`)} className="field__error" tabIndex={-1}>
+                    {err(`categories[${c}].clues`)}
+                  </p>
+                ) : null}
 
-        {pack.categories.map((category, c) => {
-          const name = category.title.trim() || `Category ${c + 1}`;
-          const final = finalClueOf(category);
-          return (
-            <article
-              key={category.id}
-              className="panel ed-cat"
-              aria-labelledby={`cat-${category.id}`}
-            >
-              <header className="ed-cat__head">
-                <h3 id={`cat-${category.id}`} className="ed-cat__num">
-                  <span className="sr-only">{name}, </span>Category {c + 1}
-                </h3>
-                <div className="ed-cat__title">
-                  <TextField
-                    label="Category title"
-                    path={`categories[${c}].title`}
-                    value={category.title}
-                    error={err(`categories[${c}].title`)}
-                    onChange={(title) =>
-                      setPack(updateCategory(pack, c, (cat) => ({ ...cat, title })))
-                    }
-                    placeholder="Internet Lore"
-                  />
-                </div>
-                <div className="row ed-cat__tools">
-                  <button
-                    type="button"
-                    className="btn btn--small ed-tool"
-                    disabled={c === 0}
-                    aria-label={`Move ${name} up`}
-                    onClick={() =>
-                      setPack({ ...pack, categories: move(pack.categories, c, c - 1) })
-                    }
-                  >
-                    <Icon name="up" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--small ed-tool"
-                    disabled={c === pack.categories.length - 1}
-                    aria-label={`Move ${name} down`}
-                    onClick={() =>
-                      setPack({ ...pack, categories: move(pack.categories, c, c + 1) })
-                    }
-                  >
-                    <Icon name="down" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn--small"
-                    disabled={pack.categories.length <= 1}
-                    aria-label={`Remove ${name}`}
-                    onClick={() => setRemovingCategory(c)}
-                  >
-                    Remove
-                  </button>
-                </div>
-              </header>
-
-              {err(`categories[${c}].clues`) ? (
-                <p id={fieldId(`categories[${c}].clues`)} className="field__error" tabIndex={-1}>
-                  {err(`categories[${c}].clues`)}
-                </p>
-              ) : null}
-
-              <ol className="ed-clues">
-                {category.clues.map((clue, k) => {
-                  const base = `categories[${c}].clues[${k}]`;
-                  const value = defaultRound?.pointsByTier[clue.tier];
-                  return (
-                    <li key={clue.id} className="ed-clue" {...pictureTarget(clue.id)}>
-                      <div className="field ed-clue__tier">
-                        <label className="field__label" htmlFor={fieldId(`${base}.tier`)}>
-                          Tier
-                        </label>
-                        <select
-                          id={fieldId(`${base}.tier`)}
-                          className="input"
-                          value={clue.tier}
-                          aria-invalid={err(`${base}.tier`) ? true : undefined}
-                          onChange={(e) =>
-                            setPack(
-                              updateClue(pack, c, k, {
-                                tier: Number(e.target.value) as DifficultyTier,
-                              }),
-                            )
-                          }
-                        >
-                          {TIERS.map((t) => (
-                            <option key={t} value={t}>
-                              {t}
-                            </option>
-                          ))}
-                        </select>
-                        <span className="field__hint num">
-                          {value ? `${formatScore(value)} pts` : ""}
-                        </span>
-                      </div>
-                      <TextField
-                        multiline
-                        label={`Clue ${k + 1}`}
-                        path={`${base}.prompt`}
-                        value={clue.prompt}
-                        error={err(`${base}.prompt`)}
-                        onChange={(prompt) => setPack(updateClue(pack, c, k, { prompt }))}
-                        placeholder="The clue the host reads out"
-                      />
-                      <TextField
-                        label="Answer"
-                        path={`${base}.answer`}
-                        value={clue.answer}
-                        error={err(`${base}.answer`)}
-                        onChange={(answer) => setPack(updateClue(pack, c, k, { answer }))}
-                        placeholder="What is…?"
-                      />
-                      <div
-                        className="ed-clue__tools"
-                        role="group"
-                        aria-label={`Clue ${k + 1} tools`}
-                      >
-                        <button
-                          type="button"
-                          className="btn btn--small ed-tool"
-                          disabled={k === 0}
-                          aria-label={`Move clue ${k + 1} up`}
-                          onClick={() =>
-                            setPack(
-                              updateCategory(pack, c, (cat) => ({
-                                ...cat,
-                                clues: move(cat.clues, k, k - 1),
-                              })),
-                            )
-                          }
-                        >
-                          <Icon name="up" />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--small ed-tool"
-                          disabled={k === category.clues.length - 1}
-                          aria-label={`Move clue ${k + 1} down`}
-                          onClick={() =>
-                            setPack(
-                              updateCategory(pack, c, (cat) => ({
-                                ...cat,
-                                clues: move(cat.clues, k, k + 1),
-                              })),
-                            )
-                          }
-                        >
-                          <Icon name="down" />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--small ed-tool"
-                          disabled={category.clues.length <= 1}
-                          aria-label={`Remove clue ${k + 1}`}
-                          onClick={() =>
-                            setPack(
-                              updateCategory(pack, c, (cat) => ({
-                                ...cat,
-                                clues: removeAt(cat.clues, k),
-                              })),
-                            )
-                          }
-                        >
-                          <Icon name="cross" />
-                        </button>
-                      </div>
-                      <PictureField
-                        cluePath={base}
-                        clueName={`clue ${k + 1}`}
-                        picture={clue.picture}
-                        uploading={uploading.has(clue.id)}
-                        error={err(`${base}.picture`)}
-                        onFile={(file) => void attachPicture(clue.id, file)}
-                        onRemove={() => removePicture(clue.id)}
-                        description={
-                          clue.picture ? (
-                            <TextField
-                              label="Picture description"
-                              path={`${base}.picture.alt`}
-                              value={clue.picture.alt}
-                              error={err(`${base}.picture.alt`)}
-                              onChange={(alt) =>
-                                setPack(withPicture(pack, clue.id, (old) => old && { ...old, alt }))
-                              }
-                              placeholder="What’s in it, without giving away the answer"
-                            />
-                          ) : null
-                        }
-                      />
-                    </li>
-                  );
-                })}
-              </ol>
-              <button
-                type="button"
-                className="btn btn--small ed-add"
-                onClick={() =>
-                  setPack(
-                    updateCategory(pack, c, (cat) => ({
-                      ...cat,
-                      clues: [...cat.clues, blankClue(TIERS[Math.min(cat.clues.length, 4)])],
-                    })),
-                  )
-                }
-              >
-                <Icon name="plus" /> Add clue
-              </button>
-
-              <div className="ed-final" {...pictureTarget(final.id)}>
-                <h4>Final-round clue</h4>
-                <div className="ed-grid">
-                  <TextField
-                    multiline
-                    label="Final clue"
-                    path={`${finalCluePath(c)}.prompt`}
-                    value={final.prompt}
-                    error={err(`${finalCluePath(c)}.prompt`)}
-                    onChange={(prompt) => setPack(updateFinal(pack, c, { prompt }))}
-                    placeholder="Used if this category’s final clue is picked"
-                  />
-                  <TextField
-                    label="Final answer"
-                    path={`${finalCluePath(c)}.answer`}
-                    value={final.answer}
-                    error={err(`${finalCluePath(c)}.answer`)}
-                    onChange={(answer) => setPack(updateFinal(pack, c, { answer }))}
-                    placeholder="What is…?"
-                  />
-                  <PictureField
-                    cluePath={finalCluePath(c)}
-                    clueName="the final clue"
-                    picture={final.picture}
-                    uploading={uploading.has(final.id)}
-                    error={err(`${finalCluePath(c)}.picture`)}
-                    onFile={(file) => void attachPicture(final.id, file)}
-                    onRemove={() => removePicture(final.id)}
-                    description={
-                      final.picture ? (
+                <ol className="ed-clues">
+                  {category.clues.map((clue, k) => {
+                    const base = `categories[${c}].clues[${k}]`;
+                    const value = defaultRound?.pointsByTier[clue.tier];
+                    return (
+                      <li key={clue.id} className="ed-clue" {...pictureTarget(clue.id)}>
+                        <div className="field ed-clue__tier">
+                          <label className="field__label" htmlFor={fieldId(`${base}.tier`)}>
+                            Tier
+                          </label>
+                          <select
+                            id={fieldId(`${base}.tier`)}
+                            className="input"
+                            value={clue.tier}
+                            aria-invalid={err(`${base}.tier`) ? true : undefined}
+                            onChange={(e) =>
+                              setPack(
+                                updateClue(pack, c, k, {
+                                  tier: Number(e.target.value) as DifficultyTier,
+                                }),
+                              )
+                            }
+                          >
+                            {TIERS.map((t) => (
+                              <option key={t} value={t}>
+                                {t}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="field__hint num">
+                            {value ? `${formatScore(value)} pts` : ""}
+                          </span>
+                        </div>
                         <TextField
-                          label="Picture description"
-                          path={`${finalCluePath(c)}.picture.alt`}
-                          value={final.picture.alt}
-                          error={err(`${finalCluePath(c)}.picture.alt`)}
-                          onChange={(alt) =>
-                            setPack(withPicture(pack, final.id, (old) => old && { ...old, alt }))
-                          }
-                          placeholder="What’s in it, without giving away the answer"
+                          multiline
+                          label={`Clue ${k + 1}`}
+                          path={`${base}.prompt`}
+                          value={clue.prompt}
+                          error={err(`${base}.prompt`)}
+                          onChange={(prompt) => setPack(updateClue(pack, c, k, { prompt }))}
+                          placeholder="The clue the host reads out"
                         />
-                      ) : null
-                    }
-                  />
-                </div>
-              </div>
-            </article>
-          );
-        })}
+                        <TextField
+                          label="Answer"
+                          path={`${base}.answer`}
+                          value={clue.answer}
+                          error={err(`${base}.answer`)}
+                          onChange={(answer) => setPack(updateClue(pack, c, k, { answer }))}
+                          placeholder="What is…?"
+                        />
+                        <div
+                          className="ed-clue__tools"
+                          role="group"
+                          aria-label={`Clue ${k + 1} tools`}
+                        >
+                          <button
+                            type="button"
+                            className="btn btn--small ed-tool"
+                            disabled={k === 0}
+                            aria-label={`Move clue ${k + 1} up`}
+                            onClick={() =>
+                              setPack(
+                                updateCategory(pack, c, (cat) => ({
+                                  ...cat,
+                                  clues: move(cat.clues, k, k - 1),
+                                })),
+                              )
+                            }
+                          >
+                            <Icon name="up" />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--small ed-tool"
+                            disabled={k === category.clues.length - 1}
+                            aria-label={`Move clue ${k + 1} down`}
+                            onClick={() =>
+                              setPack(
+                                updateCategory(pack, c, (cat) => ({
+                                  ...cat,
+                                  clues: move(cat.clues, k, k + 1),
+                                })),
+                              )
+                            }
+                          >
+                            <Icon name="down" />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--small ed-tool"
+                            disabled={category.clues.length <= 1}
+                            aria-label={`Remove clue ${k + 1}`}
+                            onClick={() =>
+                              setPack(
+                                updateCategory(pack, c, (cat) => ({
+                                  ...cat,
+                                  clues: removeAt(cat.clues, k),
+                                })),
+                              )
+                            }
+                          >
+                            <Icon name="cross" />
+                          </button>
+                        </div>
+                        <PictureField
+                          cluePath={base}
+                          clueName={`clue ${k + 1}`}
+                          picture={clue.picture}
+                          uploading={uploading.has(clue.id)}
+                          error={err(`${base}.picture`)}
+                          onFile={(file) => void attachPicture(clue.id, file)}
+                          onRemove={() => removePicture(clue.id)}
+                          description={
+                            clue.picture ? (
+                              <TextField
+                                label="Picture description"
+                                path={`${base}.picture.alt`}
+                                value={clue.picture.alt}
+                                error={err(`${base}.picture.alt`)}
+                                onChange={(alt) =>
+                                  setPack(
+                                    withPicture(pack, clue.id, (old) => old && { ...old, alt }),
+                                  )
+                                }
+                                placeholder="What’s in it, without giving away the answer"
+                              />
+                            ) : null
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                </ol>
+                <button
+                  type="button"
+                  className="btn btn--small ed-add"
+                  onClick={() =>
+                    setPack(
+                      updateCategory(pack, c, (cat) => ({
+                        ...cat,
+                        clues: [...cat.clues, blankClue(TIERS[Math.min(cat.clues.length, 4)])],
+                      })),
+                    )
+                  }
+                >
+                  <Icon name="plus" /> Add clue
+                </button>
 
-        <button
-          type="button"
-          className="btn btn--big ed-add-cat"
-          onClick={() =>
-            setPack({
-              ...pack,
-              categories: [...pack.categories, blankCategory(cluesPerCategory || 5)],
-            })
-          }
-        >
-          <Icon name="plus" /> Add category
-        </button>
-      </section>
+                <div className="ed-final" {...pictureTarget(final.id)}>
+                  <h4>Final-round clue</h4>
+                  <div className="ed-grid">
+                    <TextField
+                      multiline
+                      label="Final clue"
+                      path={`${finalCluePath(c)}.prompt`}
+                      value={final.prompt}
+                      error={err(`${finalCluePath(c)}.prompt`)}
+                      onChange={(prompt) => setPack(updateFinal(pack, c, { prompt }))}
+                      placeholder="Used if this category’s final clue is picked"
+                    />
+                    <TextField
+                      label="Final answer"
+                      path={`${finalCluePath(c)}.answer`}
+                      value={final.answer}
+                      error={err(`${finalCluePath(c)}.answer`)}
+                      onChange={(answer) => setPack(updateFinal(pack, c, { answer }))}
+                      placeholder="What is…?"
+                    />
+                    <PictureField
+                      cluePath={finalCluePath(c)}
+                      clueName="the final clue"
+                      picture={final.picture}
+                      uploading={uploading.has(final.id)}
+                      error={err(`${finalCluePath(c)}.picture`)}
+                      onFile={(file) => void attachPicture(final.id, file)}
+                      onRemove={() => removePicture(final.id)}
+                      description={
+                        final.picture ? (
+                          <TextField
+                            label="Picture description"
+                            path={`${finalCluePath(c)}.picture.alt`}
+                            value={final.picture.alt}
+                            error={err(`${finalCluePath(c)}.picture.alt`)}
+                            onChange={(alt) =>
+                              setPack(withPicture(pack, final.id, (old) => old && { ...old, alt }))
+                            }
+                            placeholder="What’s in it, without giving away the answer"
+                          />
+                        ) : null
+                      }
+                    />
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
+          <button
+            type="button"
+            className="btn btn--big ed-add-cat"
+            onClick={() =>
+              setPack({
+                ...pack,
+                categories: [...pack.categories, blankCategory(cluesPerCategory || 5)],
+              })
+            }
+          >
+            <Icon name="plus" /> Add category
+          </button>
+        </section>
+      </fieldset>
 
       <div className="ed-foot">
         <button
@@ -822,6 +873,22 @@ export function PackEditor({
         </button>
       </div>
 
+      <ConfirmDialog
+        open={discardingDraft}
+        title="Discard your unsaved draft?"
+        description="This will remove your edits and reopen the saved pack."
+        confirmLabel="Discard draft"
+        cancelLabel="Keep editing"
+        onCancel={() => setDiscardingDraft(false)}
+        onConfirm={() => {
+          latestPictureAction.current.clear();
+          setUploading(new Set());
+          setPack(initial);
+          setErrors([]);
+          setDraftConflict(null);
+          setDiscardingDraft(false);
+        }}
+      />
       <ConfirmDialog
         open={removingCategory !== null}
         title={`Remove ${removingCategory !== null ? pack.categories[removingCategory]?.title.trim() || `category ${removingCategory + 1}` : "category"}?`}
@@ -875,7 +942,11 @@ export function PackEditor({
               className="btn btn--primary"
               autoFocus
               onClick={() => {
-                if (storedDraft) setPack(storedDraft);
+                if (!storedDraft) return;
+                setPack(storedDraft.pack);
+                if (savedUpdatedAt !== null && storedDraft.baseUpdatedAt !== savedUpdatedAt) {
+                  setDraftConflict({ baseUpdatedAt: storedDraft.baseUpdatedAt });
+                }
                 setStoredDraft(null);
               }}
             >
