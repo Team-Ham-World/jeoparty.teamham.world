@@ -1,508 +1,809 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-08T01:56:12.244Z",
+  "generatedAt": "2026-12-24T23:26:38.000Z",
   "title": "Design System: HAM Quiz",
   "extensions": {
     "colorMeta": {
+      "dark": {
+        "role": "neutral",
+        "displayName": "Room Ink",
+        "canonical": "oklch(17.9% 0.015 298.0)",
+        "tonalRamp": [
+          "oklch(15% 0.005 298)",
+          "oklch(26% 0.009 298)",
+          "oklch(38% 0.013 298)",
+          "oklch(49% 0.015 298)",
+          "oklch(61% 0.015 298)",
+          "oklch(72% 0.014 298)",
+          "oklch(84% 0.009 298)",
+          "oklch(95% 0.004 298)"
+        ]
+      },
+      "raise": {
+        "role": "neutral",
+        "displayName": "Raised Ink",
+        "canonical": "oklch(23.1% 0.021 297.2)",
+        "tonalRamp": [
+          "oklch(15% 0.007 297)",
+          "oklch(26% 0.013 297)",
+          "oklch(38% 0.019 297)",
+          "oklch(49% 0.021 297)",
+          "oklch(61% 0.021 297)",
+          "oklch(72% 0.020 297)",
+          "oklch(84% 0.013 297)",
+          "oklch(95% 0.005 297)"
+        ]
+      },
+      "lift": {
+        "role": "neutral",
+        "displayName": "Lifted Ink",
+        "canonical": "oklch(27.9% 0.024 298.9)",
+        "tonalRamp": [
+          "oklch(15% 0.008 299)",
+          "oklch(26% 0.015 299)",
+          "oklch(38% 0.022 299)",
+          "oklch(49% 0.024 299)",
+          "oklch(61% 0.024 299)",
+          "oklch(72% 0.023 299)",
+          "oklch(84% 0.015 299)",
+          "oklch(95% 0.006 299)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(34.2% 0.032 297.4)",
+        "tonalRamp": [
+          "oklch(15% 0.011 297)",
+          "oklch(26% 0.019 297)",
+          "oklch(38% 0.029 297)",
+          "oklch(49% 0.032 297)",
+          "oklch(61% 0.032 297)",
+          "oklch(72% 0.030 297)",
+          "oklch(84% 0.019 297)",
+          "oklch(95% 0.008 297)"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Edge",
+        "canonical": "oklch(60.6% 0.043 296.6)",
+        "tonalRamp": [
+          "oklch(15% 0.015 297)",
+          "oklch(26% 0.026 297)",
+          "oklch(38% 0.038 297)",
+          "oklch(49% 0.043 297)",
+          "oklch(61% 0.043 297)",
+          "oklch(72% 0.041 297)",
+          "oklch(84% 0.026 297)",
+          "oklch(95% 0.011 297)"
+        ]
+      },
       "paper": {
         "role": "neutral",
         "displayName": "Paper",
-        "canonical": "oklch(95.9% 0.017 88)",
+        "canonical": "oklch(97.5% 0.013 295.3)",
         "tonalRamp": [
-          "oklch(15% 0.004 88)",
-          "oklch(26% 0.008 88)",
-          "oklch(38% 0.015 88)",
-          "oklch(49% 0.017 88)",
-          "oklch(61% 0.017 88)",
-          "oklch(72% 0.015 88)",
-          "oklch(84% 0.008 88)",
-          "oklch(95% 0.004 88)"
+          "oklch(15% 0.005 295)",
+          "oklch(26% 0.008 295)",
+          "oklch(38% 0.012 295)",
+          "oklch(49% 0.013 295)",
+          "oklch(61% 0.013 295)",
+          "oklch(72% 0.013 295)",
+          "oklch(84% 0.008 295)",
+          "oklch(95% 0.003 295)"
         ]
       },
-      "surface": {
+      "press": {
         "role": "neutral",
-        "displayName": "Surface",
-        "canonical": "oklch(99.4% 0.009 94)",
+        "displayName": "Pressed Paper",
+        "canonical": "oklch(91.4% 0.030 296.2)",
         "tonalRamp": [
-          "oklch(15% 0.002 94)",
-          "oklch(26% 0.004 94)",
-          "oklch(38% 0.009 94)",
-          "oklch(49% 0.009 94)",
-          "oklch(61% 0.009 94)",
-          "oklch(72% 0.009 94)",
-          "oklch(84% 0.004 94)",
-          "oklch(95% 0.002 94)"
+          "oklch(15% 0.011 296)",
+          "oklch(26% 0.018 296)",
+          "oklch(38% 0.027 296)",
+          "oklch(49% 0.030 296)",
+          "oklch(61% 0.030 296)",
+          "oklch(72% 0.029 296)",
+          "oklch(84% 0.018 296)",
+          "oklch(95% 0.008 296)"
         ]
       },
-      "ink": {
+      "dim": {
         "role": "neutral",
-        "displayName": "Ink",
-        "canonical": "oklch(21.9% 0.007 78)",
+        "displayName": "Dim",
+        "canonical": "oklch(78.0% 0.036 296.6)",
         "tonalRamp": [
-          "oklch(15% 0.002 78)",
-          "oklch(26% 0.003 78)",
-          "oklch(38% 0.006 78)",
-          "oklch(49% 0.007 78)",
-          "oklch(61% 0.007 78)",
-          "oklch(72% 0.006 78)",
-          "oklch(84% 0.003 78)",
-          "oklch(95% 0.002 78)"
+          "oklch(15% 0.012 297)",
+          "oklch(26% 0.021 297)",
+          "oklch(38% 0.032 297)",
+          "oklch(49% 0.036 297)",
+          "oklch(61% 0.036 297)",
+          "oklch(72% 0.034 297)",
+          "oklch(84% 0.021 297)",
+          "oklch(95% 0.009 297)"
         ]
       },
-      "muted": {
+      "paper-dim": {
         "role": "neutral",
-        "displayName": "Muted Ink",
-        "canonical": "oklch(45.5% 0.023 88)",
+        "displayName": "Paper Dim",
+        "canonical": "oklch(46.5% 0.041 295.8)",
         "tonalRamp": [
-          "oklch(15% 0.006 88)",
-          "oklch(26% 0.011 88)",
-          "oklch(38% 0.021 88)",
-          "oklch(49% 0.023 88)",
-          "oklch(61% 0.023 88)",
-          "oklch(72% 0.021 88)",
-          "oklch(84% 0.011 88)",
-          "oklch(95% 0.006 88)"
+          "oklch(15% 0.014 296)",
+          "oklch(26% 0.024 296)",
+          "oklch(38% 0.037 296)",
+          "oklch(49% 0.041 296)",
+          "oklch(61% 0.041 296)",
+          "oklch(72% 0.039 296)",
+          "oklch(84% 0.024 296)",
+          "oklch(95% 0.010 296)"
         ]
       },
-      "red": {
-        "role": "tertiary",
-        "displayName": "Marker Red (decorative only)",
-        "canonical": "oklch(58.3% 0.202 30)",
+      "alert": {
+        "role": "alert",
+        "displayName": "Salmon Alert",
+        "canonical": "oklch(78.8% 0.124 32.1)",
         "tonalRamp": [
-          "oklch(15% 0.050 30)",
-          "oklch(26% 0.092 30)",
-          "oklch(38% 0.185 30)",
-          "oklch(49% 0.202 30)",
-          "oklch(61% 0.202 30)",
-          "oklch(72% 0.185 30)",
-          "oklch(84% 0.092 30)",
-          "oklch(95% 0.050 30)"
+          "oklch(15% 0.043 32)",
+          "oklch(26% 0.074 32)",
+          "oklch(38% 0.112 32)",
+          "oklch(49% 0.124 32)",
+          "oklch(61% 0.124 32)",
+          "oklch(72% 0.118 32)",
+          "oklch(84% 0.074 32)",
+          "oklch(95% 0.025 32)"
         ]
       },
-      "blue": {
-        "role": "primary",
-        "displayName": "Press Blue",
-        "canonical": "oklch(48.8% 0.217 264)",
+      "paper-alert": {
+        "role": "alert",
+        "displayName": "Paper Alert",
+        "canonical": "oklch(50.0% 0.182 29.5)",
         "tonalRamp": [
-          "oklch(15% 0.054 264)",
-          "oklch(26% 0.099 264)",
-          "oklch(38% 0.199 264)",
-          "oklch(49% 0.217 264)",
-          "oklch(61% 0.217 264)",
-          "oklch(72% 0.199 264)",
-          "oklch(84% 0.099 264)",
-          "oklch(95% 0.054 264)"
+          "oklch(15% 0.064 30)",
+          "oklch(26% 0.109 30)",
+          "oklch(38% 0.156 30)",
+          "oklch(49% 0.182 30)",
+          "oklch(61% 0.182 30)",
+          "oklch(72% 0.173 30)",
+          "oklch(84% 0.087 30)",
+          "oklch(95% 0.024 30)"
         ]
       },
-      "blue-tint": {
-        "role": "primary",
-        "displayName": "Press Tint",
-        "canonical": "oklch(92.2% 0.031 268)",
+      "seat-1": {
+        "role": "seat 1",
+        "displayName": "Marigold",
+        "canonical": "oklch(84.1% 0.167 83.1)",
         "tonalRamp": [
-          "oklch(15% 0.008 268)",
-          "oklch(26% 0.014 268)",
-          "oklch(38% 0.029 268)",
-          "oklch(49% 0.031 268)",
-          "oklch(61% 0.031 268)",
-          "oklch(72% 0.029 268)",
-          "oklch(84% 0.014 268)",
-          "oklch(95% 0.008 268)"
+          "oklch(15% 0.037 83)",
+          "oklch(26% 0.054 83)",
+          "oklch(38% 0.079 83)",
+          "oklch(49% 0.101 83)",
+          "oklch(61% 0.125 83)",
+          "oklch(72% 0.147 83)",
+          "oklch(84% 0.100 83)",
+          "oklch(95% 0.042 83)"
         ]
       },
-      "good": {
-        "role": "secondary",
-        "displayName": "Correct Green",
-        "canonical": "oklch(46.9% 0.108 152)",
+      "seat-1-ink": {
+        "role": "seat 1",
+        "displayName": "Marigold Ink",
+        "canonical": "oklch(22.3% 0.049 67.6)",
         "tonalRamp": [
-          "oklch(15% 0.027 152)",
-          "oklch(26% 0.049 152)",
-          "oklch(38% 0.099 152)",
-          "oklch(49% 0.108 152)",
-          "oklch(61% 0.108 152)",
-          "oklch(72% 0.099 152)",
-          "oklch(84% 0.049 152)",
-          "oklch(95% 0.027 152)"
+          "oklch(15% 0.017 68)",
+          "oklch(26% 0.029 68)",
+          "oklch(38% 0.044 68)",
+          "oklch(49% 0.049 68)",
+          "oklch(61% 0.049 68)",
+          "oklch(72% 0.047 68)",
+          "oklch(84% 0.029 68)",
+          "oklch(95% 0.012 68)"
         ]
       },
-      "good-tint": {
-        "role": "secondary",
-        "displayName": "Correct Tint",
-        "canonical": "oklch(93.3% 0.035 140)",
+      "seat-1-well": {
+        "role": "seat 1",
+        "displayName": "Marigold Well",
+        "canonical": "oklch(75.4% 0.150 82.0)",
         "tonalRamp": [
-          "oklch(15% 0.009 140)",
-          "oklch(26% 0.016 140)",
-          "oklch(38% 0.032 140)",
-          "oklch(49% 0.035 140)",
-          "oklch(61% 0.035 140)",
-          "oklch(72% 0.032 140)",
-          "oklch(84% 0.016 140)",
-          "oklch(95% 0.009 140)"
+          "oklch(15% 0.037 82)",
+          "oklch(26% 0.054 82)",
+          "oklch(38% 0.079 82)",
+          "oklch(49% 0.100 82)",
+          "oklch(61% 0.124 82)",
+          "oklch(72% 0.143 82)",
+          "oklch(84% 0.090 82)",
+          "oklch(95% 0.038 82)"
         ]
       },
-      "bad": {
-        "role": "secondary",
-        "displayName": "Incorrect Rust",
-        "canonical": "oklch(47.4% 0.163 30)",
+      "seat-1-soft": {
+        "role": "seat 1",
+        "displayName": "Marigold Soft",
+        "canonical": "oklch(35.8% 0.074 75.0)",
         "tonalRamp": [
-          "oklch(15% 0.041 30)",
-          "oklch(26% 0.075 30)",
-          "oklch(38% 0.149 30)",
-          "oklch(49% 0.163 30)",
-          "oklch(61% 0.163 30)",
-          "oklch(72% 0.149 30)",
-          "oklch(84% 0.075 30)",
-          "oklch(95% 0.041 30)"
+          "oklch(15% 0.026 75)",
+          "oklch(26% 0.045 75)",
+          "oklch(38% 0.067 75)",
+          "oklch(49% 0.074 75)",
+          "oklch(61% 0.074 75)",
+          "oklch(72% 0.070 75)",
+          "oklch(84% 0.045 75)",
+          "oklch(95% 0.019 75)"
         ]
       },
-      "bad-tint": {
-        "role": "secondary",
-        "displayName": "Incorrect Tint",
-        "canonical": "oklch(91.6% 0.033 34)",
+      "seat-1-low": {
+        "role": "seat 1",
+        "displayName": "Marigold Low",
+        "canonical": "oklch(43.0% 0.056 77.7)",
         "tonalRamp": [
-          "oklch(15% 0.008 34)",
-          "oklch(26% 0.015 34)",
-          "oklch(38% 0.030 34)",
-          "oklch(49% 0.033 34)",
-          "oklch(61% 0.033 34)",
-          "oklch(72% 0.030 34)",
-          "oklch(84% 0.015 34)",
-          "oklch(95% 0.008 34)"
+          "oklch(15% 0.020 78)",
+          "oklch(26% 0.034 78)",
+          "oklch(38% 0.050 78)",
+          "oklch(49% 0.056 78)",
+          "oklch(61% 0.056 78)",
+          "oklch(72% 0.053 78)",
+          "oklch(84% 0.034 78)",
+          "oklch(95% 0.014 78)"
         ]
       },
-      "hot": {
-        "role": "tertiary",
-        "displayName": "Ham Pink",
-        "canonical": "oklch(80.6% 0.094 4)",
+      "seat-2": {
+        "role": "seat 2",
+        "displayName": "Indigo",
+        "canonical": "oklch(49.6% 0.284 270.8)",
         "tonalRamp": [
-          "oklch(15% 0.024 4)",
-          "oklch(26% 0.043 4)",
-          "oklch(38% 0.086 4)",
-          "oklch(49% 0.094 4)",
-          "oklch(61% 0.094 4)",
-          "oklch(72% 0.086 4)",
-          "oklch(84% 0.043 4)",
-          "oklch(95% 0.024 4)"
+          "oklch(15% 0.099 271)",
+          "oklch(26% 0.170 271)",
+          "oklch(38% 0.248 271)",
+          "oklch(49% 0.284 271)",
+          "oklch(61% 0.210 271)",
+          "oklch(72% 0.144 271)",
+          "oklch(84% 0.078 271)",
+          "oklch(95% 0.023 271)"
         ]
       },
-      "highlight": {
-        "role": "tertiary",
-        "displayName": "Highlighter Yellow",
-        "canonical": "oklch(91.7% 0.112 94)",
+      "seat-2-ink": {
+        "role": "seat 2",
+        "displayName": "Indigo Ink",
+        "canonical": "oklch(97.5% 0.013 295.3)",
         "tonalRamp": [
-          "oklch(15% 0.028 94)",
-          "oklch(26% 0.051 94)",
-          "oklch(38% 0.103 94)",
-          "oklch(49% 0.112 94)",
-          "oklch(61% 0.112 94)",
-          "oklch(72% 0.103 94)",
-          "oklch(84% 0.051 94)",
-          "oklch(95% 0.028 94)"
+          "oklch(15% 0.005 295)",
+          "oklch(26% 0.008 295)",
+          "oklch(38% 0.012 295)",
+          "oklch(49% 0.013 295)",
+          "oklch(61% 0.013 295)",
+          "oklch(72% 0.013 295)",
+          "oklch(84% 0.008 295)",
+          "oklch(95% 0.003 295)"
         ]
       },
-      "shade": {
-        "role": "neutral",
-        "displayName": "Shade",
-        "canonical": "oklch(91.1% 0.026 87)",
+      "seat-2-well": {
+        "role": "seat 2",
+        "displayName": "Indigo Well",
+        "canonical": "oklch(56.0% 0.242 270.9)",
         "tonalRamp": [
-          "oklch(15% 0.006 87)",
-          "oklch(26% 0.012 87)",
-          "oklch(38% 0.023 87)",
-          "oklch(49% 0.026 87)",
-          "oklch(61% 0.026 87)",
-          "oklch(72% 0.023 87)",
-          "oklch(84% 0.012 87)",
-          "oklch(95% 0.006 87)"
+          "oklch(15% 0.085 271)",
+          "oklch(26% 0.145 271)",
+          "oklch(38% 0.218 271)",
+          "oklch(49% 0.242 271)",
+          "oklch(61% 0.210 271)",
+          "oklch(72% 0.144 271)",
+          "oklch(84% 0.077 271)",
+          "oklch(95% 0.023 271)"
         ]
       },
-      "rule": {
-        "role": "neutral",
-        "displayName": "Rule (decorative hairline)",
-        "canonical": "oklch(82.5% 0.033 87)",
+      "seat-2-soft": {
+        "role": "seat 2",
+        "displayName": "Indigo Soft",
+        "canonical": "oklch(88.7% 0.055 273.9)",
         "tonalRamp": [
-          "oklch(15% 0.008 87)",
-          "oklch(26% 0.015 87)",
-          "oklch(38% 0.030 87)",
-          "oklch(49% 0.033 87)",
-          "oklch(61% 0.033 87)",
-          "oklch(72% 0.030 87)",
-          "oklch(84% 0.015 87)",
-          "oklch(95% 0.008 87)"
+          "oklch(15% 0.019 274)",
+          "oklch(26% 0.033 274)",
+          "oklch(38% 0.049 274)",
+          "oklch(49% 0.055 274)",
+          "oklch(61% 0.055 274)",
+          "oklch(72% 0.052 274)",
+          "oklch(84% 0.033 274)",
+          "oklch(95% 0.014 274)"
         ]
       },
-      "stage": {
-        "role": "neutral",
-        "displayName": "Stage",
-        "canonical": "oklch(21.9% 0.007 78)",
+      "seat-2-low": {
+        "role": "seat 2",
+        "displayName": "Indigo Low",
+        "canonical": "oklch(30.0% 0.115 272.7)",
         "tonalRamp": [
-          "oklch(15% 0.002 78)",
-          "oklch(26% 0.003 78)",
-          "oklch(38% 0.006 78)",
-          "oklch(49% 0.007 78)",
-          "oklch(61% 0.007 78)",
-          "oklch(72% 0.006 78)",
-          "oklch(84% 0.003 78)",
-          "oklch(95% 0.002 78)"
+          "oklch(15% 0.040 273)",
+          "oklch(26% 0.069 273)",
+          "oklch(38% 0.103 273)",
+          "oklch(49% 0.115 273)",
+          "oklch(61% 0.115 273)",
+          "oklch(72% 0.109 273)",
+          "oklch(84% 0.069 273)",
+          "oklch(95% 0.023 273)"
         ]
       },
-      "stage-raise": {
-        "role": "neutral",
-        "displayName": "Stage Raise",
-        "canonical": "oklch(27.9% 0.008 75)",
+      "seat-3": {
+        "role": "seat 3",
+        "displayName": "Pink",
+        "canonical": "oklch(80.4% 0.133 350.0)",
         "tonalRamp": [
-          "oklch(15% 0.002 75)",
-          "oklch(26% 0.004 75)",
-          "oklch(38% 0.008 75)",
-          "oklch(49% 0.008 75)",
-          "oklch(61% 0.008 75)",
-          "oklch(72% 0.008 75)",
-          "oklch(84% 0.004 75)",
-          "oklch(95% 0.002 75)"
+          "oklch(15% 0.047 350)",
+          "oklch(26% 0.080 350)",
+          "oklch(38% 0.120 350)",
+          "oklch(49% 0.133 350)",
+          "oklch(61% 0.133 350)",
+          "oklch(72% 0.127 350)",
+          "oklch(84% 0.080 350)",
+          "oklch(95% 0.029 350)"
         ]
       },
-      "stage-text": {
-        "role": "neutral",
-        "displayName": "Stage Text",
-        "canonical": "oklch(95.9% 0.017 88)",
+      "seat-3-ink": {
+        "role": "seat 3",
+        "displayName": "Pink Ink",
+        "canonical": "oklch(22.8% 0.094 353.3)",
         "tonalRamp": [
-          "oklch(15% 0.004 88)",
-          "oklch(26% 0.008 88)",
-          "oklch(38% 0.015 88)",
-          "oklch(49% 0.017 88)",
-          "oklch(61% 0.017 88)",
-          "oklch(72% 0.015 88)",
-          "oklch(84% 0.008 88)",
-          "oklch(95% 0.004 88)"
+          "oklch(15% 0.033 353)",
+          "oklch(26% 0.057 353)",
+          "oklch(38% 0.085 353)",
+          "oklch(49% 0.094 353)",
+          "oklch(61% 0.094 353)",
+          "oklch(72% 0.089 353)",
+          "oklch(84% 0.057 353)",
+          "oklch(95% 0.024 353)"
         ]
       },
-      "stage-muted": {
-        "role": "neutral",
-        "displayName": "Stage Muted",
-        "canonical": "oklch(75.9% 0.030 87)",
+      "seat-3-well": {
+        "role": "seat 3",
+        "displayName": "Pink Well",
+        "canonical": "oklch(72.4% 0.127 350.6)",
         "tonalRamp": [
-          "oklch(15% 0.007 87)",
-          "oklch(26% 0.014 87)",
-          "oklch(38% 0.027 87)",
-          "oklch(49% 0.030 87)",
-          "oklch(61% 0.030 87)",
-          "oklch(72% 0.027 87)",
-          "oklch(84% 0.014 87)",
-          "oklch(95% 0.007 87)"
+          "oklch(15% 0.044 351)",
+          "oklch(26% 0.076 351)",
+          "oklch(38% 0.114 351)",
+          "oklch(49% 0.127 351)",
+          "oklch(61% 0.127 351)",
+          "oklch(72% 0.120 351)",
+          "oklch(84% 0.076 351)",
+          "oklch(95% 0.028 351)"
         ]
       },
-      "stage-faint": {
-        "role": "neutral",
-        "displayName": "Stage Faint",
-        "canonical": "oklch(68.8% 0.030 87)",
+      "seat-3-soft": {
+        "role": "seat 3",
+        "displayName": "Pink Soft",
+        "canonical": "oklch(35.6% 0.103 352.6)",
         "tonalRamp": [
-          "oklch(15% 0.008 87)",
-          "oklch(26% 0.014 87)",
-          "oklch(38% 0.028 87)",
-          "oklch(49% 0.030 87)",
-          "oklch(61% 0.030 87)",
-          "oklch(72% 0.028 87)",
-          "oklch(84% 0.014 87)",
-          "oklch(95% 0.008 87)"
+          "oklch(15% 0.036 353)",
+          "oklch(26% 0.062 353)",
+          "oklch(38% 0.092 353)",
+          "oklch(49% 0.103 353)",
+          "oklch(61% 0.103 353)",
+          "oklch(72% 0.097 353)",
+          "oklch(84% 0.062 353)",
+          "oklch(95% 0.026 353)"
         ]
       },
-      "stage-blue": {
-        "role": "primary",
-        "displayName": "Stage Blue",
-        "canonical": "oklch(75.9% 0.122 267)",
+      "seat-3-low": {
+        "role": "seat 3",
+        "displayName": "Pink Low",
+        "canonical": "oklch(41.7% 0.056 343.7)",
         "tonalRamp": [
-          "oklch(15% 0.031 267)",
-          "oklch(26% 0.056 267)",
-          "oklch(38% 0.112 267)",
-          "oklch(49% 0.122 267)",
-          "oklch(61% 0.122 267)",
-          "oklch(72% 0.112 267)",
-          "oklch(84% 0.056 267)",
-          "oklch(95% 0.031 267)"
+          "oklch(15% 0.019 344)",
+          "oklch(26% 0.033 344)",
+          "oklch(38% 0.050 344)",
+          "oklch(49% 0.056 344)",
+          "oklch(61% 0.056 344)",
+          "oklch(72% 0.053 344)",
+          "oklch(84% 0.033 344)",
+          "oklch(95% 0.014 344)"
         ]
       },
-      "stage-good": {
-        "role": "secondary",
-        "displayName": "Stage Good",
-        "canonical": "oklch(83.3% 0.086 153)",
+      "seat-4": {
+        "role": "seat 4",
+        "displayName": "Vermilion",
+        "canonical": "oklch(67.1% 0.219 34.6)",
         "tonalRamp": [
-          "oklch(15% 0.021 153)",
-          "oklch(26% 0.039 153)",
-          "oklch(38% 0.079 153)",
-          "oklch(49% 0.086 153)",
-          "oklch(61% 0.086 153)",
-          "oklch(72% 0.079 153)",
-          "oklch(84% 0.039 153)",
-          "oklch(95% 0.021 153)"
+          "oklch(15% 0.065 35)",
+          "oklch(26% 0.095 35)",
+          "oklch(38% 0.135 35)",
+          "oklch(49% 0.173 35)",
+          "oklch(61% 0.215 35)",
+          "oklch(72% 0.176 35)",
+          "oklch(84% 0.089 35)",
+          "oklch(95% 0.025 35)"
         ]
       },
-      "stage-bad": {
-        "role": "secondary",
-        "displayName": "Stage Bad",
-        "canonical": "oklch(78.7% 0.124 30)",
+      "seat-4-ink": {
+        "role": "seat 4",
+        "displayName": "Vermilion Ink",
+        "canonical": "oklch(19.3% 0.062 38.9)",
         "tonalRamp": [
-          "oklch(15% 0.031 30)",
-          "oklch(26% 0.057 30)",
-          "oklch(38% 0.113 30)",
-          "oklch(49% 0.124 30)",
-          "oklch(61% 0.124 30)",
-          "oklch(72% 0.113 30)",
-          "oklch(84% 0.057 30)",
-          "oklch(95% 0.031 30)"
+          "oklch(15% 0.022 39)",
+          "oklch(26% 0.037 39)",
+          "oklch(38% 0.056 39)",
+          "oklch(49% 0.062 39)",
+          "oklch(61% 0.062 39)",
+          "oklch(72% 0.059 39)",
+          "oklch(84% 0.037 39)",
+          "oklch(95% 0.015 39)"
+        ]
+      },
+      "seat-4-well": {
+        "role": "seat 4",
+        "displayName": "Vermilion Well",
+        "canonical": "oklch(62.9% 0.205 34.7)",
+        "tonalRamp": [
+          "oklch(15% 0.066 35)",
+          "oklch(26% 0.095 35)",
+          "oklch(38% 0.135 35)",
+          "oklch(49% 0.173 35)",
+          "oklch(61% 0.205 35)",
+          "oklch(72% 0.175 35)",
+          "oklch(84% 0.089 35)",
+          "oklch(95% 0.025 35)"
+        ]
+      },
+      "seat-4-soft": {
+        "role": "seat 4",
+        "displayName": "Vermilion Soft",
+        "canonical": "oklch(27.8% 0.090 36.8)",
+        "tonalRamp": [
+          "oklch(15% 0.031 37)",
+          "oklch(26% 0.054 37)",
+          "oklch(38% 0.081 37)",
+          "oklch(49% 0.090 37)",
+          "oklch(61% 0.090 37)",
+          "oklch(72% 0.085 37)",
+          "oklch(84% 0.054 37)",
+          "oklch(95% 0.022 37)"
+        ]
+      },
+      "seat-4-low": {
+        "role": "seat 4",
+        "displayName": "Vermilion Low",
+        "canonical": "oklch(36.6% 0.083 28.0)",
+        "tonalRamp": [
+          "oklch(15% 0.029 28)",
+          "oklch(26% 0.050 28)",
+          "oklch(38% 0.074 28)",
+          "oklch(49% 0.083 28)",
+          "oklch(61% 0.083 28)",
+          "oklch(72% 0.078 28)",
+          "oklch(84% 0.050 28)",
+          "oklch(95% 0.021 28)"
+        ]
+      },
+      "seat-5": {
+        "role": "seat 5",
+        "displayName": "Emerald",
+        "canonical": "oklch(68.4% 0.147 163.2)",
+        "tonalRamp": [
+          "oklch(15% 0.036 163)",
+          "oklch(26% 0.056 163)",
+          "oklch(38% 0.081 163)",
+          "oklch(49% 0.105 163)",
+          "oklch(61% 0.131 163)",
+          "oklch(72% 0.140 163)",
+          "oklch(84% 0.088 163)",
+          "oklch(95% 0.037 163)"
+        ]
+      },
+      "seat-5-ink": {
+        "role": "seat 5",
+        "displayName": "Emerald Ink",
+        "canonical": "oklch(21.2% 0.044 166.0)",
+        "tonalRamp": [
+          "oklch(15% 0.015 166)",
+          "oklch(26% 0.026 166)",
+          "oklch(38% 0.040 166)",
+          "oklch(49% 0.044 166)",
+          "oklch(61% 0.044 166)",
+          "oklch(72% 0.042 166)",
+          "oklch(84% 0.026 166)",
+          "oklch(95% 0.011 166)"
+        ]
+      },
+      "seat-5-well": {
+        "role": "seat 5",
+        "displayName": "Emerald Well",
+        "canonical": "oklch(62.7% 0.135 163.4)",
+        "tonalRamp": [
+          "oklch(15% 0.037 163)",
+          "oklch(26% 0.057 163)",
+          "oklch(38% 0.081 163)",
+          "oklch(49% 0.105 163)",
+          "oklch(61% 0.131 163)",
+          "oklch(72% 0.128 163)",
+          "oklch(84% 0.081 163)",
+          "oklch(95% 0.034 163)"
+        ]
+      },
+      "seat-5-soft": {
+        "role": "seat 5",
+        "displayName": "Emerald Soft",
+        "canonical": "oklch(29.8% 0.063 164.5)",
+        "tonalRamp": [
+          "oklch(15% 0.022 165)",
+          "oklch(26% 0.038 165)",
+          "oklch(38% 0.057 165)",
+          "oklch(49% 0.063 165)",
+          "oklch(61% 0.063 165)",
+          "oklch(72% 0.060 165)",
+          "oklch(84% 0.038 165)",
+          "oklch(95% 0.016 165)"
+        ]
+      },
+      "seat-5-low": {
+        "role": "seat 5",
+        "displayName": "Emerald Low",
+        "canonical": "oklch(37.2% 0.051 169.9)",
+        "tonalRamp": [
+          "oklch(15% 0.018 170)",
+          "oklch(26% 0.031 170)",
+          "oklch(38% 0.046 170)",
+          "oklch(49% 0.051 170)",
+          "oklch(61% 0.051 170)",
+          "oklch(72% 0.048 170)",
+          "oklch(84% 0.031 170)",
+          "oklch(95% 0.013 170)"
+        ]
+      },
+      "seat-6": {
+        "role": "seat 6",
+        "displayName": "Lilac",
+        "canonical": "oklch(82.5% 0.100 297.7)",
+        "tonalRamp": [
+          "oklch(15% 0.035 298)",
+          "oklch(26% 0.060 298)",
+          "oklch(38% 0.090 298)",
+          "oklch(49% 0.100 298)",
+          "oklch(61% 0.100 298)",
+          "oklch(72% 0.095 298)",
+          "oklch(84% 0.060 298)",
+          "oklch(95% 0.025 298)"
+        ]
+      },
+      "seat-6-ink": {
+        "role": "seat 6",
+        "displayName": "Lilac Ink",
+        "canonical": "oklch(22.2% 0.100 289.8)",
+        "tonalRamp": [
+          "oklch(15% 0.035 290)",
+          "oklch(26% 0.060 290)",
+          "oklch(38% 0.090 290)",
+          "oklch(49% 0.100 290)",
+          "oklch(61% 0.100 290)",
+          "oklch(72% 0.095 290)",
+          "oklch(84% 0.060 290)",
+          "oklch(95% 0.025 290)"
+        ]
+      },
+      "seat-6-well": {
+        "role": "seat 6",
+        "displayName": "Lilac Well",
+        "canonical": "oklch(74.1% 0.100 296.5)",
+        "tonalRamp": [
+          "oklch(15% 0.035 297)",
+          "oklch(26% 0.060 297)",
+          "oklch(38% 0.090 297)",
+          "oklch(49% 0.100 297)",
+          "oklch(61% 0.100 297)",
+          "oklch(72% 0.095 297)",
+          "oklch(84% 0.060 297)",
+          "oklch(95% 0.025 297)"
+        ]
+      },
+      "seat-6-soft": {
+        "role": "seat 6",
+        "displayName": "Lilac Soft",
+        "canonical": "oklch(35.5% 0.100 292.0)",
+        "tonalRamp": [
+          "oklch(15% 0.035 292)",
+          "oklch(26% 0.060 292)",
+          "oklch(38% 0.090 292)",
+          "oklch(49% 0.100 292)",
+          "oklch(61% 0.100 292)",
+          "oklch(72% 0.095 292)",
+          "oklch(84% 0.060 292)",
+          "oklch(95% 0.025 292)"
+        ]
+      },
+      "seat-6-low": {
+        "role": "seat 6",
+        "displayName": "Lilac Low",
+        "canonical": "oklch(42.5% 0.047 297.5)",
+        "tonalRamp": [
+          "oklch(15% 0.016 297)",
+          "oklch(26% 0.028 297)",
+          "oklch(38% 0.042 297)",
+          "oklch(49% 0.047 297)",
+          "oklch(61% 0.047 297)",
+          "oklch(72% 0.044 297)",
+          "oklch(84% 0.028 297)",
+          "oklch(95% 0.012 297)"
         ]
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "Home hero only; phone big headings use a smaller clamp."
+        "purpose": "The big words: a name, an answer, \"You're up!\". Fitted to their box, so the size is only the largest they get."
+      },
+      "page": {
+        "displayName": "Page",
+        "purpose": "The title of a page. It grows with the window, from 2.5rem."
+      },
+      "clue": {
+        "displayName": "Clue",
+        "purpose": "The clue on the host's laptop. It grows with the window, from 3rem."
+      },
+      "seconds": {
+        "displayName": "Seconds",
+        "purpose": "The host's countdown. Tabular."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Page h1: packs, editor, host lobby, host results."
+        "purpose": "The one sentence on the host's laptop that says what is going on."
+      },
+      "number": {
+        "displayName": "Number",
+        "purpose": "Scores and values on a phone. Tabular."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "A card that starts something."
+      },
+      "prompt": {
+        "displayName": "Prompt",
+        "purpose": "The clue on a phone. Its lines are balanced."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Panel and section h2."
+        "purpose": "The title of an ordinary panel or dialog."
       },
-      "numeral": {
-        "displayName": "Numeral",
-        "purpose": "Scores, board values, clue values, room codes. Tabular."
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Names in lists, big buttons, the line that explains a moment."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Sentences and hints."
+        "purpose": "Everything explained in a sentence."
       },
-      "body-strong": {
-        "displayName": "Body strong",
-        "purpose": "Buttons, field labels, clue prompts (larger sizes)."
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons."
       },
       "label": {
-        "displayName": "Eyebrow",
-        "purpose": "Uppercase section and field eyebrows."
+        "displayName": "Label",
+        "purpose": "Field names and hints."
       },
-      "stamp": {
-        "displayName": "Stamp",
-        "purpose": "Uppercase state stamps."
+      "small": {
+        "displayName": "Small",
+        "purpose": "Tags and small print. Nothing is smaller."
       }
     },
-    "shadows": [
-      {
-        "name": "slip-sm",
-        "value": "2px 2px 0 var(--ink)",
-        "purpose": "Buttons, host board cells, picker slip."
-      },
-      {
-        "name": "slip",
-        "value": "4px 4px 0 var(--ink)",
-        "purpose": "Panels, clue cards, big buttons, start bar."
-      },
-      {
-        "name": "dialog",
-        "value": "6px 6px 0 var(--ink)",
-        "purpose": "Modal dialogs on desktop."
-      },
-      {
-        "name": "toast",
-        "value": "4px 4px 0 #1c1a1740",
-        "purpose": "Toasts; the only translucent shadow."
-      },
-      {
-        "name": "buzzer",
-        "value": "0 8px 0 var(--ink), 0 0 0 6px var(--paper), 0 8px 0 6px var(--ink)",
-        "purpose": "Live buzzer: arcade button with paper halo."
-      },
-      {
-        "name": "tv-slip",
-        "value": "0.3em 0.3em 0 #000",
-        "purpose": "TV clue card, overlay card, judged stamp."
-      },
-      {
-        "name": "tv-red",
-        "value": "0.12em 0.12em 0 var(--red)",
-        "purpose": "TV category headers, code letters, Hot HAM! slip, podium (0.25em)."
-      }
-    ],
+    "shadows": [],
     "motion": [
       {
         "name": "ease",
-        "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
-        "purpose": "Every transition and keyframe."
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Everything that moves: a fast start and a long, soft landing."
       },
       {
-        "name": "press",
-        "value": "80ms",
-        "purpose": "Button press translate and shadow."
+        "name": "flood",
+        "value": "0.62s",
+        "purpose": "A color floods in over the old floor, on the TV and the phone."
       },
       {
-        "name": "buzz-press",
-        "value": "60ms",
-        "purpose": "Buzzer drop."
+        "name": "drain",
+        "value": "0.42s cubic-bezier(0.5, 0, 0.8, 0.4)",
+        "purpose": "It falls back into its tab on the TV, slowly at first."
       },
       {
-        "name": "buzz-ready",
-        "value": "1.4s infinite",
-        "purpose": "Live buzzer halo breathing."
+        "name": "join",
+        "value": "0.9s",
+        "purpose": "The phone turns your color as you join."
       },
       {
-        "name": "toast-in",
-        "value": "180ms",
-        "purpose": "Toast rise."
+        "name": "spread",
+        "value": "0.85s",
+        "purpose": "Big words spread from condensed to full width."
       },
       {
-        "name": "dialog-in",
-        "value": "160ms",
-        "purpose": "Dialog drop with a 0.5deg tilt."
+        "name": "rise",
+        "value": "0.45s to 0.5s",
+        "purpose": "Somebody else's color rises on a phone."
       },
       {
-        "name": "stamp-in",
-        "value": "260–480ms",
-        "purpose": "TV stamps, answer, podium: scale 1.25 and -6deg to rest."
+        "name": "tab",
+        "value": "0.5s",
+        "purpose": "A score tab stands up or sinks."
       },
       {
-        "name": "judged",
-        "value": "2.4s",
-        "purpose": "One-shot Correct!/Incorrect on TV and phone; held still under reduced motion."
+        "name": "judging",
+        "value": "0.5s",
+        "purpose": "The host's judging area floods."
+      },
+      {
+        "name": "wall",
+        "value": "0.7s, one band every 0.24s",
+        "purpose": "The results wall, last place first."
+      },
+      {
+        "name": "hot-ham",
+        "value": "0.7s",
+        "purpose": "The words rise and the wordmark lands with a small turn."
+      },
+      {
+        "name": "dialog",
+        "value": "0.26s",
+        "purpose": "A dialog arrives."
+      },
+      {
+        "name": "toast",
+        "value": "0.32s",
+        "purpose": "A toast arrives."
+      },
+      {
+        "name": "control",
+        "value": "0.07s to 0.22s",
+        "purpose": "Buttons, switches, and the press of the buzzer (0.07s)."
+      },
+      {
+        "name": "buzzer-light",
+        "value": "none",
+        "purpose": "The buzzer turning on is information: it changes in one frame."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0s",
+        "purpose": "Everything starts in its last frame."
       }
     ],
     "breakpoints": [
       {
-        "name": "rotation-off",
-        "value": "400px"
-      },
-      {
-        "name": "host-narrow",
-        "value": "420px"
+        "name": "top-bar-tight",
+        "value": "480px"
       },
       {
         "name": "sheet-dialog",
         "value": "560px"
       },
       {
-        "name": "phone-frame",
+        "name": "toasts-on-top",
         "value": "600px"
       },
       {
-        "name": "editor-stack",
+        "name": "host-phone",
         "value": "640px"
       },
       {
-        "name": "host-lobby-stack",
-        "value": "720px"
-      },
-      {
-        "name": "editor-clue-stack",
+        "name": "pages-stack",
         "value": "760px"
       },
       {
-        "name": "tv-scroll",
-        "value": "900px wide or 520px tall"
+        "name": "home-stack",
+        "value": "900px"
       },
       {
-        "name": "host-sidebar",
+        "name": "host-one-column",
         "value": "960px"
       },
       {
-        "name": "host-lobby-6col",
+        "name": "editor-index",
+        "value": "1100px"
+      },
+      {
+        "name": "host-narrow",
         "value": "1180px"
+      },
+      {
+        "name": "board-on-its-side",
+        "value": "36rem of board"
+      },
+      {
+        "name": "phone-on-its-side",
+        "value": "landscape, up to 540px tall"
+      },
+      {
+        "name": "tv-upright",
+        "value": "taller than wide"
       }
     ]
   },
@@ -511,140 +812,190 @@
       "name": "Button",
       "kind": "button",
       "refersTo": "button",
-      "description": "Default paper slip button; presses into its shadow.",
+      "description": "The normal button: a well, one step into the surface it stands on.",
       "html": "<button class=\"ds-btn\">Copy link</button>",
-      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.5rem 1rem;font-family:var(--font-body);font-weight:700;line-height:1.2;color:var(--ink);background:var(--surface);border:2px solid var(--ink);border-radius:2px;box-shadow:2px 2px 0 var(--ink);cursor:pointer;transition:transform 80ms cubic-bezier(.2,.8,.2,1),box-shadow 80ms cubic-bezier(.2,.8,.2,1),background-color 120ms}.ds-btn:hover{background:var(--blue-tint)}.ds-btn:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--ink)}.ds-btn:focus-visible{outline:3px solid var(--blue);outline-offset:3px}"
+      "css": ".ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:44px;padding:.5rem 1.1rem;font-family:var(--font);font-size:var(--fs-md);font-weight:750;line-height:1.15;letter-spacing:-.01em;border:1.5px solid transparent;border-radius:var(--r-sm);cursor:pointer;transition:transform 160ms var(--ease),background-color 140ms;color:var(--ink);background:var(--well)}.ds-btn:hover{background:color-mix(in oklab,var(--well),var(--ink) 12%)}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:3px solid var(--ink);outline-offset:3px}.ds-btn:disabled{cursor:not-allowed;color:var(--soft);background:transparent;border-color:var(--line)}"
     },
     {
-      "name": "Primary Button (big)",
+      "name": "Main Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The single main action of a screen.",
-      "html": "<button class=\"ds-btn-primary\">Start game</button>",
-      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:.75rem 1.4rem;font-family:var(--font-body);font-size:1.125rem;font-weight:700;color:var(--surface);background:var(--blue);border:2px solid var(--ink);border-radius:2px;box-shadow:4px 4px 0 var(--ink);cursor:pointer;transition:transform 80ms cubic-bezier(.2,.8,.2,1),box-shadow 80ms cubic-bezier(.2,.8,.2,1)}.ds-btn-primary:hover{background:var(--blue-press)}.ds-btn-primary:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--ink)}.ds-btn-primary:focus-visible{outline:3px solid var(--blue);outline-offset:3px}"
+      "description": "The one thing to do on this screen: the surface's ink as the button, its color as the text.",
+      "html": "<button class=\"ds-main\">Start game</button>",
+      "css": ".ds-main{display:inline-flex;align-items:center;justify-content:center;gap:.5em;min-height:44px;padding:.5rem 1.1rem;font-family:var(--font);font-size:var(--fs-md);font-weight:750;line-height:1.15;letter-spacing:-.01em;border:1.5px solid transparent;border-radius:var(--r-sm);cursor:pointer;transition:transform 160ms var(--ease),background-color 140ms;min-height:58px;padding:.75rem 1.6rem;font-size:var(--fs-lg);font-weight:800;color:var(--field);background:var(--ink);border-radius:16px}.ds-main:hover{background:color-mix(in oklab,var(--ink),var(--field) 10%)}.ds-main:active{transform:scale(.97)}.ds-main:focus-visible{outline:3px solid var(--ink);outline-offset:3px}.ds-main:disabled{cursor:not-allowed;color:var(--soft);background:transparent;border-color:var(--line)}"
     },
     {
-      "name": "Judge Buttons",
+      "name": "Judging Buttons",
       "kind": "button",
-      "refersTo": "button-good",
-      "description": "Host Correct / Incorrect with keyboard hints.",
-      "html": "<div style=\"display:flex;gap:.75rem\"><button class=\"ds-judge ds-judge--good\">Correct +600 <kbd class=\"ds-kbd\">C</kbd></button><button class=\"ds-judge ds-judge--bad\">Incorrect −600 <kbd class=\"ds-kbd\">X</kbd></button></div>",
-      "css": ".ds-judge{display:inline-flex;align-items:center;gap:.5em;min-height:56px;padding:.75rem 1.4rem;font-family:var(--font-body);font-size:1.125rem;font-weight:700;color:var(--surface);border:2px solid var(--ink);border-radius:2px;box-shadow:4px 4px 0 var(--ink);cursor:pointer}.ds-judge--good{background:var(--good)}.ds-judge--good:hover{background:var(--good-press)}.ds-judge--bad{background:var(--bad)}.ds-judge--bad:hover{background:var(--bad-press)}.ds-judge:active{transform:translate(2px,2px);box-shadow:none}.ds-judge:focus-visible{outline:3px solid var(--blue);outline-offset:3px}.ds-kbd{min-width:1.5em;padding:0 .35em;font-size:.75em;border:1.5px solid currentColor;border-bottom-width:3px;border-radius:2px;opacity:.85}"
+      "refersTo": "button-primary",
+      "description": "Correct is white and Incorrect is ink, on the color of the player being judged. Each shows its key.",
+      "html": "<div class=\"ds-judge\"><button class=\"ds-judge__right\">Correct <kbd>C</kbd></button><button class=\"ds-judge__wrong\">Incorrect <kbd>X</kbd></button></div>",
+      "css": ".ds-judge{display:grid;grid-template-columns:1fr 1fr;gap:.875rem;padding:1.5rem;background:var(--seat-1);border-radius:var(--r-lg)}.ds-judge button{display:inline-flex;align-items:center;justify-content:center;gap:.6em;min-height:5.5rem;padding:.5rem 1.25rem;font-family:var(--font);font-size:var(--fs-2xl);font-weight:850;letter-spacing:-.012em;border:0;border-radius:18px;cursor:pointer;transition:transform 160ms var(--ease),background-color 140ms}.ds-judge button:active{transform:scale(.97)}.ds-judge button:focus-visible{outline:3px solid var(--seat-1-ink);outline-offset:3px}.ds-judge__right{color:var(--dark);background:var(--paper)}.ds-judge__right:hover{background:var(--press)}.ds-judge__wrong{color:var(--paper);background:var(--dark)}.ds-judge__wrong:hover{background:var(--lift)}.ds-judge kbd{display:inline-block;min-width:1.7em;padding:0 .4em;font:inherit;font-size:var(--fs-sm);font-weight:750;line-height:1.7;text-align:center;background:color-mix(in srgb,currentColor 14%,transparent);border-radius:.45em}"
     },
     {
       "name": "Text Field",
       "kind": "input",
       "refersTo": "input",
-      "description": "Labelled input with hint.",
-      "html": "<label class=\"ds-field\"><span class=\"ds-field__label\">Room code</span><input class=\"ds-input\" placeholder=\"BCDFG\"><span class=\"ds-field__hint\">5 letters, no vowels</span></label>",
-      "css": ".ds-field{display:grid;gap:.35rem;font-family:var(--font-body)}.ds-field__label{font-size:.875rem;font-weight:700}.ds-field__hint{font-size:.8125rem;color:var(--muted)}.ds-input{min-height:44px;padding:.5rem .7rem;color:var(--ink);background:var(--surface);border:2px solid var(--ink);border-radius:2px;font:inherit}.ds-input:focus-visible{outline:3px solid var(--blue);outline-offset:3px}.ds-input[aria-invalid=true]{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}"
+      "description": "An outline, because an input is an empty thing. The label is always there; a mistake is explained below.",
+      "html": "<label class=\"ds-field\"><span>Pack name</span><input value=\"HAM Party Pack\"></label>",
+      "css": ".ds-field{display:grid;gap:.4rem;max-width:22rem;font-family:var(--font);color:var(--ink)}.ds-field span{font-size:var(--fs-sm);font-weight:750}.ds-field input{box-sizing:border-box;min-height:46px;padding:.5rem .85rem;font:inherit;font-size:var(--fs-md);font-weight:600;color:var(--ink);background:var(--field);border:1.5px solid var(--edge);border-radius:var(--r-sm);transition:border-color 140ms}.ds-field input:hover{border-color:var(--ink)}.ds-field input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}"
     },
     {
-      "name": "Stamps",
+      "name": "Room Code Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "One white block per letter, about as large as the code on the TV. It is one ordinary text field: here the blocks and the letters are drawn by the field itself.",
+      "html": "<label class=\"ds-code\"><span>Room code</span><input value=\"BCDF\" maxlength=\"5\" size=\"5\" spellcheck=\"false\"></label>",
+      "css": ".ds-code{display:grid;gap:.6rem;width:26.875rem;max-width:100%;font-family:var(--font);color:var(--ink)}.ds-code span{font-size:var(--fs-sm);font-weight:750}.ds-code input{box-sizing:border-box;width:100%;height:5.5rem;padding:0 0 0 1.35rem;font-family:ui-monospace,monospace;font-size:4rem;font-weight:700;letter-spacing:calc(5.5rem - 1ch);color:var(--dark);background:repeating-linear-gradient(90deg,var(--paper) 0 5rem,transparent 5rem 5.5rem);border:0;border-radius:18px;overflow:hidden}.ds-code input:hover{background:repeating-linear-gradient(90deg,var(--press) 0 5rem,transparent 5rem 5.5rem)}.ds-code input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}"
+    },
+    {
+      "name": "Tags",
       "kind": "chip",
-      "refersTo": "stamp",
-      "description": "State words, tilted -2deg unless flat.",
-      "html": "<span class=\"ds-stamp ds-stamp--red\">Game over</span> <span class=\"ds-stamp ds-stamp--good\">Correct</span> <span class=\"ds-stamp ds-stamp--hot\">Wager clue</span> <span class=\"ds-stamp ds-stamp--dashed\">On the bench</span>",
-      "css": ".ds-stamp{display:inline-flex;align-items:center;padding:.12em .55em;font-family:var(--font-body);font-size:.8125rem;font-weight:700;line-height:1.35;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);border:2px solid currentColor;border-radius:2px;transform:rotate(-2deg)}.ds-stamp--good{color:var(--surface);background:var(--good);border-color:var(--good)}.ds-stamp--hot{background:var(--hot);border-color:var(--ink)}.ds-stamp--dashed{border-style:dashed;color:var(--muted)}.ds-stamp--red{border-color:var(--red);box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--red);margin:4px}"
+      "refersTo": "tag",
+      "description": "One or two words about state. Quiet, solid when it is the news, salmon when something is wrong.",
+      "html": "<div class=\"ds-tags\"><span>Offline</span><span class=\"ds-tags__news\">Ready</span><span class=\"ds-tags__bad\">Not saved</span></div>",
+      "css": ".ds-tags{display:flex;gap:.5rem}.ds-tags span{padding:.2em .65em;font-family:var(--font);font-size:var(--fs-xs);font-weight:750;line-height:1.4;color:var(--ink);background:var(--well);border-radius:.6em}.ds-tags .ds-tags__news{color:var(--field);background:var(--ink)}.ds-tags .ds-tags__bad{color:var(--dark);background:var(--alert)}"
     },
     {
       "name": "Panel",
       "kind": "card",
       "refersTo": "panel",
-      "description": "A pasted paper slip.",
-      "html": "<section class=\"ds-panel\"><h2 class=\"ds-panel__title\">Invite players</h2><p>Players sign in with HAM, then scan the code.</p></section>",
-      "css": ".ds-panel{padding:1.25rem;background:var(--surface);border:2px solid var(--ink);border-radius:2px;box-shadow:4px 4px 0 var(--ink);font-family:var(--font-body);color:var(--ink)}.ds-panel__title{margin:0 0 .9rem;font-family:var(--font-display);font-weight:800;font-size:1.375rem;letter-spacing:-.02em}"
+      "description": "Raised Ink, large corners, no outline and no shadow. Rows inside it are one step lighter.",
+      "html": "<section class=\"ds-panel\"><h3>Players</h3><p>Medchu</p><p>Scarlet</p></section>",
+      "css": ".ds-panel{display:grid;gap:.5rem;max-width:22rem;padding:1.5rem;font-family:var(--font);color:var(--ink);background:var(--raise);border-radius:var(--r-lg)}.ds-panel h3{margin:0 0 .5rem;font-size:var(--fs-xl);font-weight:850;line-height:1.05;letter-spacing:-.015em}.ds-panel p{margin:0;padding:.8rem 1rem;font-weight:750;background:var(--lift);border-radius:16px}"
     },
     {
       "name": "Top Bar",
       "kind": "nav",
-      "refersTo": "topbar",
-      "description": "Lockup, middle slot, account.",
-      "html": "<header class=\"ds-topbar\"><strong class=\"ds-lockup\">HAM Quiz</strong><span class=\"ds-topbar__mid\">Room <b>BCDFG</b></span><span class=\"ds-topbar__end\"><a class=\"ds-quiet\" href=\"#\">My packs</a></span></header>",
-      "css": ".ds-topbar{display:flex;align-items:center;gap:1.25rem;min-height:60px;padding:.6rem 16px;background:var(--paper);border-bottom:2px solid var(--ink);font-family:var(--font-body)}.ds-lockup{font-family:var(--font-display);font-weight:800;font-size:1.5rem;letter-spacing:-.03em}.ds-topbar__mid{flex:1;font-weight:700}.ds-quiet{color:var(--blue);text-decoration:underline;text-underline-offset:3px;font-weight:700;padding:.3rem .7rem}.ds-quiet:hover{background:var(--blue-tint)}.ds-quiet:focus-visible{outline:3px solid var(--blue);outline-offset:3px}"
+      "refersTo": "button-quiet",
+      "description": "The lockup links home, the account is on the right. It has no surface of its own.",
+      "html": "<nav class=\"ds-bar\"><a href=\"#\" aria-label=\"HAM Quiz, home\"><svg viewBox=\"0 0 1000 445.64\" fill=\"currentColor\" fill-rule=\"evenodd\" aria-hidden=\"true\"><path d=\"M 137 3.3 C 133.4 9.6, 133.8 13.7, 138.5 19.4 C 142.9 24.8, 147.4 34.7, 148.4 41.5 C 148.9 44.6, 150.1 49.3, 151.1 51.9 C 152.3 54.7, 153.2 58.8, 153.6 62.2 C 154.2 67.2, 154.8 68.8, 158.4 76.5 C 162.3 84.5, 162.6 85.6, 163.2 91.1 C 163.7 95.5, 164.4 98.3, 165.8 101.5 C 167.6 105.8, 167.7 106.3, 168.2 118.8 C 168.7 133.4, 168.9 134.4, 174.2 144.4 L 177.7 150.9 178.2 161.3 C 178.5 170.7, 178.7 172, 180.5 176.6 C 181.5 179.4, 182.6 183.1, 182.8 184.7 C 183.6 190.5, 184.5 194.5, 185.7 197.1 C 187.3 200.8, 187.3 204.4, 185.5 206.1 C 182.4 208.9, 174.3 211.9, 167.6 212.8 C 161.7 213.6, 160.2 214.1, 152.6 217.8 C 147.9 220, 142.2 222.3, 140 222.8 C 137.8 223.4, 132 225.6, 127.2 227.8 C 122.4 230, 116.7 232.2, 114.6 232.8 C 112.5 233.3, 109.3 234.4, 107.4 235.3 C 105.6 236.1, 101.9 237.3, 99.4 237.8 C 96.2 238.5, 92.2 240, 86.7 242.8 C 74.5 249, 64.2 251, 61.1 247.7 C 58.7 245.1, 55.2 237.7, 54.4 233.4 C 54 231.4, 52.9 227.6, 51.8 225.1 C 50.2 221.2, 49.8 219.3, 49.4 212.6 C 49 205.6, 48.7 204.2, 46.9 200.4 C 45 196.6, 44.8 195.4, 44.4 188 L 43.9 179.9 39.8 171.5 C 35.7 163.5, 34.4 159.2, 34.4 153.9 C 34.4 152.8, 33.4 149.4, 32.2 146.4 C 30.4 141.7, 30 139.7, 29.5 132.8 C 29 126, 28.7 124.2, 27.3 121.4 C 26.2 119.2, 25.3 116, 24.7 112 C 24 106.8, 23.3 104.8, 19.8 97.4 C 17.6 92.7, 15.4 87.4, 15 85.6 C 13.1 77.5, 9.9 75.5, 2.3 77.5 L 0 78.2 0 90 C 0 96.5, 0.2 101.9, 0.5 101.9 C 2.9 101.9, 8.2 111.4, 9.9 118.8 C 10.6 121.7, 11.9 125.6, 12.8 127.6 C 14.1 130.4, 14.5 132.6, 15 139.1 C 15.4 146.1, 15.8 147.8, 17.5 151.8 C 19.2 155.7, 19.6 157.5, 20 164 C 20.5 172.8, 20.7 173.4, 24.9 178.6 C 28.6 183.2, 29.1 184.7, 29.9 194.7 C 30.4 200.7, 30.8 202.9, 32.2 205.8 C 33.9 209.6, 34.9 215.2, 35 221.4 C 35 224.1, 35.5 226.3, 36.9 229.6 C 38.2 232.6, 39 235.9, 39.5 239.7 C 39.9 243.8, 40.7 246.6, 42.2 250.1 C 45.8 258, 45.1 260.2, 38.1 263.3 C 25.7 268.7, 29.6 284.5, 42.2 280.1 C 49.6 277.5, 52.4 279.1, 54.4 287.1 C 55.1 289.8, 56.4 293.6, 57.3 295.5 C 58.6 298.4, 59 300.6, 59.4 306.9 C 59.8 313.7, 60.1 315.3, 61.8 319 C 62.8 321.3, 64 324.9, 64.4 326.9 C 64.8 329, 65.9 332.6, 66.9 334.9 C 68 337.7, 68.9 341.2, 69.3 344.6 C 69.7 348.2, 70.6 351.4, 71.9 354.5 C 73.6 358.4, 74 360, 74.4 366.5 C 74.7 373, 75.1 374.7, 76.7 378.5 C 78.2 381.7, 78.8 384.5, 79.3 389 C 79.7 393.1, 80.4 396.1, 81.5 398.6 C 82.4 400.5, 83.6 403.9, 84.1 406 C 84.6 408.2, 85.7 411.4, 86.6 413.1 C 87.4 414.8, 88.5 418, 89 420.1 C 89.5 422.2, 90.8 426.1, 91.8 428.7 C 92.8 431.3, 94.3 436.2, 95.1 439.5 L 96.5 445.6 104.5 445.6 L 112.5 445.6 112.5 441.3 C 112.5 438.3, 112.1 436.1, 111.2 434 C 110.5 432.3, 109.5 429.1, 109 426.7 C 108.5 424.4, 107.4 421.1, 106.6 419.4 C 105.7 417.7, 104.6 414.5, 104.1 412.3 C 103.6 410.1, 102.3 406.5, 101.3 404.3 C 94.1 388.4, 94.5 389.6, 93.9 381.3 C 93.5 374.8, 93.1 372.8, 91.6 369.7 C 90.5 367.2, 89.7 363.8, 89.1 359.4 C 88.5 355, 87.7 351.6, 86.6 349.3 C 85.5 346.9, 84.7 343.8, 84.3 339.9 C 83.8 336, 83 332.7, 81.8 329.8 C 80.6 327.1, 79.7 323.7, 79.3 320.2 C 78.9 316.6, 78.1 313.4, 76.8 310.5 C 75.4 307.4, 74.7 304.5, 74.3 300.1 C 73.9 295.8, 73.2 292.9, 71.8 289.9 C 70.1 285.9, 69.3 282.2, 68.4 272.7 C 67.7 266.3, 70.4 263.9, 80 262.2 C 84 261.5, 86 260.8, 89.7 258.5 C 95.9 254.6, 98.9 253.3, 104 252.5 C 106.4 252.1, 110.2 251, 112.5 250.1 C 114.8 249.1, 118.2 248, 120 247.6 C 121.9 247.2, 127.2 245, 131.8 242.8 C 136.6 240.4, 142 238.3, 144.6 237.7 C 147.1 237.2, 150.6 235.9, 152.5 235 C 154.4 234.1, 157.5 233, 159.3 232.6 C 161.1 232.2, 164.5 231, 166.8 230 C 169.5 228.9, 172.6 228.1, 175.6 227.8 C 178.2 227.6, 182.1 226.8, 184.3 226.1 C 190.7 224.1, 192.4 225.4, 193.4 233.1 C 193.7 235.4, 195.3 239.6, 198.1 245.6 C 200.5 250.6, 202.6 256, 202.8 257.5 C 203.3 260.3, 204 262.5, 208.7 274.4 C 210.2 278, 211.9 283.5, 212.6 286.6 C 213.4 290.5, 215.1 294.9, 218.2 301.3 C 222 309.3, 222.5 310.7, 222.5 314.1 C 222.6 320.4, 223.6 326.7, 225.2 329.8 C 226.1 331.5, 227.4 335.2, 228.1 338 C 229.2 342, 230.3 344.2, 232.8 347.7 C 236.5 352.7, 237.2 354.7, 237.8 360.6 C 238 362.9, 238.9 366.4, 239.8 368.5 C 240.6 370.5, 242 374.7, 242.8 377.9 C 244.6 384.8, 247.2 390.1, 251.6 396 C 255.4 400.9, 256.4 403.5, 257.4 409.9 C 257.8 412.4, 258.9 416, 259.8 418 C 260.7 420, 261.9 423.7, 262.6 426.2 C 263.8 431.1, 265 433, 270.4 438.9 C 272.2 440.9, 273.9 443.2, 274.1 444 C 274.5 445.6, 274.7 445.6, 280 445.6 L 285.5 445.6 286.2 440.7 C 287.2 434.4, 286.7 432.6, 281.8 426.1 C 279 422.4, 278.1 420.5, 277.5 417.7 C 277.1 415.7, 276 412.2, 275 410 C 273.2 405.9, 269.8 397.3, 267.4 390.5 C 266.6 388, 265 385.6, 262.5 382.8 C 258.8 378.8, 258.1 377.2, 257.2 371.3 C 256.9 369.7, 255.9 366.5, 254.9 364.2 C 253.6 361.3, 252.9 358.2, 252.5 354.3 C 251.8 348.1, 250.8 345.6, 247 341 C 244.6 338.1, 242.5 333.6, 242.5 331.3 C 242.5 330.8, 241.5 327.9, 240.3 325 C 238.3 320.3, 238 318.8, 237.5 311.9 C 236.9 302.7, 237 303, 232.7 296.6 C 229.9 292.4, 229.1 290.5, 227.8 285 C 226 277.8, 222.9 268.5, 220.4 263.1 C 219.6 261.2, 218.4 257.3, 217.9 254.4 C 217.2 250.2, 216.2 247.3, 212.9 240.8 C 208.4 231.7, 207.6 228.3, 208.8 224 C 210.2 218.9, 216.7 214.4, 225 212.9 C 230.1 211.9, 236.7 209.6, 245.9 205.5 C 249.5 203.9, 251.5 203.4, 256.9 203.1 C 263.7 202.6, 268.5 201, 280.9 195.5 C 284.7 193.8, 286.2 193.5, 292.8 193.1 C 299.4 192.8, 300.9 192.4, 305 190.7 C 309.1 188.9, 310.7 188.6, 317.7 188.2 L 325.6 187.7 335.3 183.2 L 345 178.6 352.6 178.1 C 359.2 177.7, 360.9 177.3, 364.5 175.7 C 367.4 174.3, 370.1 173.7, 373.3 173.4 C 380.4 172.9, 382.7 172, 387.2 168.4 C 392.4 164.2, 393.5 163.9, 402.8 163.2 L 410.3 162.7 420 158 C 431 152.7, 433.5 150.9, 434.1 147.9 C 435.3 141.5, 428.6 138.1, 420.5 141 C 418 141.9, 414.1 143.1, 411.9 143.7 C 409.7 144.3, 406.1 145.5, 404.1 146.4 C 401.9 147.4, 397.9 148.3, 394.5 148.7 C 387.8 149.5, 387.7 149.5, 380.8 154.2 L 375.7 157.7 367.7 158.5 C 361.6 159, 358.8 159.6, 355.7 160.9 C 353.2 162, 349.2 162.9, 345.2 163.5 C 339.5 164.2, 337.9 164.7, 330 168.5 C 321.2 172.6, 321.2 172.7, 313.7 173.2 C 309.6 173.5, 305.1 174.2, 303.6 174.8 C 302.1 175.3, 299.5 176.3, 297.8 176.9 C 295.9 177.6, 293 178.1, 290.2 178.1 C 283.6 178.1, 279.9 179.1, 272.5 182.4 C 263 186.8, 260.5 187.5, 253.1 188.1 C 246.9 188.6, 245.9 188.9, 236.2 193 C 228.1 196.5, 224.8 197.6, 220.6 198.1 C 217.7 198.5, 213.8 199.5, 212 200.4 C 207.6 202.3, 205.4 202.3, 203.9 200.3 C 201.5 197.3, 198.8 189.8, 198.1 184.1 C 197.7 180.6, 196.7 176.7, 195.5 173.8 C 193.6 169.3, 193.5 168.5, 193.1 157.8 C 192.7 145.4, 192.4 144.5, 188.1 138.1 C 183.6 131.5, 183.5 131.2, 183.1 115.6 L 182.8 101.6 180.7 96.9 C 178.9 92.8, 178.6 91.5, 178.2 84.4 L 177.7 76.6 173.5 68.1 C 169.5 59.8, 168.1 55.4, 168.1 50.7 C 168.1 49.5, 167.4 46.8, 166.5 44.7 C 165.6 42.6, 164.3 38.7, 163.7 35.9 C 163.1 33.2, 161.7 29.1, 160.7 26.9 C 159.7 24.6, 158.7 21.7, 158.5 20.3 C 157.7 16.3, 155.9 13.5, 150 7.2 C 146.9 3.9, 144.4 0.9, 144.4 0.6 C 144.4 0.3, 143.1 0, 141.6 0 C 138.9 0, 138.8 0.1, 137 3.3 M 857.5 41.6 C 854.3 43, 849.6 47.9, 847 52.5 C 845.8 54.7, 843.3 58.5, 841.4 60.9 C 839.5 63.3, 836.1 69.2, 833.8 73.9 C 831.2 79.1, 828.4 83.7, 826.6 85.7 C 825 87.6, 822.9 90.8, 821.9 92.9 C 820.9 94.9, 818.8 98.2, 817.2 100 C 815.6 101.9, 812.9 106.2, 811.2 109.5 C 808.7 114.3, 807.2 116.4, 804.1 119.2 C 799.5 123.4, 797.9 125.9, 797 130.5 C 796.1 134.7, 795.3 136.3, 791.5 141 C 789.8 143, 787.4 146.6, 786.1 148.8 C 784.8 151.1, 781.7 155.1, 779.4 157.7 C 774.4 163.3, 773.4 164.9, 771.8 170.9 C 770.3 176.2, 766.8 182.9, 762.6 188.4 C 760 191.8, 756.9 198.1, 756.9 199.9 C 756.9 201.2, 750.6 215, 742.7 231.3 C 737.9 241.1, 733.6 250.2, 733.1 251.6 C 732.7 252.9, 731.5 256.2, 730.5 258.7 C 729.5 261.3, 728.3 265.5, 727.7 268.1 C 727.2 270.7, 726.3 273.6, 725.8 274.6 C 725.3 275.6, 723.9 279, 722.8 282.1 C 720.5 288.2, 718.7 290.6, 716.4 290.6 C 713 290.6, 713.1 291.5, 712.9 226.7 L 712.8 167.2 710.7 162.5 L 708.6 157.8 708.2 140 L 707.8 122.2 705.7 117.6 C 704.3 114.5, 703.5 111.4, 703.1 107.7 C 702.1 98.7, 699.5 95.4, 693.5 95.3 C 686.7 95.3, 684 99.6, 686.3 107 C 687 109.5, 687.9 113.7, 688.1 116.5 C 688.5 120, 689.3 123, 690.7 126.3 L 692.8 130.9 693.2 148.8 L 693.5 166.6 695.7 170.9 L 697.8 175.3 698.1 259.7 C 698.5 349.1, 698.3 345.3, 701.4 349.5 C 707.3 357.9, 715.4 356.8, 717.7 347.3 C 718.3 344.9, 719.5 341.6, 720.4 339.9 C 721.4 337.9, 722.2 334.7, 722.8 330.5 C 723.3 326.5, 724.3 322.7, 725.3 320.4 C 726.4 318, 727.2 314.6, 727.6 311 C 728.3 304.5, 728.8 303.1, 732.9 296.5 C 734.5 293.8, 736.4 289.8, 737.2 287.5 C 738 285.3, 739.2 282.2, 740 280.7 C 740.8 279.2, 741.9 275.4, 742.5 272.3 C 743.8 265.8, 748 254.6, 750.3 251.3 C 751.2 250.1, 752.9 247.8, 754.1 246.3 C 755.6 244.3, 756.5 242.1, 757.3 238.8 C 757.9 235.8, 759.7 231.6, 762 227.1 C 764 223.3, 766.5 217.8, 767.5 214.9 C 771.7 203, 773.8 198.5, 777.5 194 C 778.9 192.3, 782.1 186.7, 784.7 181.6 C 787.5 175.9, 790.4 170.9, 792.1 168.9 C 793.7 167.1, 796 163.7, 797.2 161.3 C 798.5 159, 801.7 154.7, 804.4 151.7 C 809.8 145.8, 810.8 144.2, 812 139.7 C 812.6 137.3, 813.5 135.9, 816.6 132.9 C 819.8 129.8, 821.3 127.6, 824.4 121.3 C 826.6 117.1, 829.7 111.9, 831.4 109.8 C 833.1 107.7, 835.4 104.1, 836.6 101.9 C 837.7 99.6, 840 96.3, 841.6 94.4 C 844.9 90.6, 845.7 88.9, 846.9 83.8 C 848.3 77.8, 853.2 74.2, 855.2 77.7 C 855.8 78.8, 856 100.1, 856.3 184.1 L 856.6 289.1 857.9 291.6 C 859.4 294.3, 861.5 295.6, 864.5 295.6 C 869.3 295.6, 870.7 292.9, 871.3 282.5 C 871.7 275.8, 872 274.1, 873.6 270.6 C 874.6 268.4, 875.8 265, 876.3 263.1 C 877.3 258.8, 878.3 256.7, 881.3 253.1 C 884.6 249.1, 889.8 238.5, 891.3 232.9 C 892.7 227.4, 894.8 223.9, 900.3 218.5 C 903.4 215.4, 905 213.1, 908.2 206.7 C 910.4 202.3, 913.5 197.1, 915.2 195.1 C 917.8 192, 927.2 174.1, 931.2 164.9 C 931.9 163.3, 934 160.3, 935.9 158.2 C 939 154.8, 940.6 151.6, 940.7 148.8 C 940.7 146.4, 943.5 142.1, 948 137.4 C 952.2 132.8, 953.4 131, 957.3 123.1 C 959.9 117.8, 963 112.5, 964.8 110.4 C 966.5 108.3, 969.1 104.5, 970.7 101.8 C 974.4 95.3, 980.3 88.6, 982.1 88.9 C 984.8 89.3, 984.9 91.2, 984.9 152.5 C 985 199.7, 984.8 210.7, 984.1 212.5 C 983.7 213.7, 982.6 216.2, 981.9 218.1 C 980.6 221.3, 980.4 222.9, 980 239.1 L 979.6 256.6 977.6 261.4 C 975.7 266.1, 975.6 266.5, 975.1 279.2 C 974.7 292.1, 974.6 292.2, 972.6 296.8 L 970.5 301.4 970.3 325.6 C 970 350.5, 969.9 350.9, 967.3 357.2 C 963.4 366.3, 965.8 378.7, 971.7 379.8 C 976.2 380.6, 978.5 378.5, 980.3 371.5 C 980.8 369.4, 982 366, 983 364 L 984.7 360.3 985 335 L 985.4 309.7 987.5 305 L 989.7 300.3 990 285.6 L 990.4 270.9 992.5 266.3 L 994.7 261.6 995 244.4 C 995.4 226, 995.8 223.5, 998.8 222.7 C 1000 222.4, 1000 220.6, 1000 139.8 L 1000 57.2 994.5 54.5 C 986.5 50.6, 983.9 51.5, 979.7 59.8 C 978 63.2, 975.7 66.3, 972.2 70 C 968.1 74.3, 966.3 76.8, 962.9 83.2 C 960.6 87.6, 957.3 93.1, 955.4 95.4 C 953.6 97.8, 951.6 100.7, 951 101.9 C 950.4 103.1, 948.2 106.4, 946.2 109.2 C 943.6 112.8, 941.9 115.9, 940.9 119.2 C 939.2 124.4, 938.5 125.5, 932.7 132 C 929 136.2, 928.2 137.5, 925.5 143.8 C 924.7 145.7, 923.1 148, 922 149.1 C 918.7 152.2, 916.9 155.2, 915.6 160 C 914.7 163.3, 913.4 166, 910.9 169.5 C 908.5 172.9, 906.9 176, 905.9 179.2 C 904.6 183.4, 903.6 185.1, 898.5 191.5 C 894.8 196.1, 892.1 200.2, 891.5 202.1 C 890.7 204.1, 888.9 206.8, 886.5 209.5 C 884.3 211.8, 881.9 215.1, 881 216.7 C 878.7 221.4, 875.8 225, 874.5 225 C 871.6 225, 871.6 226.3, 871.3 134.4 C 871 49.2, 870.9 47.8, 869.7 45.7 C 867.1 41.3, 862 39.6, 857.5 41.6 M 507.9 75.3 C 502.3 77.3, 501 80.7, 503.2 87.3 C 504.3 90.5, 504.7 92.9, 504.7 97.2 L 504.6 102.8 500.2 112.5 C 497.7 117.8, 495.4 123.6, 495 125.3 C 493.7 130.4, 491.4 134.4, 486.8 139.1 C 481.6 144.5, 480.8 146.3, 480.1 154.5 C 479.5 161.7, 478.7 163.9, 475.1 169.2 C 470.5 176.1, 466.3 185.2, 465.6 190.1 C 463.5 205.2, 460.6 207.8, 446.6 207.8 L 437.2 207.8 432.5 205.6 L 427.8 203.4 408.4 203.2 C 387 203, 383.7 203.4, 380.7 206.2 C 378.3 208.5, 377.7 210.8, 378.9 213.4 C 380.8 217.3, 382.5 217.6, 401.2 217.8 L 417.8 217.9 421.9 219.6 C 427.3 222, 429.6 222.4, 438.3 222.9 C 450.9 223.5, 451 223.8, 443.4 245 C 442.2 248.3, 441 252.4, 440.6 254.1 C 439.6 258.1, 438.1 261, 435.3 264.4 C 432.2 268.1, 431.5 270, 430.7 276.2 C 430.3 279.2, 429.3 283, 428.2 285.5 C 427.2 287.8, 426 291.4, 425.6 293.4 C 425.2 295.5, 424 299.2, 423 301.8 C 421.3 306, 421.1 307.3, 420.7 316.5 L 420.3 326.6 415.9 335.7 L 411.6 344.7 411.4 355.9 C 411.1 370.7, 412.6 375, 418.2 375 C 423.6 375, 425 372.4, 425.7 361.6 L 426.2 353.4 430.7 344.4 L 435.3 335.3 435.7 325 C 436.1 315.3, 436.2 314.4, 438.1 310.1 C 439.5 307, 440.3 303.9, 440.6 300.3 C 441 296.9, 441.8 293.6, 443.1 290.7 C 444.1 288.3, 445.2 284.7, 445.6 282.9 C 446.4 278.6, 447.6 276.1, 450.8 272.5 C 454.1 268.8, 454.8 267, 455.5 260.5 C 455.9 257.2, 456.7 253.9, 457.7 251.7 C 458.6 249.8, 459.7 246.1, 460.3 243.6 C 461.5 238.3, 465.8 229.8, 468.3 227.9 C 470.9 226, 491.6 227.8, 497.2 230.4 C 500.7 232, 501.6 232.2, 511.3 232.5 C 521.4 232.9, 521.8 233, 526 235 C 530.2 237, 530.6 237.1, 541 237.5 C 551.2 237.9, 551.7 238, 556 240 C 559.9 241.8, 561.2 242.1, 568.4 242.5 C 584.9 243.6, 591.5 249.6, 604.2 275.2 C 609.2 285.3, 612.4 290.9, 614.7 293.6 C 616.9 296.3, 620 301.7, 624.3 310.2 C 628.5 318.6, 631.6 324, 633.7 326.5 C 635.4 328.5, 637.7 332, 638.9 334.3 C 642.8 341.7, 650.8 343.8, 655.6 338.7 C 658.8 335.2, 654.7 324.7, 646.6 315.7 C 641.2 309.7, 639.9 307.6, 638.4 301.8 C 636.8 295.6, 632.4 287.6, 628.5 283.9 C 626.3 281.8, 624.8 279.7, 624.1 277.7 C 623.5 276.1, 621.3 271.1, 619.3 266.6 C 617.3 262.2, 615.6 258, 615.6 257.2 C 615.6 252.4, 622.5 251.5, 630.8 255.2 C 636.8 258, 644.4 257.2, 646.2 253.8 C 648.6 249.4, 646 245.6, 638 241.7 C 630.4 238.1, 630.3 238.1, 617.5 237.6 C 605.1 237.1, 603.8 236.7, 598.8 232 C 596.3 229.6, 595.5 228.3, 594.7 225.3 C 593 219.1, 591.8 217, 588.4 214 C 584.1 210.4, 580.9 205.1, 579.4 199.1 C 578.2 194, 577.4 192.6, 573.7 188.1 C 570.8 184.6, 560.9 164.4, 559.3 158.5 C 558.6 156, 553.2 144.3, 546.8 131.3 L 535.5 108.5 534.6 102.2 C 532.2 83.8, 519.6 71.1, 507.9 75.3 M 517.8 118.9 C 515.5 120, 506.5 137.5, 505 143.8 C 503.9 148.6, 503 150.1, 499.7 152.8 C 496.3 155.6, 495.8 156.5, 495 160.9 C 494.1 165.6, 489.8 176.7, 484.8 187 C 481.3 194.1, 480.5 196.4, 479.6 201.8 C 478.1 211.2, 478.9 212.1, 490.6 213.1 C 495.7 213.5, 498.3 214.1, 502.1 215.6 C 506.5 217.4, 507.8 217.6, 517.1 218.1 C 526.1 218.6, 527.7 218.9, 531.9 220.5 C 536 222.1, 537.6 222.4, 545.4 222.7 C 552.9 223, 555.2 223.4, 560.2 225 C 568.4 227.6, 572.5 227.2, 572.5 223.7 C 572.5 222.3, 564.8 205.9, 559.3 195.5 C 557.2 191.6, 554.9 187, 554.1 185.3 C 553.3 183.6, 546.6 170, 539.2 155 C 531.8 140.1, 525.3 126.2, 524.8 124.3 C 523.3 119.3, 520.8 117.4, 517.8 118.9\"/></svg>Quiz</a><button>Your packs</button></nav>",
+      "css": ".ds-bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:68px;padding:.7rem 1rem;font-family:var(--font);color:var(--ink);background:var(--field)}.ds-bar a{display:inline-flex;align-items:center;gap:.35em;font-size:var(--fs-xl);font-weight:850;line-height:1;letter-spacing:-.015em;color:inherit;text-decoration:none;border-radius:6px}.ds-bar svg{height:1.35em;width:auto;overflow:visible}.ds-bar button{min-height:44px;padding:.5rem 1.1rem;font:inherit;font-weight:750;letter-spacing:-.01em;color:inherit;background:transparent;border:0;border-radius:var(--r-sm);cursor:pointer;transition:background-color 140ms}.ds-bar button:hover{background:var(--well)}.ds-bar :focus-visible{outline:3px solid var(--ink);outline-offset:3px}"
+    },
+    {
+      "name": "Floor and Score Tabs",
+      "kind": "custom",
+      "refersTo": "buzzer-lit",
+      "description": "The TV: whoever has the floor fills it, and their tab is joined to it.",
+      "html": "<div class=\"ds-tv\"><b>Ivvy picks</b><ol><li style=\"--c:var(--seat-1);--i:var(--seat-1-ink)\" class=\"ds-tv__on\">Ivvy<span>1,200</span></li><li style=\"--c:var(--seat-2);--i:var(--seat-2-ink)\">Medchu<span>800</span></li><li style=\"--c:var(--seat-3-low);--i:var(--paper)\">Scarlet<span>−200</span></li></ol></div>",
+      "css": ".ds-tv{max-width:34rem;padding:0 1rem 1rem;overflow:hidden;font-family:var(--font);background:var(--dark)}.ds-tv b{display:block;margin:0 -1rem 0;padding:1.5rem 1rem 1.25rem;font-size:var(--fs-6xl);font-weight:900;font-stretch:112%;line-height:.9;letter-spacing:-.02em;color:var(--seat-1-ink);background:var(--seat-1);border-radius:0 0 18px 18px}.ds-tv ol{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin:0;padding:.75rem 0 0;list-style:none}.ds-tv li{position:relative;display:flex;align-items:center;justify-content:space-between;gap:.5rem;height:3.5rem;padding:0 .9rem;font-weight:800;color:var(--i);background:var(--c);border-radius:14px;transition:background-color .4s}.ds-tv li:hover{background:color-mix(in oklab,var(--c),var(--i) 12%)}.ds-tv li span{font-size:var(--fs-xl);font-weight:900;font-stretch:88%;font-variant-numeric:tabular-nums}.ds-tv .ds-tv__on{height:4.25rem;margin-top:-.75rem;padding-top:.75rem;border-radius:0 0 14px 14px}"
     },
     {
       "name": "Buzzer",
       "kind": "custom",
-      "refersTo": "buzz-live",
-      "description": "The phone's round arcade buzzer, live state.",
-      "html": "<button class=\"ds-buzz\"><span>Buzz!</span></button>",
-      "css": ".ds-buzz{display:grid;place-items:center;width:12rem;aspect-ratio:1;color:var(--surface);background:var(--blue);border:3px solid var(--ink);border-radius:50%;box-shadow:0 8px 0 var(--ink),0 0 0 6px var(--paper),0 8px 0 6px var(--ink);font-family:var(--font-display);font-weight:800;font-size:2.5rem;letter-spacing:-.02em;cursor:pointer;transition:transform 60ms cubic-bezier(.2,.8,.2,1),box-shadow 60ms}.ds-buzz:active{transform:translateY(7px);box-shadow:0 1px 0 var(--ink),0 0 0 6px var(--paper),0 1px 0 6px var(--ink)}.ds-buzz:focus-visible{outline:3px solid var(--blue);outline-offset:10px}"
+      "refersTo": "buzzer-lit",
+      "description": "The whole lower part of a phone, in the player's color. Lighting up is never animated; pressing it lowers it by 12 px.",
+      "html": "<button class=\"ds-buzz\"><span>Buzzers are open</span><b>Buzz!</b><span>Tap if you know it.</span></button>",
+      "css": ".ds-buzz{display:grid;width:100%;max-width:24rem;grid-template-rows:auto 1fr auto;gap:.75rem;padding:1.1rem 22px 1.4rem;font-family:var(--font);font-size:var(--fs-md);font-weight:750;letter-spacing:-.01em;text-align:left;color:var(--seat-1-ink);background:var(--seat-1);border:0;border-radius:44px 44px 0 0;clip-path:inset(0 0 0 round 44px 44px 0 0);cursor:pointer;touch-action:manipulation}.ds-buzz b{padding:1.5rem 0;font-size:8.5rem;font-weight:900;font-stretch:88%;line-height:.8;letter-spacing:-.01em}.ds-buzz:hover{background:color-mix(in oklab,var(--seat-1),var(--seat-1-ink) 4%)}.ds-buzz:active{clip-path:inset(12px 0 0 round 44px 44px 0 0);transition:clip-path 70ms var(--ease)}.ds-buzz:focus-visible{outline:4px solid var(--seat-1-ink);outline-offset:-12px}"
     },
     {
-      "name": "TV Board Cell",
+      "name": "Board",
       "kind": "custom",
-      "refersTo": "board-cell-stage",
-      "description": "Paper value slip on the ink stage.",
-      "html": "<div class=\"ds-stage\"><div class=\"ds-cat\">Internet Lore</div><div class=\"ds-cell\">400</div><div class=\"ds-cell ds-cell--active\">600</div></div>",
-      "css": ".ds-stage{display:grid;gap:.5rem;padding:1rem;background:var(--stage);width:12rem;font-size:20px}.ds-cat{padding:.45em .4em .5em;text-align:center;font-family:var(--font-display);font-weight:800;color:var(--ink);background:var(--surface);border:2px solid var(--ink);box-shadow:.12em .12em 0 var(--red);transform:rotate(-.8deg)}.ds-cell{display:grid;place-items:center;min-height:3em;font-family:var(--font-display);font-weight:800;font-size:1.6em;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:2px;box-shadow:.14em .14em 0 #00000080}.ds-cell--active{color:var(--surface);background:var(--blue);outline:.18em solid var(--stage-text);outline-offset:.12em}"
+      "refersTo": "button",
+      "description": "Wells on the color of whoever picks. The letters get wider as a value is worth more, a played cell is gone, and only the host sees \"Hot\".",
+      "html": "<div class=\"ds-board\"><h3>Map Quest</h3><h3>Pixel Games</h3><button style=\"font-stretch:62.5%\">200</button><button style=\"font-stretch:62.5%\">200</button><i></i><button style=\"font-stretch:88%\">600</button><button style=\"font-stretch:72%\">1,000<span>Hot</span></button><button style=\"font-stretch:114%\">1,000</button></div>",
+      "css": ".ds-board{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:22rem;padding:1.5rem;font-family:var(--font);color:var(--seat-1-ink);background:var(--seat-1);border-radius:var(--r-lg)}.ds-board h3{margin:0;padding:0 .3em .3em .7rem;font-size:var(--fs-md);font-weight:800;line-height:1.05;letter-spacing:-.015em}.ds-board button{position:relative;height:3.25rem;padding:0 .7rem;font-family:var(--font);font-size:var(--fs-2xl);font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.012em;text-align:left;color:inherit;background:var(--seat-1-well);border:0;border-radius:9px;cursor:pointer;transition:background-color 120ms}.ds-board button:hover{background:color-mix(in oklab,var(--seat-1-well),var(--seat-1-ink) 16%)}.ds-board button:active{transform:scale(.97)}.ds-board button:focus-visible{outline:3px solid var(--seat-1-ink);outline-offset:3px}.ds-board span{position:absolute;top:50%;right:.6rem;padding:.25em .6em;font-size:var(--fs-xs);font-weight:800;font-stretch:100%;line-height:1.2;letter-spacing:0;color:var(--seat-1);background:var(--seat-1-ink);border-radius:.6em;transform:translateY(-50%)}"
     }
   ],
   "narrative": {
-    "northStar": "The Pasted-Up Game Show",
-    "overview": "Every surface is a set of paper slips cut out and pasted down. On the phone, the host laptop and the pack editor the slips sit on warm paper; on the TV they sit on a dark ink stage so they pop from across a room. Slips have hard 2–4 px ink outlines, hard offset shadows with no blur, and corners that are almost square. State is shown the way a zine would show it: rubber stamps with a word on them, a yellow highlighter pass behind \"you\", a ham-pink highlighter for wager clues, and one hand-drawn red marker stroke under a single heading per screen.\n\nThe system is HAM's organisation-wide System A (organization-docs/BRAND.md), specialised for a party game. It is dense where people operate (host console, editor), loud and sparse where people react (TV, buzzer), and always readable first: Atkinson Hyperlegible carries every word of UI, and Bricolage Grotesque at weight 800 is reserved for headings, scores and clue values. Decoration is cheap and physical (tape, tilt, a dot grid on the TV), never glossy: no gradients except the highlighter strips, no blur shadows, no glassmorphism, no rounded cards.\n\nMotion is short and paper-like: slips drop in, stamps thud down at a slight angle, the buzzer breathes while live. Nothing moves under reduced motion, and the one-shot \"Correct!\"/\"Incorrect\" feedback then holds still for its usual 2.4 s.",
+    "northStar": "The Floor",
+    "overview": "In a quiz the question is always the same: who has the floor? HAM Quiz answers it with color. Each player sits in one of six seats, each seat has one color, and whoever has the floor owns every screen: their color fills the TV, their own phone, and the part of the host's laptop where the answer is judged. When nobody has the floor, the room is dark.\n\nSo color here is not decoration, it is information. From across the room you can tell whose turn it is without reading a word. Everything that isn't a person is dark ink and pale type. The drama comes from two things only: one color filling a whole screen, and words so large they reach from edge to edge.\n\nIt should feel like a live show with a good stage crew. A clue is quiet, because people are reading it. A buzz, a right answer and a win are as loud as the screen allows. In between, everything steps back.",
     "keyCharacteristics": [
-      "Warm paper (#f6f1e5) and surface (#fffdf6) grounds with near-black ink (#1c1a17) for text and 2 px borders.",
-      "Hard offset shadows (2 px, 4 px, 6 px) in ink; on the TV, pure black or decorative red.",
-      "Near-zero 2 px radius everywhere; only the buzzer is round.",
-      "Stamps (uppercase, tracked, bordered, tilted −2°) carry state words.",
-      "One accent each for meaning: blue = you can press it, green = correct, rust = incorrect, pink = Hot HAM!, yellow = attention or \"you\".",
-      "Decorative red only as marker strokes, red stamp outlines, the TV starburst and shadow accents.",
-      "The TV is a dark ink stage with a faint dot grid; everything on it scales in em from one root size."
+      "Six colors that mean people, in a dark room that means nobody.",
+      "One typeface, Georama. Its letters stretch or narrow so that big words fill their line exactly.",
+      "Flat planes with large round corners, and no shadows anywhere.",
+      "White is rare, and always the thing to notice: the one main button, the room code, a pause.",
+      "Screens change by flooding: a new color grows out of the person who took the floor.",
+      "One idea in three shapes. The TV is read from a sofa, the phone is one button, the laptop is a control desk."
     ],
     "rules": [
       {
-        "name": "The Word-With-Color Rule",
-        "body": "No color carries state alone. Every green has \"Correct\", every rust has \"Incorrect\" or a minus, every pink has \"Hot HAM!\" or \"Wager\", every yellow has a sentence.",
+        "name": "The Color Is a Person Rule",
+        "body": "A seat color appears only where that player does. It is never an accent, a category, a status or a brand color. Right and wrong are not green and red: they are a word, an icon, and white or ink. The home page and the waiting pages show the six seats before anyone sits in them, and on the home page the visitor's own seat is the one they press: its color is the floor there. Packs and the editor have no players, so they have no seat colors.",
         "section": "colors"
       },
       {
-        "name": "The Red Is Paint Rule",
-        "body": "Marker red (#d93625) is 4.14:1 on paper. It decorates shapes and outlines only. If removing it would lose information, it was used wrong.",
+        "name": "The One Floor Rule",
+        "body": "One color fills a screen at a time. Everyone else's color stays inside their own score tab or row.",
+        "section": "colors"
+      },
+      {
+        "name": "The White Means Look Rule",
+        "body": "A white surface is for what must be noticed: the one main button of a screen, the room code, a pause, the option that is on. It is never used to make a panel look nicer. When the host judges, Correct is white and Incorrect is ink.",
+        "section": "colors"
+      },
+      {
+        "name": "The Word With Color Rule",
+        "body": "Color never says anything alone. Every seat color stands next to a name, and every state has a word (\"Locked out\", \"Away\", \"Wager in\"). Someone who sees no color at all loses nothing. A browser's high-contrast mode takes every color away: there, the buzzer, the buttons and the clue cells get an outline, and big words do without the plate the browser draws behind text, which would cover the line above.",
         "section": "colors"
       },
       {
         "name": "The Measured Pair Rule",
-        "body": "Every text/background pair is listed in src/features/ui/contrast.ts and tested at 4.5:1 (text) or 3:1 (non-text). A new pair is added there before it ships.",
+        "body": "Every text and background pair is listed in `src/features/ui/contrast.ts` and tested: at least 4.5:1 for text, 3:1 for outlines and very large words. A new pair goes in there before it ships.",
         "section": "colors"
       },
       {
+        "name": "The Edge to Edge Rule",
+        "body": "Big words fill their line by changing the width of the letters, never the space between them. Words that arrive with the floor spread out from condensed to full width in 0.85 s. One screen has one of them: two shouts next to each other look like two typefaces.",
+        "section": "typography"
+      },
+      {
+        "name": "The Air Between Letters Rule",
+        "body": "Letter spacing follows letter width. Heavy condensed letters have hardly any space between them, so none is taken away; wide ones can give up a little (about −0.01em up to 84% wide, −0.015em around 100%, −0.02em from 110%). Letters that touch are a mistake, however large they are.",
+        "section": "typography"
+      },
+      {
+        "name": "The Nothing Cut Off Rule",
+        "body": "What a person typed is never shortened with \"…\". It narrows, wraps, shrinks or scrolls. Three small places are allowed to: the round's title in the TV's top line, the account name in the top bar, and a very long final answer in its score tab on the TV. That answer was just up in large, and nobody can scroll a TV.",
+        "section": "typography"
+      },
+      {
         "name": "The Wordmark Is Not Type Rule",
-        "body": "\"HAM\" is always the traced wordmark SVG (currentColor fill). It is never set in Bricolage or any font, including inside \"Hot HAM!\".",
+        "body": "\"HAM\" is always the traced wordmark, in the color of the text around it. It is never typed in a font, also not inside \"Hot HAM!\".",
         "section": "typography"
       },
       {
-        "name": "The Display Face Earns Its Size Rule",
-        "body": "Bricolage appears only at 1.375rem and up, or in numerals. Controls, labels and stamps stay in Atkinson.",
-        "section": "typography"
+        "name": "The Still Thumb Rule",
+        "body": "Nothing a person is about to press moves, fades or resizes because something else changed.",
+        "section": "layout"
       },
       {
-        "name": "The No-Blur Rule",
-        "body": "Shadows have zero blur radius. A soft shadow is a different brand.",
+        "name": "The 44 Pixel Rule",
+        "body": "On touch screens every target is at least 44 px. Buttons of 36 px exist only for mouse and trackpad.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Rule",
+        "body": "No shadows, glows, blurs, textures or decorative gradients. The only fades are at the edge of something that scrolls.",
         "section": "elevation"
       },
       {
-        "name": "The Press-Into-Shadow Rule",
-        "body": "Pressable slips translate by their shadow offset on :active and lose the shadow. Nothing scales on press except the buzzer, which drops.",
-        "section": "elevation"
+        "name": "The Light Is Not Animated Rule",
+        "body": "The buzzer turning on is information, and a fade would make it unfair. It changes in one frame and moves nothing.",
+        "section": "components"
+      },
+      {
+        "name": "The Never Wait Rule",
+        "body": "No animation blocks a press or delays the game. None plays for old news either: a page that opens in the middle of a game, or comes back after a lost connection, is simply up to date. For people who prefer reduced motion they are all off: everything is in its last frame from the start, and every screen still says the same.",
+        "section": "components"
       }
     ],
     "dos": [
-      "Do put every color in :root in src/app/globals.css and add each new text/background pair to src/features/ui/contrast.ts.",
-      "Do use a stamp with a word for every state, and keep stamp rotation within ±4°.",
-      "Do use .btn--big for the single primary action on a screen and keep every phone tap target at least 44 px.",
-      "Do size everything on the TV in em off .tv so 1366×768 and 1920×1080 keep the same composition.",
-      "Do keep one red marker stroke per screen at most.",
-      "Do stop all movement under prefers-reduced-motion, but keep one-shot judged feedback visible and still."
+      "**Do** ask \"whose is this?\" before using a seat color. If the answer isn't a player, use ink and paper.",
+      "**Do** use the four surface words (`--field`, `--ink`, `--soft`, `--well`) inside a component, so it works on the dark room, on paper and on all six seats without extra rules.",
+      "**Do** give each screen one thing to look at, and make it much larger than the rest.",
+      "**Do** try every text with the longest name, prompt and answer the game allows. The gallery at `/preview` has those screens.",
+      "**Do** put a word next to every color and every icon.",
+      "**Do** say things plainly: \"Medchu got there first by 0.04 s.\""
     ],
     "donts": [
-      "Don't use marker red (#d93625) for text, links or any state signal.",
-      "Don't add blurred shadows, gradients (other than the highlighter strip), glass effects or radii above 2 px (the buzzer excepted).",
-      "Don't typeset \"HAM\" in a font; use the wordmark component.",
-      "Don't use Bricolage for controls, labels, stamps or body text.",
-      "Don't rotate cards or panels below 400 px wide.",
-      "Don't let animation delay or gate a game action.",
-      "Don't write \"Jeopardy\", \"Daily Double\" or \"Final Jeopardy\" anywhere."
+      "**Don't** use green for right and red for wrong. Emerald and vermilion are people.",
+      "**Don't** add a second typeface, a shadow, a glow, a texture or an illustration. Where a picture of the game is needed, show a small copy of the real screen, as the home page does.",
+      "**Don't** put a colored stripe on the side of a card, an outline around a filled one, or a small label in capitals above a heading.",
+      "**Don't** animate the buzzer lighting, or move anything while a thumb may be over it.",
+      "**Don't** shorten what someone typed with \"…\", apart from the three places in the Nothing Cut Off Rule.",
+      "**Don't** show pings, which clues hide a wager, or an answer before its reveal anywhere but on the host's screen.",
+      "**Don't** borrow the look of other HAM apps. This one is meant to be its own."
     ]
   }
 }

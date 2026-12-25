@@ -1,435 +1,521 @@
 ---
 name: HAM Quiz
-description: HAM System A "Cut & Paste": paper slips pasted on paper for phones, host and editor, and on an ink stage for the TV.
+description: "The Floor: a color is a person, and whoever has the floor owns every screen."
 colors:
-  paper: "#f6f1e5"
-  surface: "#fffdf6"
-  ink: "#1c1a17"
-  muted: "#5c5648"
-  red: "#d93625"
-  blue: "#1d4ed8"
-  blue-tint: "#dce5fb"
-  good: "#1e6b3a"
-  good-tint: "#ddefd9"
-  bad: "#a4271b"
-  bad-tint: "#f8dcd5"
-  hot: "#f4a6b8"
-  highlight: "#fce38a"
-  shade: "#e9e1cf"
-  rule: "#cfc5ae"
-  hot-tint: "#fde4ea"
-  blue-press: "#173fb0"
-  good-press: "#17562e"
-  bad-press: "#8a1f15"
-  tape: "#e6d8b0b8"
-  tape-edge: "#b9a87a"
-  stage: "#1c1a17"
-  stage-raise: "#2b2824"
-  stage-text: "#f6f1e5"
-  stage-muted: "#b9b09c"
-  stage-faint: "#a39a86"
-  stage-blue: "#8eaeff"
-  stage-good: "#9dd9ae"
-  stage-bad: "#ff9a8a"
+  dark: "#121017"
+  raise: "#1e1b26"
+  lift: "#2a2633"
+  line: "#3a3547"
+  edge: "#847d99"
+  paper: "#f7f5ff"
+  press: "#e4dff5"
+  dim: "#b9b3cc"
+  paper-dim: "#5b556e"
+  alert: "#ff9b87"
+  paper-alert: "#b42318"
+  seat-1: "#ffbf1f"
+  seat-1-ink: "#2a1600"
+  seat-1-well: "#dea419"
+  seat-1-soft: "#533602"
+  seat-1-low: "#614c2b"
+  seat-2: "#3730ff"
+  seat-2-ink: "#f7f5ff"
+  seat-2-well: "#475aff"
+  seat-2-soft: "#ced8ff"
+  seat-2-low: "#1d2466"
+  seat-3: "#ff9acb"
+  seat-3-ink: "#3a0020"
+  seat-3-well: "#e183b0"
+  seat-3-soft: "#622041"
+  seat-3-low: "#624054"
+  seat-4: "#ff4f22"
+  seat-4-ink: "#2a0700"
+  seat-4-well: "#ea481e"
+  seat-4-soft: "#4b1202"
+  seat-4-low: "#632b25"
+  seat-5: "#00b57f"
+  seat-5-ink: "#001f14"
+  seat-5-well: "#00a171"
+  seat-5-soft: "#003725"
+  seat-5-low: "#21493c"
+  seat-6: "#cdb8ff"
+  seat-6-ink: "#1d0b45"
+  seat-6-well: "#b19ee3"
+  seat-6-soft: "#3e2f6b"
+  seat-6-low: "#514965"
 typography:
   display:
-    fontFamily: "Bricolage Grotesque Variable, Bricolage Fallback, system-ui, Arial Black, sans-serif"
-    fontSize: "clamp(2.25rem, 6.5vw, 4rem)"
-    fontWeight: 800
-    lineHeight: 1.04
-    letterSpacing: "-0.02em"
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "12.5rem"
+    fontWeight: 900
+    lineHeight: 0.8
+    letterSpacing: "-0.01em"
+  page:
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "5.5rem"
+    fontWeight: 900
+    lineHeight: 0.95
+    letterSpacing: "-0.012em"
+    fontVariation: "'wdth' 88"
+  clue:
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "4.5rem"
+    fontWeight: 700
+    lineHeight: 1.08
+    letterSpacing: "-0.012em"
+    fontVariation: "'wdth' 94"
+  seconds:
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "3.75rem"
+    fontWeight: 900
+    lineHeight: 0.85
+    letterSpacing: "-0.025em"
+    fontFeature: "'tnum'"
   headline:
-    fontFamily: "Bricolage Grotesque Variable, Bricolage Fallback, system-ui, Arial Black, sans-serif"
-    fontSize: "2.25rem"
-    fontWeight: 800
-    lineHeight: 1.12
-    letterSpacing: "-0.02em"
-  title:
-    fontFamily: "Bricolage Grotesque Variable, Bricolage Fallback, system-ui, Arial Black, sans-serif"
-    fontSize: "1.375rem"
-    fontWeight: 800
-    lineHeight: 1.12
-    letterSpacing: "-0.02em"
-  numeral:
-    fontFamily: "Bricolage Grotesque Variable, Bricolage Fallback, system-ui, Arial Black, sans-serif"
-    fontSize: "1.75rem"
-    fontWeight: 800
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "3rem"
+    fontWeight: 900
     lineHeight: 1
-    letterSpacing: "-0.03em"
-    fontFeature: "tnum"
-  body:
-    fontFamily: "Atkinson Hyperlegible, Atkinson Fallback, Verdana, system-ui, sans-serif"
-    fontSize: "1rem"
-    fontWeight: 400
-    lineHeight: 1.5
-  body-strong:
-    fontFamily: "Atkinson Hyperlegible, Atkinson Fallback, Verdana, system-ui, sans-serif"
-    fontSize: "1rem"
+    letterSpacing: "-0.015em"
+  number:
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "2.5rem"
+    fontWeight: 900
+    lineHeight: 1
+    letterSpacing: "-0.02em"
+    fontFeature: "'tnum'"
+    fontVariation: "'wdth' 88"
+  heading:
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "2.125rem"
+    fontWeight: 900
+    lineHeight: 1.05
+    letterSpacing: "-0.015em"
+  prompt:
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "1.75rem"
     fontWeight: 700
+    lineHeight: 1.16
+    letterSpacing: "-0.012em"
+    fontVariation: "'wdth' 94"
+  title:
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "1.4375rem"
+    fontWeight: 850
+    lineHeight: 1.05
+    letterSpacing: "-0.015em"
+  lead:
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "1.1875rem"
+    fontWeight: 750
     lineHeight: 1.2
+    letterSpacing: "-0.01em"
+  body:
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 500
+    lineHeight: 1.45
+  control:
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 750
+    lineHeight: 1.15
+    letterSpacing: "-0.01em"
   label:
-    fontFamily: "Atkinson Hyperlegible, Atkinson Fallback, Verdana, system-ui, sans-serif"
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 750
+    lineHeight: 1.45
+  small:
+    fontFamily: "Georama Variable, Georama Fallback, system-ui, sans-serif"
     fontSize: "0.8125rem"
-    fontWeight: 700
-    lineHeight: 1.35
-    letterSpacing: "0.12em"
-  stamp:
-    fontFamily: "Atkinson Hyperlegible, Atkinson Fallback, Verdana, system-ui, sans-serif"
-    fontSize: "0.8125rem"
-    fontWeight: 700
-    lineHeight: 1.35
-    letterSpacing: "0.08em"
+    fontWeight: 750
+    lineHeight: 1.4
 rounded:
-  sm: "2px"
-  full: "50%"
+  small: "10px"
+  sm: "12px"
+  big: "16px"
+  md: "18px"
+  lg: "26px"
+  dialog: "28px"
+  buzzer: "44px"
 spacing:
-  gutter: "16px"
-  topbar-height: "60px"
-  page-max: "72rem"
-  page-narrow: "44rem"
-  host-max: "90rem"
-  phone-column: "34rem"
+  tight: "0.5rem"
+  stack: "1rem"
+  grid: "1.25rem"
+  panel: "1.5rem"
+  gutter: "clamp(16px, 2.2vw, 26px)"
 components:
   button:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-strong}"
+    backgroundColor: "{colors.lift}"
+    textColor: "{colors.paper}"
+    typography: "{typography.control}"
     rounded: "{rounded.sm}"
-    padding: "0.5rem 1rem"
+    padding: "0.5rem 1.1rem"
     height: "44px"
   button-hover:
-    backgroundColor: "{colors.blue-tint}"
+    backgroundColor: "color-mix(in oklab, #2a2633, #f7f5ff 12%)"
   button-primary:
-    backgroundColor: "{colors.blue}"
-    textColor: "{colors.surface}"
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.dark}"
+    typography: "{typography.control}"
     rounded: "{rounded.sm}"
-    padding: "0.5rem 1rem"
+    padding: "0.5rem 1.1rem"
     height: "44px"
   button-primary-hover:
-    backgroundColor: "{colors.blue-press}"
-  button-good:
-    backgroundColor: "{colors.good}"
-    textColor: "{colors.surface}"
-  button-good-hover:
-    backgroundColor: "{colors.good-press}"
-  button-bad:
-    backgroundColor: "{colors.bad}"
-    textColor: "{colors.surface}"
-  button-bad-hover:
-    backgroundColor: "{colors.bad-press}"
+    backgroundColor: "color-mix(in oklab, #f7f5ff, #121017 10%)"
+  button-danger:
+    backgroundColor: "{colors.alert}"
+    textColor: "{colors.dark}"
+    rounded: "{rounded.sm}"
   button-quiet:
     backgroundColor: "transparent"
-    textColor: "{colors.blue}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.sm}"
   button-big:
-    padding: "0.75rem 1.4rem"
-    height: "56px"
+    rounded: "{rounded.big}"
+    padding: "0.75rem 1.6rem"
+    height: "58px"
   button-small:
-    padding: "0.3rem 0.7rem"
+    rounded: "{rounded.small}"
+    padding: "0.3rem 0.85rem"
     height: "36px"
-  button-small-touch:
-    padding: "0.45rem 0.7rem"
-    height: "44px"
   input:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.raise}"
+    textColor: "{colors.paper}"
     rounded: "{rounded.sm}"
-    padding: "0.5rem 0.7rem"
-    height: "44px"
+    padding: "0.5rem 0.85rem"
+    height: "46px"
+  tag:
+    backgroundColor: "{colors.lift}"
+    textColor: "{colors.paper}"
+    padding: "0.2em 0.65em"
   panel:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    padding: "1.25rem"
-  panel-sunk:
-    backgroundColor: "{colors.shade}"
-    textColor: "{colors.ink}"
-  stamp:
-    textColor: "{colors.ink}"
-    typography: "{typography.stamp}"
-    rounded: "{rounded.sm}"
-    padding: "0.12em 0.55em"
-  stamp-ink:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.surface}"
-  stamp-good:
-    backgroundColor: "{colors.good}"
-    textColor: "{colors.surface}"
-  stamp-bad:
-    backgroundColor: "{colors.bad}"
-    textColor: "{colors.surface}"
-  stamp-hot:
-    backgroundColor: "{colors.hot}"
-    textColor: "{colors.ink}"
-  stamp-warn:
-    backgroundColor: "{colors.highlight}"
-    textColor: "{colors.ink}"
-  banner-warn:
-    backgroundColor: "{colors.highlight}"
-    textColor: "{colors.ink}"
-    padding: "0.7rem 1rem"
-  banner-info:
-    backgroundColor: "{colors.blue-tint}"
-    textColor: "{colors.ink}"
-    padding: "0.7rem 1rem"
-  banner-bad:
-    backgroundColor: "{colors.bad-tint}"
-    textColor: "{colors.ink}"
-    padding: "0.7rem 1rem"
-  toast:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.stage-text}"
-    padding: "0.7rem 0.9rem"
+    backgroundColor: "{colors.raise}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.lg}"
+    padding: "{spacing.panel}"
   dialog:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    width: "min(32rem, calc(100% - 32px))"
-  buzz-live:
-    backgroundColor: "{colors.blue}"
-    textColor: "{colors.surface}"
-    rounded: "{rounded.full}"
-    size: "min(70vw, 17rem, 32dvh)"
-  buzz-idle:
-    backgroundColor: "{colors.shade}"
-    textColor: "{colors.muted}"
-    rounded: "{rounded.full}"
-  buzz-early:
-    backgroundColor: "{colors.bad}"
-    textColor: "{colors.surface}"
-    rounded: "{rounded.full}"
-  ping:
-    textColor: "{colors.muted}"
-  ping-slow:
-    backgroundColor: "{colors.highlight}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-  tv-margin:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-  board-cell-stage:
+    backgroundColor: "{colors.raise}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.dialog}"
+    width: "33rem"
+  banner:
     backgroundColor: "{colors.paper}"
-    textColor: "{colors.ink}"
-  board-cell-stage-active:
-    backgroundColor: "{colors.blue}"
-    textColor: "{colors.surface}"
-  board-cell-host:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    height: "3.25rem"
-  board-cell-host-wager:
-    backgroundColor: "{colors.hot-tint}"
-    textColor: "{colors.ink}"
-  tv-score:
-    backgroundColor: "{colors.stage-raise}"
-    textColor: "{colors.stage-text}"
-  tv-score-answering:
-    backgroundColor: "{colors.blue}"
-    textColor: "{colors.stage-text}"
+    textColor: "{colors.dark}"
+    rounded: "{rounded.big}"
+    padding: "0.8rem 1.1rem"
+  toast:
+    backgroundColor: "{colors.alert}"
+    textColor: "{colors.dark}"
+    rounded: "{rounded.big}"
+  buzzer-waiting:
+    backgroundColor: "{colors.raise}"
+    textColor: "{colors.edge}"
+    rounded: "{rounded.buzzer}"
+  buzzer-lit:
+    backgroundColor: "{colors.seat-1}"
+    textColor: "{colors.seat-1-ink}"
+    rounded: "{rounded.buzzer}"
+  buzzer-sent:
+    backgroundColor: "{colors.seat-1-well}"
+    textColor: "{colors.seat-1-ink}"
+    rounded: "{rounded.buzzer}"
+  buzzer-out:
+    backgroundColor: "{colors.seat-1-low}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.buzzer}"
 ---
 
 # Design System: HAM Quiz
 
 ## Overview
 
-**Creative North Star: "The Pasted-Up Game Show"**
+**Creative North Star: "The Floor"**
 
-Every surface is a set of paper slips cut out and pasted down. On the phone, the host laptop and the pack editor the slips sit on warm paper; on the TV they sit on a dark ink stage so they pop from across a room. Slips have hard 2–4 px ink outlines, hard offset shadows with no blur, and corners that are almost square. State is shown the way a zine would show it: rubber stamps with a word on them, a yellow highlighter pass behind "you", a ham-pink highlighter for wager clues, and one hand-drawn red marker stroke under a single heading per screen.
+In a quiz the question is always the same: who has the floor? HAM Quiz answers it with color. Each player sits in one of six seats, each seat has one color, and whoever has the floor owns every screen: their color fills the TV, their own phone, and the part of the host's laptop where the answer is judged. When nobody has the floor, the room is dark.
 
-The system is HAM's organisation-wide System A (organization-docs/BRAND.md), specialised for a party game. It is dense where people operate (host console, editor), loud and sparse where people react (TV, buzzer), and always readable first: Atkinson Hyperlegible carries every word of UI, and Bricolage Grotesque at weight 800 is reserved for headings, scores and clue values. Decoration is cheap and physical (tape, tilt, a dot grid on the TV), never glossy: no gradients except the highlighter strips, no blur shadows, no glassmorphism, no rounded cards.
+So color here is not decoration, it is information. From across the room you can tell whose turn it is without reading a word. Everything that isn't a person is dark ink and pale type. The drama comes from two things only: one color filling a whole screen, and words so large they reach from edge to edge.
 
-Motion is short and paper-like: slips drop in, stamps thud down at a slight angle, the buzzer breathes while live and shakes "no" once on a false start. Nothing moves under reduced motion, and the one-shot "Correct!"/"Incorrect" feedback then holds still for its usual 2.4 s.
+It should feel like a live show with a good stage crew. A clue is quiet, because people are reading it. A buzz, a right answer and a win are as loud as the screen allows. In between, everything steps back.
 
 **Key Characteristics:**
-- Warm paper (#f6f1e5) and surface (#fffdf6) grounds with near-black ink (#1c1a17) for text and 2 px borders.
-- Hard offset shadows (2 px, 4 px, 6 px) in ink; on the TV, pure black or decorative red.
-- Near-zero 2 px radius everywhere; only the buzzer is round.
-- Stamps (uppercase, tracked, bordered, tilted −2°) carry state words.
-- One accent each for meaning: blue = you can press it, green = correct, rust = incorrect, pink = Hot HAM!, yellow = attention or "you".
-- Decorative red only as marker strokes, red stamp outlines, the TV starburst and shadow accents.
-- The TV is a dark ink stage with a faint dot grid; everything on it scales in em from one root size.
+
+- Six colors that mean people, in a dark room that means nobody.
+- One typeface, Georama. Its letters stretch or narrow so that big words fill their line exactly.
+- Flat planes with large round corners, and no shadows anywhere.
+- White is rare, and always the thing to notice: the one main button, the room code, a pause.
+- Screens change by flooding: a new color grows out of the person who took the floor.
+- One idea in three shapes. The TV is read from a sofa, the phone is one button, the laptop is a control desk.
 
 ## Colors
 
-A warm, papery neutral base with five functional accents, each paired with a word, and one decorative red that never carries meaning.
+A near-black violet room, pale lilac-white type, and six loud colors that belong to people.
 
-### Primary
-- **Press Blue** (blue): the only interactive color. Primary buttons, links, the live buzzer, focus rings (3 px outline, 3 px offset), the active board cell, the "you pick" slip, and the answering player's TV tile. Hover darkens it to blue-press (#173fb0).
-- **Press Tint** (blue-tint): hover fill for ordinary buttons, the info banner, the "answering" attempt row and the revealed final response on the host.
+### Primary: the six seats
 
-### Secondary
-- **Correct Green** (good): "Correct" buttons and stamps, the "You're up!" slip, the correct flash. Always paired with the word. Tint (good-tint) for correct rows and the submitted tag on the TV.
-- **Incorrect Rust** (bad): "Incorrect" buttons and stamps, negative scores, field errors, the low-time countdown fill, the "Too early!" buzzer. Always paired with the word or a minus sign. Tint (bad-tint) for incorrect rows and the error banner.
+A player's color is their place in the room's player list, so it is the same on every screen and never changes during a game. Each seat has five tones:
 
-### Tertiary
-- **Ham Pink** (hot): the "Hot HAM!" wager brand and wager stamps. The host board uses a lighter pink (hot-tint, #fde4ea) for hidden wager cells.
-- **Highlighter Yellow** (highlight): answers, warnings, the stale/paused banner, the "you" row highlight strip, the host's "slow" ping chip and text selection.
-- **Marker Red** (red): decorative only. Marker underline, red stamp double outline, the "Too early!" buzzer's outer ring, TV category-slip shadow, TV room-code letter shadow, podium shadow, the Hot HAM! starburst. Never text, never a state signal.
+| Seat | Name | Color | Ink | Soft | Well | Low |
+|---|---|---|---|---|---|---|
+| 1 | Marigold | #ffbf1f | #2a1600 | #533602 | #dea419 | #614c2b |
+| 2 | Indigo | #3730ff | #f7f5ff | #ced8ff | #475aff | #1d2466 |
+| 3 | Pink | #ff9acb | #3a0020 | #622041 | #e183b0 | #624054 |
+| 4 | Vermilion | #ff4f22 | #2a0700 | #4b1202 | #ea481e | #632b25 |
+| 5 | Emerald | #00b57f | #001f14 | #003725 | #00a171 | #21493c |
+| 6 | Lilac | #cdb8ff | #1d0b45 | #3e2f6b | #b19ee3 | #514965 |
 
-### Neutral
-- **Paper** (paper): page background on every paper surface; also TV board cells and TV tags.
-- **Surface** (surface): panels, cards, inputs, dialogs, clue cards, button faces.
-- **Ink** (ink): all text, every border, every hard shadow, ink header bars on clue cards, the toast background.
-- **Muted Ink** (muted): secondary text, disabled buttons (dashed outline), idle buzzer label. 6.47:1 on paper.
-- **Shade** (shade): sunken paper: the idle buzzer, the empty-state panel.
-- **Rule** (rule): dashed hairlines between list rows and section dividers. Decorative; never text.
-- **Tape** (tape, tape-edge): the translucent masking-tape strip and its dashed ends. Decorative only.
+- **Color:** the surface. **Ink:** the text on it, a very dark version of the same hue (indigo is dark enough for pale text). **Soft:** quieter text on it.
+- **Well:** a step into the surface, for buttons and board cells that stand on it.
+- **Low:** the same person, dimmed: locked out, away, sitting out, or in the "Too early!" moment. Pale text goes on it.
 
-### Stage (TV)
-- **Stage** (stage) and **Stage Raise** (stage-raise): the TV background and score tiles.
-- **Stage Text / Muted / Faint**: TV text at three strengths (15.4:1, ≥4.5:1, ≥4.5:1 on stage).
-- **Stage Blue / Good / Bad**: lifted accents for the dark stage: "Picks" tag and outlines, negative TV scores.
+### Neutral: the room
+
+- **Room Ink** (#121017): the open floor. Every page starts here.
+- **Raised Ink** (#1e1b26): panels, dialogs, the unlit buzzer.
+- **Lifted Ink** (#2a2633): buttons, sunken rows, the host's next step.
+- **Hairline** (#3a3547): thin dividers, and buttons on panels.
+- **Edge** (#847d99): outlines that must be seen (inputs, switches) and the word on an unlit buzzer.
+- **Paper** (#f7f5ff): text, and the few surfaces that must be noticed. **Pressed Paper** (#e4dff5) is the same surface while hovered or held.
+- **Dim** (#b9b3cc) and **Paper Dim** (#5b556e): quieter text, on ink and on paper.
+- **Salmon Alert** (#ff9b87) and **Paper Alert** (#b42318): errors and "are you sure", on ink and on paper.
+
+### Who has the floor
+
+One place decides it for every screen (`floorOwner` in `src/features/ui/seat.ts`):
+
+| Moment | Whose color fills the screen |
+|---|---|
+| Round intro, choosing a clue | the player who picks |
+| Hot HAM! wager | the player who found it |
+| The host is reading, buzzers open | nobody: dark |
+| Someone buzzed in | that player |
+| Correct | that player keeps it until the host goes back to the board |
+| Incorrect | that player for 2.4 more seconds, then dark (TV and phones; the host's area goes dark at once, so they can carry on) |
+| Final round, judging | the player whose answer is up |
+| Lobby, paused, nobody got it | nobody: dark |
+
+A player's own phone is in their color in the lobby too, because the phone is theirs. On the results screen everybody has the floor at once: the wall is divided by score.
 
 ### Named Rules
-**The Word-With-Color Rule.** No color carries state alone. Every green has "Correct", every rust has "Incorrect" or a minus, every pink has "Hot HAM!" or "Wager", every yellow has a sentence.
 
-**The Red Is Paint Rule.** Marker red (#d93625) is 4.14:1 on paper. It decorates shapes and outlines only. If removing it would lose information, it was used wrong.
+**The Color Is a Person Rule.** A seat color appears only where that player does. It is never an accent, a category, a status or a brand color. Right and wrong are not green and red: they are a word, an icon, and white or ink. The home page and the waiting pages show the six seats before anyone sits in them, and on the home page the visitor's own seat is the one they press: its color is the floor there. Packs and the editor have no players, so they have no seat colors.
 
-**The Measured Pair Rule.** Every text/background pair is listed in `src/features/ui/contrast.ts` and tested at 4.5:1 (text) or 3:1 (non-text). A new pair is added there before it ships.
+**The One Floor Rule.** One color fills a screen at a time. Everyone else's color stays inside their own score tab or row.
+
+**The White Means Look Rule.** A white surface is for what must be noticed: the one main button of a screen, the room code, a pause, the option that is on. It is never used to make a panel look nicer. When the host judges, Correct is white and Incorrect is ink.
+
+**The Word With Color Rule.** Color never says anything alone. Every seat color stands next to a name, and every state has a word ("Locked out", "Away", "Wager in"). Someone who sees no color at all loses nothing. A browser's high-contrast mode takes every color away: there, the buzzer, the buttons and the clue cells get an outline, and big words do without the plate the browser draws behind text, which would cover the line above.
+
+**The Measured Pair Rule.** Every text and background pair is listed in `src/features/ui/contrast.ts` and tested: at least 4.5:1 for text, 3:1 for outlines and very large words. A new pair goes in there before it ships.
 
 ## Typography
 
-**Display Font:** Bricolage Grotesque Variable (with a metric-matched Arial Bold fallback, then system-ui, Arial Black)
-**Body Font:** Atkinson Hyperlegible 400 and 700 (with a metric-matched Verdana fallback, then system-ui)
+**Font:** Georama, a variable typeface, self-hosted (with a resized Arial, then system-ui)
 
-**Character:** A chunky, slightly irregular grotesque at 800 for anything you read from a distance (headings, scores, clue values, the buzzer label), against a deliberately plain, high-legibility sans for every control and sentence. The pairing reads as a handmade poster with very clear instructions on it.
+**Character:** Plain and sturdy, a little wide-shouldered. What makes it ours is the width axis: the same letters run from condensed (62.5%) to very wide (150%), so one family does everything from the label of a field to a name that fills a TV.
 
 ### Hierarchy
-- **Display** (800, clamp(2.25rem, 6.5vw, 4rem), 1.04): the home hero only. Phone big headings use clamp(1.75rem, 8vw, 2.4rem).
-- **Headline** (800, 2.25rem / 36 px, 1.12, −0.02em): page h1 (packs, editor, host lobby), host results title.
-- **Title** (800, 1.375rem / 22 px, 1.12): panel and section h2. Home cards step up to 1.75rem.
-- **Numeral** (800, 1.25–2.05em, 1, −0.03em, tabular): scores, board values, clue values, room codes (with +0.08–0.2em tracking).
-- **Body** (400, 1rem / 16 px, 1.5): sentences. Clue prompts are body font at 700: 1.375rem on the phone, 1.75rem on the host, 1–2.6em on the TV by prompt length (counted double beside a picture).
-- **Label** (700, 0.8125rem / 13 px, 0.12em, uppercase): eyebrows above fields and sections. Field labels are 0.875rem 700, not uppercase.
-- **Stamp** (700, 0.8125rem, 0.08em, uppercase): state stamps; `--fs-2xs` (0.75rem) for tags inside board cells and host roster rows.
 
-The type scale is `--fs-2xs` 0.75 (the floor: tags and labels inside dense board cells and rows) · `--fs-xs` 0.8125 · `--fs-sm` 0.875 · `--fs-md` 1 · `--fs-lg` 1.125 · `--fs-xl` 1.375 · `--fs-2xl` 1.75 · `--fs-3xl` 2.25 · `--fs-4xl` 3 rem. The TV uses its own em scale off a root of min(1.5625vw, 2.78vh) (30 px at 1920×1080, about 21 px at 1366×768, fixed 15 px below 900×520).
+There is one ladder of twelve sizes, each about 1.2 times the one below it: 0.8125, 0.9375, 1, 1.1875, 1.4375, 1.75, 2.125, 2.5, 3, 3.75, 4.5 and 5.5rem. A fixed size always comes from this list, and a size that grows with the window starts and ends on it. Only words that are fitted to their box have sizes of their own.
+
+- **Display** (900, any width, line-height 0.8, 0 to −0.01em): the big words: "You're up!", a name, an answer. They have no fixed size. They are fitted to their box (see below), which is the width of a phone or most of the TV.
+- **Page** (900, 2.5 to 5.5rem, 84–88% wide) and **Headline** (900, 3rem, −0.015em): the title of a page, and on the host's laptop the one sentence that says what is going on.
+- **Prompt** (700–780, 82–94% wide, line-height 1–1.16): the clue. Up to 1.75rem on a phone, 3 to 4.5rem on the host's laptop, up to 150 units on the TV. Its lines are balanced, so a clue never ends on one lonely word.
+- **Number** (900, 80–110% wide, tabular, −0.012 to −0.03em): scores, values, seconds. 2.5rem on a phone, 3.75rem for the host's seconds.
+- **Heading** (900, 2.125rem) and **Title** (850, 1.4375rem): a card that starts something, and an ordinary panel.
+- **Lead** (750–800, 1.1875rem): names in lists, big buttons, the line that explains a moment.
+- **Body** (500, 1rem, 1.45): everything explained in a sentence. Lines are at most 34 to 40rem long.
+- **Control** (750, 1rem, −0.01em) and **Label** (750, 0.9375rem): buttons, field names. **Small** (750, 0.8125rem) is for tags and small print, and nothing is smaller, except words that are part of a drawn picture (the small screens on the home page).
+
+The TV has a ladder of its own, in its own unit (see Layout): 24, 30, 38, 46, 54, 66, 84, 100, 150 and 210. At 1080p a unit is a pixel, so nothing on the TV is under 24 px.
+
+Everything is in sentence case, except room codes.
+
+### Fitting words
+
+The words in this game are whatever people type: a name can be 32 letters, a clue or an answer 500. Two helpers in `src/features/ui/fit-text.tsx` make every length look designed:
+
+- **Big words** (a name on the floor, "Ivvy picks", "You're up!") pick their own line breaks and size, then each line is widened or narrowed until it reaches both edges, or until its letters are at their widest. Their letters may be anything from 62.5% to 150% wide. A line with too few letters gets another word, not more height: on the TV, Bartholomew "picks" but Ivvy "picks a clue", so the board under it is the same size for everyone.
+- **Answers, and names in lists,** are fitted without the widening: 62.5% to 100%, and the same width in every line. So an answer looks the same on the TV and on a phone, and like something a person wrote.
+- A short word such as "is" only gets a line to itself if that makes everything much bigger. A username too long for one line is cut in two between whole letters, with a hyphen where the cut goes through a word. An answer is cut without one, because a hyphen could be part of it. A browser that can't tell where a letter ends never cuts.
+- **Prompts** wrap normally, at the largest size that fits. When even the smallest readable size is too large, a phone scrolls the text and fades it out at the bottom, and the host's page gets longer. Nobody can scroll a TV, so there the text gets as small as it has to.
+- Text of up to 60 letters counts as big words, longer text as a prompt.
+- **Line breaks people type** become spaces: where a line ends is decided by the screen.
+- **Quote marks and apostrophes people type** are drawn curly in clues and names. Apart from line breaks, an answer is drawn exactly as it was typed, because every character may be part of it.
+- **Every alphabet fits.** The room above and below a line comes from the ink of its own letters, so accents, emoji and Arabic are never cut off. Only in the scores on the results wall may a comma hang lower, so 1,200 is as large as the 600 next to it.
 
 ### Named Rules
-**The Wordmark Is Not Type Rule.** "HAM" is always the traced wordmark SVG (currentColor fill). It is never set in Bricolage or any font, including inside "Hot HAM!".
 
-**The Display Face Earns Its Size Rule.** Bricolage appears only at 1.375rem and up, or in numerals. Controls, labels and stamps stay in Atkinson.
+**The Edge to Edge Rule.** Big words fill their line by changing the width of the letters, never the space between them. Words that arrive with the floor spread out from condensed to full width in 0.85 s. One screen has one of them: two shouts next to each other look like two typefaces.
+
+**The Air Between Letters Rule.** Letter spacing follows letter width. Heavy condensed letters have hardly any space between them, so none is taken away; wide ones can give up a little (about −0.01em up to 84% wide, −0.015em around 100%, −0.02em from 110%). Letters that touch are a mistake, however large they are.
+
+**The Nothing Cut Off Rule.** What a person typed is never shortened with "…". It narrows, wraps, shrinks or scrolls. Three small places are allowed to: the round's title in the TV's top line, the account name in the top bar, and a very long final answer in its score tab on the TV. That answer was just up in large, and nobody can scroll a TV.
+
+**The Wordmark Is Not Type Rule.** "HAM" is always the traced wordmark, in the color of the text around it. It is never typed in a font, also not inside "Hot HAM!".
 
 ## Layout
 
-- **Paper pages** (home, packs, editor, notices): a 60 px top bar with a 2 px ink bottom rule, then a centred `.page` column, max 72rem (44rem narrow), padding 2rem top and 4rem bottom, with 16 px safe-area-aware side gutters. Notices (loading, sign-in, errors, closed rooms) use `NoticeShell`: the same top bar with the lockup only, then a 34rem column that starts 12vh down (padding, so the page never scrolls). When a signed-in host still has rooms open, home adds a "Your open rooms" panel under the hero: dashed-ruled rows with the code in Bricolage, a status stamp, the player count, then Open (primary) and Close (a dialog confirms it). The editor offers unsaved edits left from an earlier visit in a "Restore your unsaved edits?" dialog with Restore (primary, focused first) and Discard (rust); Escape and the backdrop don't dismiss it, so a stray click can't decide someone's work.
-- **Host console:** lobby is a 12-column grid (players 4 · invite 4 · big screen 4 · setup 12), collapsing to 6+6+12 below 1180 px and one column below 720 px, with a sticky "Start game" bar at the bottom. Panels in a row share one height, roster rows carry each phone's ping chip, timer inputs are 8rem wide, and the start bar paints a paper band above itself so content disappears cleanly under it. While settings are unsaved the bar says so, offers "Save changes" and disables "Start game". In game, a main column plus a 17–21rem sticky score sidebar, collapsing to one column below 960 px. The clue card's action area has the same shape in every stage, so the main button never moves: a status sentence with the countdown at its right, then the buttons, then the attempts list. It is sticky at the bottom of the viewport. In the lobby and on results the top bar carries a small "Close room" button, confirmed in a dialog. In game, the "TV link" button opens a dialog; replacing the link asks first ("Replace the TV link now?", Cancel focused, rust "Yes, make a new link"), because a screen showing the game drops off.
-- **Player phone:** one column, max 34rem, full dynamic height: top bar (lockup, room code, connection), a "you" strip (name and score), banners, then a flex main area where the buzzer pins to the bottom (`margin-top: auto`). Phone banners are compact (0.45rem × 0.75rem padding, `--fs-sm` title) so a reconnecting or paused banner never pushes the buzzer off screen. The logo links home only in the lobby, on results and on the bench. Above 600 px the column gets 2 px ink side borders.
-- **TV stage:** a full-viewport three-row grid (header, main, score strip) with overflow hidden and everything in em, so 1366×768 and 1920×1080 have the same composition. Below 900 px wide or 520 px tall it becomes a scrolling page at 15 px.
-- **Board:** CSS grid, one column per category, header row plus one row per value via subgrid. Gaps: 0.45em TV, 0.4rem host (0.25rem up to 480 px), 0.25rem phone.
-- **Rhythm:** spacing uses literal rem steps rather than tokens: 0.25, 0.35, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5 rem. Stacks default to 1rem gaps (0.5rem tight); rows to 0.75rem.
-- **Breakpoints in use:** 400, 420, 560, 600, 640, 720, 760, 900 (TV), 960, 1180 px, plus a 30rem container query for the display-link panel.
+Each screen has one job, and its layout never moves while that job is going on.
+
+**TV.** Everything is measured in one unit: 1/1080 of the height or 1/1920 of the width, whichever is smaller, so 1366×768 and 4K get the same picture. The screen is a floor with a strip of score tabs along the bottom. On the floor there are two layouts: a **question** to read (category and value on top, the prompt as large as it fits, what to do and the seconds below) and a **moment** (one huge thing, a line about it, a number). Space for the standing tabs is reserved while a clue is read, so nothing shifts when the buzzers open. While somebody answers a wager clue the seconds are huge, so they get a taller row and never stand on the question. In a tall window the parts stack, "Hot" goes over "HAM!", and the tabs wrap into rows of up to three. A tablet held upright is not that tall, so in its lobby the code to scan stands beside the text.
+
+**Phone.** During a clue the page is exactly one screen tall and doesn't scroll. The lower part is one block, `clamp(min(10.5rem, 43dvh), 100dvh − 20rem, 55dvh)` high; the clue takes what is left above it. The height depends only on the screen, so the buzzer never moves under the thumb. On a very small screen, or with very large text, the page is a little longer than the screen and the block stays where it is. When one huge thing fills the screen, it shrinks before a long clue does. For a player who has to answer, the category and value, the clue, what to do and the seconds get their room first. "You're up!" takes what is left: two lines, or one if that is bigger or a picture needs the room. On its side the phone splits into two halves and leaves out the room code. For one huge thing the player's name and score move up into its place, so the clue, what to do and the seconds always have room. On a wide window it keeps a column of 32rem. The same block is also how somebody else's color arrives: over the buzzer when they were faster, and along the bottom, with their name, while they pick. Then the scores come first and the board after them, because this player has nothing to pick. Before the game the block is the button to join with, and the six seats above it are as tall as the screen has room for: taken ones filled with their color, the one that could be yours outlined in it.
+
+**Host's laptop.** Two columns: the work on the left, the scores on the right (22rem, or 20rem in a window up to 1180 px wide, so the words on the buttons stay whole). The work is always read above, act below: a panel with what to read out, and directly under it the next step, at least 16rem tall. During a game it fits a 1366×768 window without scrolling. Only a very long clue makes the page longer, because the host has to read out every word of it. In the lobby everything needed to start fits: the room code, the TV link, the pack and the players. The settings are further down, summed up in one line next to the pack with a button that goes there. Under 960 px it becomes one column and the next step sticks to the bottom of the screen.
+
+**Pages** (home, packs, editor, sign-in). Margins of 16 to 26 px, panels 1.25rem apart. The home page opens with a small version of the TV: a floor in somebody's color with six tabs you can press. In the dark under it are two rows on the same columns: join (large, the code on white) and host (quieter). It ends on the same floor as it began, with the TV, a phone and the host's laptop standing on it, each over the sentence it illustrates. The editor shows an index beside the pack from 1100 px. Pages fold at 1180, 960, 900, 760, 640, 600, 560 and 480 px, each where that page needs it.
+
+**The Still Thumb Rule.** Nothing a person is about to press moves, fades or resizes because something else changed.
+
+**The 44 Pixel Rule.** On touch screens every target is at least 44 px. Buttons of 36 px exist only for mouse and trackpad.
 
 ## Elevation & Depth
 
-Depth is printed, not lit. Slips lift off the page with hard offset ink shadows and no blur; pressing a button moves it into its own shadow (translate 2 px, shadow 0). Sunken things (idle buzzer, empty states, disabled controls) lose their shadow and turn dashed. On the TV, shadows go pure black or decorative red because ink would vanish on the ink stage.
+There are no shadows. Depth is a step in tone: on the dark room, Room Ink → Raised Ink → Lifted Ink → Hairline. On a seat color it is one step, from the color to its well. Dialogs dim the page behind them.
 
-### Shadow Vocabulary
-- **Small slip** (`box-shadow: 2px 2px 0 var(--ink)`): buttons, host board cells, picker slip.
-- **Slip** (`box-shadow: 4px 4px 0 var(--ink)`): panels, clue cards, big buttons, the "you're up" slip, the start bar.
-- **Dialog** (`box-shadow: 6px 6px 0 var(--ink)`): modal dialogs on desktop (removed on phones, where dialogs become bottom sheets).
-- **Toast** (`box-shadow: 4px 4px 0 #1c1a1740`): the only translucent shadow.
-- **Buzzer** (`0 8px 0 ink, 0 0 0 6px paper, 0 8px 0 6px ink`): a 3D arcade button with a paper ring; pressing drops it 7 px.
-- **TV slip** (`0.25–0.3em 0.25–0.3em 0 #000`, or `0.12–0.25em … var(--red)` on category headers, code letters and the podium).
-
-### Named Rules
-**The No-Blur Rule.** Shadows have zero blur radius. A soft shadow is a different brand.
-
-**The Press-Into-Shadow Rule.** Pressable slips translate by their shadow offset on `:active` and lose the shadow. Nothing scales on press except the buzzer, which drops.
+**The Flat Rule.** No shadows, glows, blurs, textures or decorative gradients. The only fades are at the edge of something that scrolls.
 
 ## Shapes
 
-Near-square everywhere: `--radius` is 2 px on buttons, inputs, panels, stamps, dialogs and board cells. The buzzer is the one circle. Borders are 2 px solid ink by default; 1.5 px on phone board cells, kbd keys and small tags; 3 px on the buzzer; 8 px left borders on banners, toasts and the host picker slip as a colored spine. Dashed borders mean "not active": disabled buttons, completed board cells, waiting tags, sunk panels, the final-clue editor box, hairline row dividers.
-
-Small rotations make it feel pasted: stamps −2°, home cards −0.4°/+0.5°, TV category headers ±0.7–0.8°, TV code letters ±1.5–2°, the QR slip +1.5°, the TV answer −1°, Hot HAM! −2°. Card and panel rotation turns off below 400 px; stamps keep theirs. Masking tape (a translucent 5.5rem `tape` strip with dashed `tape-edge` ends, rotated −3°) sits on the top edge of a few hero slips.
+- **Corners grow with the thing:** 10 px on small buttons, 12 px on buttons and inputs, 16 px on big buttons, rows, banners and toasts, 18 px on pictures and the largest buttons, 26 px on panels, 28 px on dialogs, 44 px on top of the buzzer. Something inside a rounded frame is a little less round than the frame.
+- **Things run off the edge.** The buzzer runs off the bottom of the phone, dialogs become a sheet at the bottom of a small screen, and the host's reading panel and next step are one shape cut in two tones.
+- **The folder tab.** Whoever has the floor is joined to it: their score tab loses its top corners and the floor curves into it with two small inverse corners. Those are half the margin wide on the TV, so at the first and last tab they run into the floor's own corner. It is how the TV says "this whole color is this person".
+- **Outlines are for empty things:** an input waiting for text, a switch that is off, a seat nobody has taken. Filled things have no outline.
+- **Icons** are drawn on a 24-unit grid with one heavy round stroke (3.6 units), to hold their own next to bold type. They always stand next to a word or have a spoken name.
+- **The app icon** is the same picture: a marigold floor joined to its tab, with an indigo and a pink seat beside it.
 
 ## Components
 
 ### Buttons
-Tactile slips you press down into their shadow.
-- **Shape:** near-square (2 px), 2 px ink border, small slip shadow.
-- **Default:** surface face, ink text, Atkinson 700, min height 44 px, padding 0.5rem 1rem. Hover fills blue-tint.
-- **Primary / Good / Bad:** blue, green or rust face with surface text; hover darkens to blue-press, good-press or bad-press.
-- **Quiet:** no border or shadow, blue underlined text, blue-tint on hover. Used for "Go home", "My packs", "Leave room", secondary links.
-- **Big:** min height 56 px, 1.125rem text, 4 px slip shadow. Used for the one primary action of a screen. **Small:** min height 36 px with a mouse or trackpad and 44 px on touch screens (`pointer: coarse`), 0.875rem text.
-- **Disabled:** transparent, dashed muted border, muted text, no shadow, not-allowed cursor.
-- **Shortcut hint:** a `kbd` chip (1.5 px border, 3 px bottom border) inside host action buttons, drawn by CSS so the button's text stays the action alone. The final round has its own keys (S show the clue, L lock answers, R reveal the next response, C/X judge, F results), never on screen at the same time as the clue keys.
 
-### Stamps
-Rubber stamps for state.
-- **Style:** inline, uppercase 0.8125rem 700 at 0.08em tracking, 2 px currentColor border, rotated −2° unless `--flat`.
-- **Variants:** dashed (muted, "not yet"), ink (inverted), blue (outline), good, bad, hot, warn (filled), red (double red outline, ink text).
+- **Main:** the ink of the surface with the surface's color as text: white on the dark room, dark on a seat color. One per screen, and it lights up only when it can be pressed.
+- **Normal:** a well, one step into the surface. **Quiet:** no surface until hovered. **Dangerous:** salmon with dark text, only for something that can't be undone, and only as the answer to a question.
+- **Sizes:** 44 px, big 58 px, small 36 px. The host's judging buttons are 5.5rem tall.
+- **Hover** mixes 12% ink into the surface. **Pressing** shrinks it to 97%. **Focus** is a 3 px outline in the text color, 3 px away. **Disabled** is an outline with soft text. The home page's Join isn't disabled while the code is unfinished: pressing it says what is missing.
+- **Keys:** the host's next steps show their shortcut in a small cap (O opens the buzzers, C and X judge). It is drawn by the stylesheet, so it isn't part of the button's name.
+
+### Tags
+
+One or two words about state, 0.8125rem, on a well. The solid version (ink) is for the news in a list. Salmon is for something wrong.
 
 ### Cards / Containers
-- **Panel:** surface, 2 px ink border, 2 px radius, 4 px slip shadow, 1.25rem padding. `--flat` drops the shadow; `--sunk` is shade with a dashed border and no shadow.
-- **Clue card:** surface slip with an ink header bar (category in uppercase Atkinson, value in Bricolage) and the prompt in Atkinson 700.
-- **Banner:** 8 px colored left spine, 2 px border, bold title with a regular-weight sentence; warn (yellow), info (blue-tint), bad (bad-tint).
 
-### Clue pictures
-A picture is pasted onto a paper mat inside a 2 px ink frame. The screen sets the frame's size and the picture fits inside it uncropped, so nothing moves when it loads.
-- **TV:** beside the prompt at the full height of its row, as wide as a 16:9 picture needs (at most 55%), with a 0.15em ink shadow. Stacked above the prompt in the scrolling layout.
-- **Host:** under the "Prompt and picture" label, `min(28vh, 16rem)` tall.
-- **Phone:** above the prompt in the clue card, `min(30dvh, 14rem)` tall, only where there is no buzzer.
-- **Editor:** a 10rem 4:3 thumbnail beside the description field and the Add/Replace and Remove buttons; full width on phones.
-- **Failed:** the frame turns dashed and says "Picture didn't load" in muted text. The description is alt text only, never drawn.
+Panels are Raised Ink with 26 px corners and 1.5rem of padding. No outline, no shadow, and never a panel inside a panel: rows inside it are Lifted Ink or a player's color.
 
 ### Inputs / Fields
-- **Style:** surface, 2 px ink border, 2 px radius, min height 44 px, padding 0.5rem 0.7rem. Labels 0.875rem 700 above; hints 0.8125rem muted below.
-- **Focus:** the global 3 px blue outline at 3 px offset.
-- **Error:** rust border plus 1 px inset rust ring; message in 0.875rem 700 rust, prefixed "! ".
-- **Disabled:** dashed border, transparent, muted text.
-- **Wager input:** 56 px tall with a Bricolage 1.75rem numeral; quick-amount small buttons below, each naming its amount ("Min 5", "Half 600", "All in 1,200").
-- **Segmented control:** a 2 px bordered strip of 40 px buttons (44 px on touch); pressed = ink fill.
-- **Checkbox row:** a native checkbox (1.25rem, blue accent) and a 700 label in a 44 px row. When the option needs explaining, the sentence sits under the label text (indented past the box, 0.875rem muted, at most 48ch) and is the checkbox's accessible description. The host lobby's "Buzzing" group ("Fair buzzing", "False-start lockout") uses these, laid on the same three columns as the fields above it.
+
+- **Style:** the surface it stands on, with a 1.5 px Edge outline, 46 px tall, 12 px corners. The outline turns to ink on hover.
+- **Wrong:** a 3 px alert outline (the code's blocks turn salmon), and a sentence below that says what to fix.
+- **A wager** is typed at 2.125rem, with quick picks under it. **A room code** is typed into five white blocks, one per letter, about as large as it stands on the TV it is copied from. It is one ordinary text field, so pasting and correcting work as usual, and the outlined block is where the next letter goes. In a high-contrast mode the blocks make way for that plain field. When the code is whole, Join lights up in the floor's color, like the buzzer.
+- **On or off** is a switch: solid when on, an outline when off. **One of a few** is a row of segments, the chosen one solid.
 
 ### Navigation
-- **Top bar:** lockup (HAM wordmark + "Quiz" in Bricolage) at 1.5rem left, a flexible middle slot, account and sign-out on the right; wraps on narrow screens. The phone top bar is lighter: lockup 1.3rem, room code, connection pill.
-- **Connection pill:** a 0.65rem circle (green filled = live, yellow dashed = reconnecting, empty = closed) plus the word.
 
-### Dialogs and Toasts
-- **Dialog:** native `<dialog>` with showModal, 32rem max, 6 px slip shadow, dashed rule above the footer, ink backdrop at 65%. Below 560 px it becomes a full-width bottom sheet with only a top border.
-- **Toast:** ink slip at the bottom centre (top centre on screens up to 600 px wide, so it stays clear of the buzzer and its help sentence), 8 px left spine (stage-bad for errors, stage-blue for info), a drawn-cross dismiss button (32 px, 44 px on touch), auto-dismiss after 6 s, at most three.
-- **Countdown:** a label and the time left over a 0.6rem bar: whole seconds under a minute ("7s"), `m:ss` from a minute up ("2:59"). Screen readers hear "2 minutes 59 seconds left".
+One bar: the lockup on the left (it links home), the account on the right. It has no surface of its own and stands on whatever is behind it. During a game the lockup is not a link, so nobody leaves by accident.
 
-### The Buzzer (signature)
-A round arcade button, `clamp(9rem, 100dvh - 34.5rem, min(70vw, 17rem))` across: its size depends only on the screen height, so it never resizes or moves when a banner or note appears. The help sentence under it always reserves two lines. Fires on pointer-down (and on Enter/Space); its accessible name is always the word on its face, and the help sentence is its description.
-- **Idle:** shade face, dashed muted ring, a state word (Wait, Locked, Hold, Closed, Offline, Paused). "Hold" names who won and, with fair buzzing, by how much ("Medchu got there first by 0.04 s.").
-- **Live:** blue face, ink ring, a paper halo and an 8 px ink drop shadow. Lighting up has no transition, so every phone turns blue on the same frame, and nothing around it moves. The halo is a separate decorative `.buzz-halo` layer that breathes every 1.4 s by animating only `scale` and `opacity`.
-- **Sent:** on press it drops 7 px (a 60 ms eased press, the only transition), turns ink and reads "Sent!".
-- **Too early!:** a false start, for the 250 ms lockout only. Rust face with surface text, held down 7 px in its base (so it can't look pressable), ringed paper then marker red like the red stamp, and the halo stops breathing. It shakes once, 240 ms on `translate` so it finishes inside the lockout; under reduced motion it holds still. On small buzzers the label breaks onto two lines. Help: "Locked for a moment: you tapped before it lit." When the lockout lifts it snaps up to blue "Buzz!" and the help says "Go! You were held back for tapping early." A phone that can't buzz the clue anyway never shows it.
+### Banners, toasts and dialogs
 
-### The Board (signature)
-One grid component in three skins, under a visually hidden h2 so headings never skip a level. TV: paper slips on ink with tilted category headers shadowed in red, completed cells dashed with the value struck through (no visible "done" word; screen readers still hear it), the active cell blue with a paper outline and a 1.04 scale. Host: surface buttons with small slip shadows; hover turns blue; hidden wager cells hot-tint with a tilted "Hot" tag; completed cells read "done". One cell is in the tab order and the arrow keys move between open cells (Home/End jump to the first and last). Phone: a compact read-only board with `--fs-2xs` category labels; completed cells are empty dashed slots. Category titles wrap between words; browsers don't hyphenate capitalised words, so a Title Case word wider than a phone column still breaks without a hyphen.
+- **Banners** are part of the page: white for a pause, salmon for a problem. On a phone a pause is one sentence there and the word "Paused" on the buzzer, nothing more.
+- **Toasts** are for something you just tried: at the bottom on a laptop, at the top on a phone, because the bottom is the buzzer, and in the left half of a phone on its side, because there the buzzer is on the right. Only the close button takes a tap; anything else under the message still works. At most three, six seconds each.
+- **Dialogs** are 33rem wide, and a bottom sheet under 560 px. The safe choice has the focus when they open.
 
-### Hot HAM! (signature)
-"Hot" in Bricolage, the HAM wordmark graphic, "!" in Bricolage, on a ham-pink slip with a red offset shadow, tilted −2°. On the TV it sits on a red 16-point starburst.
+### The floor and the score tabs (signature)
 
-### TV Score Strip
-One tile per player in a single row: name (two lines max, breaking after `.`, `_` and `-`; 0.8em with 5–6 players) over a Bricolage score, on stage-raise with a faint paper border. Tiles in a row stretch to the tallest and the score sits at the bottom, so scores line up. Tags (0.8em, 24 px at 1080p) sit on the top edge: "Picks" (stage-blue), "Answering" (blue tile lifted 0.3em), "Locked out" (also a dashed tile border and a dimmed score), "Away" (dashed).
+The strip along the bottom of the TV is the six seats. A tab is a player's name (narrowed if long, never cut off), their score and, when there is something to say, a word: "Locked out", "Away", "Wager in". With five or six players, or long names, the tabs are taller and the name stands above the score. In the lobby there are no scores yet, so there a longer name gets a wider seat.
 
-Nothing on the TV is smaller than 24 px at 1080p. In the final round's judging and results, responses sit in rows of up to three (2×2 for four), long answers are clamped with an ellipsis, each verdict is a flat Correct/Incorrect stamp followed by the score change, and the correct answer slip always fits above the score strip. The results podium breaks long names at `.`, `_` and `-` and steps down in size only when a part can't fit; three or more co-winners get smaller slips, three to a row.
+- **Taking the floor:** the color grows out of the tab until it fills the screen (0.62 s). The old floor stays under it, with everything on it, until it is covered, so the TV is never empty. The one exception is when people can buzz: then the old floor is gone at once. The words spread out once most of the color is there. Losing the floor, the color falls back into the tab (0.42 s) and uncovers the dark one. Only then does the tab dim, if that player is out of the clue.
+- **Standing up:** when the buzzers open, the tabs of everyone who may buzz stand up, and they sink as the time runs out. The tabs are the timer. A wager or answer that is in also stands its tab up.
+- **Judging the final round:** the tabs are tall and keep what each player wrote, with "Correct" or "Incorrect" and the points.
 
-### Winning margin
-With fair buzzing, how far ahead the race winner was, shown only while they answer and only with two or more contenders. Hundredths of a second ("by 0.04 s"), "by a hair" under 10 ms (rounding would claim "0.00 s"), tenths from a second up. On the TV it is a stamped slip after "<name> buzzed in!": surface, 2 px ink border, −2°, Atkinson 700 at 0.6 of the cue (about 29 px at 1080p), lower-case so the seconds read "s", stamping in 140 ms after the cue. The host's status line adds " · first by 0.04 s"; the winner's "You're up!" slip adds a small "You got there first by 0.04 s."; the others read it in the buzzer's help line. The TV lobby's free header corner says "Fair buzzing on · fastest reaction wins" while it is on, and the phone lobby says "Wait for the light." while the false-start lockout is on.
+### Moments (signature)
 
-### Ping chip (host only)
-Each phone's server-measured median ping beside its name, in the host lobby roster and the score sidebar's tag row: `--fs-2xs` 700 tabular muted digits ("38 ms"), never on a phone or the TV. Above 250 ms it becomes a yellow chip with a 1.5 px ink border that also says "slow" ("312 ms · slow"), an early warning that the phone may be nearing the limit of what fair buzzing can compensate; the lobby then adds one line, "Slow ping: fair buzzing can only make up for so much lag. Moving closer to the Wi-Fi helps." Before the first sample it says "measuring…"; an away phone shows only its "away" tag. Screen readers hear "Ping 312 ms, slow".
+One thing as large as the screen allows, one line about it, one number. A name when someone buzzes in, the answer when it is revealed, "Correct!" with the points. The clue stays below in a smaller size for anyone who missed it. Phones use the same layout: two lines ("You're / up!", "Correct! / +600"), a sentence, a number. A number too long to stand beside the sentence goes below it.
+
+When the time to answer is over, the seconds on the TV and on the host's laptop become "Time's up". On the phone of whoever is answering it replaces "You're up!", so nobody misses it. It stays until the host has judged. The game never judges by itself.
+
+### The buzzer
+
+The whole lower part of the phone. It fires the moment a finger touches it.
+
+| State | Word | Look |
+|---|---|---|
+| The host is reading | Wait | Unlit: Raised Ink, the word in Edge |
+| Buzzers are open | Buzz! | The player's color. It snaps on, with no fade, so every phone lights on the same frame |
+| Pressed | Sent! | The well tone, 12 px lower (70 ms), until somebody has the floor |
+| Tapped too soon | Too early! | The low tone, for the 0.25 s of the lockout, with one shake |
+| After that | Buzz! | Lit as usual; the line below says why it was held back |
+| Someone was faster | their name | Their color rises over the color the button had |
+| Already tried this clue | Locked | The low tone |
+| Nobody else may buzz | Closed | Unlit |
+| No connection, or paused | Offline, Paused | Unlit |
+
+The sentence under the word always says what is going on, and the seconds stand above it. All the words of a race are fitted while the host is still reading, so lighting up is only a change of color and word. Whoever wins the buzz sees the button grow until their whole phone is their color.
+
+### Without a connection
+
+Every screen keeps what it last knew and says so: "Reconnecting… this screen may be behind" on the TV, "Offline" on the buzzer. Whatever depends on the exact moment is gone, because it could be wrong: no seconds, no tabs standing as a timer, no light. A tab that stands because an answer or a wager is in stays up, because that is still true. While buzzers are open the TV says "Watch your phone for the light." A button that can't send anything now is off, with the reason next to it: "Connection lost. You can send this once it's back." Whatever happened in the meantime is simply there afterwards, without its entrance and without a buzz of the phone.
+
+### The board
+
+Category titles over columns of values. A value's letters get wider as it is worth more, so the board shows at a glance where the points are. Digits are never taller than about 60% of their cell. A played cell is simply gone. The board stands on the color of whoever picks, with the cells as wells. Long titles shrink and long words get narrower letters, but a title is never smaller than 13 px (24 units on the TV, 18 in an upright window). In a small host window, where the columns would be narrower than that, the board is turned on its side: one row per category, its values below the title. Phones only show the board to read, so there it is a plain table with a thin line between the categories, and nothing looks like a button. The values line up beside the names, and go below them where a name would get less than 5rem. The host's board marks the hidden wager clues with a small solid "Hot"; the number beside it stays narrow, so the two never meet.
+
+### Hot HAM!
+
+The wager clue takes the whole TV, tabs and all, in the color of the player who found it: "Hot", the wordmark and "!" in condensed 900, the wordmark's line thickened to match. The words rise and the wordmark lands with a small turn (0.7 s).
+
+### The results wall
+
+The TV is divided between the players by score, last place first and the winner at the end, one band every 0.24 s. Everybody gets at least 11% of the wall, so nobody's name is unreadable. The winner's band is the largest and says "Winner", and nobody's name is larger than the winner's. Nothing touches the edge of its band: 15% of a winner's band stays free above and below the text, and 22% of everyone else's.
+
+### Clue pictures
+
+As large as fits, never cropped, with 18 px corners (30 units on the TV) and white behind drawings with a see-through background. On the TV a picture takes the right half while the clue is read and 46% beside the answer; what to do and the seconds run the full width below it. On the host's laptop it stands beside the prompt. On phones it appears only where there is no buzzer, for a wager clue and in the final round, and once the answer is the big thing it stands small beside the clue. The description of a picture is never shown, because it could give the answer away. A picture that fails says "Picture didn't load" in its own frame.
+
+### Small words about buzzing
+
+- **The winning margin** is a plain phrase next to the name: "first by 0.04 s", or "by a hair" under a hundredth of a second. It stays on one line, and is there only while that player answers.
+- **The ping** is for the host only, in small tabular figures under a name: "38 ms". A slow phone is underlined and says so: "312 ms · slow". It never appears on phones or the TV.
+
+### Motion
+
+Motion tells you where the floor went. Everything eases out along one curve, `cubic-bezier(0.16, 1, 0.3, 1)`: a fast start and a long, soft landing.
+
+| What | How long |
+|---|---|
+| A color floods in (TV, phone) | 0.62 s |
+| It drains back into the tab (TV), slowly at first | 0.42 s |
+| The phone turns your color as you join | 0.9 s |
+| Big words spread to full width | 0.85 s |
+| Someone else's color rises on a phone | 0.45–0.5 s |
+| A score tab stands up or sinks | 0.5 s |
+| The host's judging area floods | 0.5 s |
+| The home page's floor changes hands | 0.7 s |
+| A dialog or toast arrives | 0.26 s, 0.32 s |
+| Buttons and switches | 0.07–0.22 s |
+
+**The Light Is Not Animated Rule.** The buzzer turning on is information, and a fade would make it unfair. It changes in one frame and moves nothing.
+
+**The Never Wait Rule.** No animation blocks a press or delays the game. None plays for old news either: a page that opens in the middle of a game, or comes back after a lost connection, is simply up to date. For people who prefer reduced motion they are all off: everything is in its last frame from the start, and every screen still says the same.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** put every color in `:root` in `src/app/globals.css` and add each new text/background pair to `src/features/ui/contrast.ts`.
-- **Do** use a stamp with a word for every state, and keep stamp rotation within ±4°.
-- **Do** use `.btn--big` for the single primary action on a screen and keep every phone tap target at least 44 px.
-- **Do** size everything on the TV in em off `.tv` so 1366×768 and 1920×1080 keep the same composition.
-- **Do** keep one red marker stroke per screen at most.
-- **Do** stop all movement under `prefers-reduced-motion`, but keep one-shot judged feedback visible and still.
+
+- **Do** ask "whose is this?" before using a seat color. If the answer isn't a player, use ink and paper.
+- **Do** use the four surface words (`--field`, `--ink`, `--soft`, `--well`) inside a component, so it works on the dark room, on paper and on all six seats without extra rules.
+- **Do** give each screen one thing to look at, and make it much larger than the rest.
+- **Do** try every text with the longest name, prompt and answer the game allows. The gallery at `/preview` has those screens.
+- **Do** put a word next to every color and every icon.
+- **Do** say things plainly: "Medchu got there first by 0.04 s."
 
 ### Don't:
-- **Don't** use marker red (#d93625) for text, links or any state signal.
-- **Don't** add blurred shadows, gradients (other than the highlighter strip), glass effects or radii above 2 px (the buzzer excepted).
-- **Don't** typeset "HAM" in a font; use the wordmark component.
-- **Don't** use Bricolage for controls, labels, stamps or body text.
-- **Don't** rotate cards or panels below 400 px wide.
-- **Don't** let animation delay or gate a game action.
-- **Don't** write "Jeopardy", "Daily Double" or "Final Jeopardy" anywhere.
+
+- **Don't** use green for right and red for wrong. Emerald and vermilion are people.
+- **Don't** add a second typeface, a shadow, a glow, a texture or an illustration. Where a picture of the game is needed, show a small copy of the real screen, as the home page does.
+- **Don't** put a colored stripe on the side of a card, an outline around a filled one, or a small label in capitals above a heading.
+- **Don't** animate the buzzer lighting, or move anything while a thumb may be over it.
+- **Don't** shorten what someone typed with "…", apart from the three places in the Nothing Cut Off Rule.
+- **Don't** show pings, which clues hide a wager, or an answer before its reveal anywhere but on the host's screen.
+- **Don't** borrow the look of other HAM apps. This one is meant to be its own.

@@ -8,6 +8,7 @@
   docs/PROJECT.md, docs/RULES.md, docs/ROADMAP.md, AGENTS.md and
   organization-docs/BRAND.md. Facts marked "(inferred)" were not stated in
   those documents and should be confirmed by the owner.
+  Updated 2026-12-24 when the owner chose a new look, "The Floor".
 -->
 
 ## Platform
@@ -33,7 +34,7 @@ Success means the group finishes a full game night with nobody confused about wh
 
 ## Positioning
 
-This is a game made by and for one friend group, signed in with their own TeamHam.world accounts, in HAM's own "Cut & Paste" look. It does not imitate the TV quiz show it resembles. The authoritative server decides every buzz race by processing order, so the phones are honest buzzers, not trust-me timers.
+This is a game made by and for one friend group, signed in with their own TeamHam.world accounts, with a look of its own ("The Floor"). It does not imitate the TV quiz show it resembles. The authoritative server decides every buzz race, never a phone. With Fair buzzing on (the default) the fastest reaction wins: each phone measures its own, and the server believes it only as far as that phone's connection allows. With it off, the first buzz the server processes wins.
 
 ## Operating Context
 
@@ -55,17 +56,16 @@ This is a game made by and for one friend group, signed in with their own TeamHa
 
 ## Brand Commitments
 
-- HAM System A "Cut & Paste" (organization-docs/BRAND.md) is binding: paper, ink, surface tokens; interactive blue; decorative red only for shapes, stamps and marker strokes, never for text or meaning; Bricolage Grotesque for display headings at 800; Atkinson Hyperlegible for all UI text; near-zero corner radii; status shown with stamps that always carry their word.
-- The HAM wordmark is a traced vector graphic and is never typeset in a font. "Hot HAM!" uses the wordmark graphic for "HAM".
+- HAM Quiz has its own look, "The Floor", described in [DESIGN.md](DESIGN.md). The owner chose it on 2026-12-24 with complete freedom and one condition: it must be unique to this game. It replaces HAM System A "Cut & Paste" (`organization-docs/BRAND.md`) here and borrows nothing from other HAM apps, so don't bring their colors, type or shapes back in.
+- The HAM wordmark is a traced vector graphic and is never typeset in a font as a logo. "Hot HAM!" uses the wordmark graphic for "HAM".
 - The visible brand is "HAM". "Team Ham World" is for repositories and legal text only. No public "join our Discord" call to action, and no explanation of internal lore.
 - Voice: controls, instructions and errors are crisp and obvious; flavor text may be playful and a little chaotic.
-- Stamp rotation stays within ±4°. Card and panel rotation turns off below about 400 px.
 
 ## Evidence on Hand
 
 - Built-in question packs in `src/features/content/samples/`.
 - Fixture views for every screen state in `src/features/preview/fixtures.ts`, viewable at `/preview` in development.
-- Real-app screenshots from before this polish pass in `docs/screenshots/`.
+- Screenshots of the real app in `docs/screenshots/` (`npm run screenshots` refreshes them).
 - No playtest notes, user quotes or analytics exist yet. Future work must not invent them.
 
 ## Product Principles
@@ -74,7 +74,7 @@ This is a game made by and for one friend group, signed in with their own TeamHa
 2. **Never slow the buzz.** Nothing on a phone may delay, hide or confuse buzzing, wagering or answering. Animation never decides or delays a game action.
 3. **The host is the show.** The host's screen is a calm control room: the next action is always obvious and reachable by keyboard.
 4. **Honest state.** Offline, paused, stale, locked out and waiting are always said in words, never only with color or motion.
-5. **It's HAM's.** Made by friends for friends, in HAM's own Cut & Paste voice, never a copy of the TV show.
+5. **It's HAM's.** Made by friends for friends, with a look and a voice of its own, never a copy of the TV show.
 
 ## Accessibility & Inclusion
 
