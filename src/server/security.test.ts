@@ -322,6 +322,7 @@ describe("security review regressions", () => {
       db.run("UPDATE packs SET pack_json = 'broken'");
       expect(packs.list("a").find((pack) => pack.id === "old")).toMatchObject({
         title: sample.title,
+        toGo: 0, // Every pack was finished before drafts could be saved.
         source: "mine",
       });
     } finally {

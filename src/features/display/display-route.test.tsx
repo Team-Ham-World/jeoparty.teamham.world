@@ -85,13 +85,13 @@ describe("display claim", () => {
       vi.fn(
         async () =>
           new Response(
-            JSON.stringify({ error: "forbidden", message: "That display link has expired." }),
+            JSON.stringify({ error: "forbidden", message: "This link doesn’t work any more." }),
             { status: 403 },
           ),
       ),
     );
     render(<DisplayRoute code="BCDFG" />);
-    expect(await screen.findByText("Ask the host for a new display link")).toBeInTheDocument();
+    expect(await screen.findByText("Ask the host for a new link")).toBeInTheDocument();
     expect(window.location.hash).toBe("");
   });
 });

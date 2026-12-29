@@ -82,11 +82,7 @@ export function DisplayRoute({ code }: { code: string }) {
   if (state.status === "error") {
     return (
       <DisplayNotice
-        title={
-          state.retryable
-            ? "Couldn’t connect the big screen"
-            : "Ask the host for a new display link"
-        }
+        title={state.retryable ? "Couldn’t connect the big screen" : "Ask the host for a new link"}
         action={
           state.retryable ? (
             <button
@@ -103,7 +99,7 @@ export function DisplayRoute({ code }: { code: string }) {
         }
       >
         {state.message}
-        {state.retryable ? null : " Display links stop working when the host makes a new one."}
+        {state.retryable ? null : " Links stop working when the host makes a new one."}
       </DisplayNotice>
     );
   }

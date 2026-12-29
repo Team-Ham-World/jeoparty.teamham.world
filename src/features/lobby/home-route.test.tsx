@@ -13,7 +13,8 @@ import type { RoomSummary } from "@/features/network/protocol";
 import { PACKS, SESSION_SIGNED_IN, SESSION_SIGNED_OUT } from "@/features/preview/fixtures";
 import { HomeRoute } from "./home-route";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 vi.mock("@/features/network/client/api", async (original) => ({
   ...(await original<typeof import("@/features/network/client/api")>()),
@@ -28,11 +29,7 @@ function room(code: string, status: RoomSummary["status"], playerCount: number):
   return { code, status, playerCount, maxPlayers: 6, hostName: "Host", myRole: "host" };
 }
 
-async function openHome() {
-  await act(async () => {
-    render(<HomeRoute />);
-  });
-}
+const openHome = () => act(async () => render(<HomeRoute />));
 
 const panel = () => screen.queryByRole("region", { name: "Your open rooms" });
 
@@ -43,15 +40,30 @@ async function confirmClose(code: string) {
   });
 }
 
-describe("your open rooms", () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(getSession).mockResolvedValue(SESSION_SIGNED_IN);
-    vi.mocked(listPacks).mockResolvedValue(PACKS);
-    vi.mocked(listMyRooms).mockResolvedValue([]);
-    vi.mocked(leaveRoom).mockResolvedValue(undefined);
-  });
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(getSession).mockResolvedValue(SESSION_SIGNED_IN);
+  vi.mocked(listPacks).mockResolvedValue(PACKS);
+  vi.mocked(listMyRooms).mockResolvedValue([]);
+  vi.mocked(leaveRoom).mockResolvedValue(undefined);
+});
 
+describe("creating a game", () => {
+  it.each([
+    ["opens the lobby", false],
+    ["leaves whoever went Back meanwhile where they are", true],
+  ])("%s", async (_what, wentBack) => {
+    const { promise, resolve } = Promise.withResolvers<{ code: string }>();
+    vi.mocked(createRoom).mockReturnValueOnce(promise);
+    const { unmount } = await openHome();
+    fireEvent.click(screen.getByRole("button", { name: "Create game" }));
+    if (wentBack) unmount();
+    await act(async () => resolve({ code: "BCDFG" }));
+    expect(push.mock.calls).toEqual(wentBack ? [] : [["/host/BCDFG"]]);
+  });
+});
+
+describe("your open rooms", () => {
   it("stays hidden with no open rooms", async () => {
     await openHome();
     expect(panel()).toBeNull();

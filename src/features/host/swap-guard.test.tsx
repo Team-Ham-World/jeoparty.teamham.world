@@ -14,7 +14,10 @@ function hostScreen(id: Parameters<typeof hostFixture>[0], onSend?: (cmd: Client
       connection={mockConnection(hostFixture(id), { onSend })}
       packs={PACKS}
       joinUrl="https://quiz.example/r/BCDFG"
-      onCreateDisplayLink={async () => "https://quiz.example/display/BCDFG#key=k"}
+      onCreateDisplayLink={async () => ({
+        url: "https://quiz.example/display/BCDFG#key=k",
+        linkNumber: 1,
+      })}
     />
   );
 }

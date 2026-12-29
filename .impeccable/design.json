@@ -774,6 +774,10 @@
         "value": "640px"
       },
       {
+        "name": "editor-board-on-its-side",
+        "value": "700px"
+      },
+      {
         "name": "pages-stack",
         "value": "760px"
       },
@@ -786,7 +790,7 @@
         "value": "960px"
       },
       {
-        "name": "editor-index",
+        "name": "editor-clue-beside-board",
         "value": "1100px"
       },
       {
@@ -946,7 +950,7 @@
       },
       {
         "name": "The Nothing Cut Off Rule",
-        "body": "What a person typed is never shortened with \"…\". It narrows, wraps, shrinks or scrolls. Three small places are allowed to: the round's title in the TV's top line, the account name in the top bar, and a very long final answer in its score tab on the TV. That answer was just up in large, and nobody can scroll a TV.",
+        "body": "What a person typed is never shortened with \"…\". It narrows, wraps, shrinks or scrolls. Four small places are allowed to: the round's title in the TV's top line, the account name in the top bar, a very long final answer in its score tab on the TV, and an answer in a cell of the pack editor's board. The final answer was just up in large, and nobody can scroll a TV. The cell is two lines of an overview, and opening it shows the whole answer beside the board.",
         "section": "typography"
       },
       {
@@ -993,7 +997,8 @@
       "**Don't** add a second typeface, a shadow, a glow, a texture or an illustration. Where a picture of the game is needed, show a small copy of the real screen, as the home page does.",
       "**Don't** put a colored stripe on the side of a card, an outline around a filled one, or a small label in capitals above a heading.",
       "**Don't** animate the buzzer lighting, or move anything while a thumb may be over it.",
-      "**Don't** shorten what someone typed with \"…\", apart from the three places in the Nothing Cut Off Rule.",
+      "**Don't** shorten what someone typed with \"…\", apart from the four places in the Nothing Cut Off Rule.",
+      "**Don't** explain a screen with a paragraph. If it needs one, change the screen. A control gets a few words at most: \"¼ second for tapping early\".",
       "**Don't** show pings, which clues hide a wager, or an answer before its reveal anywhere but on the host's screen.",
       "**Don't** borrow the look of other HAM apps. This one is meant to be its own."
     ]

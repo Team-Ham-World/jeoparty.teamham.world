@@ -553,15 +553,15 @@
       background-color 140ms;
   }
 
-  .btn:hover:not(:disabled) {
+  .btn:hover:not(:disabled, [aria-disabled]) {
     background: color-mix(in oklab, var(--well), var(--ink) 12%);
   }
 
-  .btn:active:not(:disabled) {
+  .btn:active:not(:disabled, [aria-disabled]) {
     transform: scale(0.97);
   }
 
-  .btn:disabled {
+  .btn:is(:disabled, [aria-disabled]) {
     cursor: not-allowed;
     color: var(--soft);
     background: transparent;
@@ -1071,9 +1071,14 @@
   .dialog__foot {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
     gap: 0.75rem;
     padding: 1rem 1.75rem 1.75rem;
+  }
+
+  .dialog__foot > [role="status"] {
+    margin-right: auto;
   }
 
   .sound-dialog {

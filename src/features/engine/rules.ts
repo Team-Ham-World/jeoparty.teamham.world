@@ -1,22 +1,38 @@
 import { pictureOf } from "@/features/content";
-import type { QuestionPack } from "@/features/content";
+import type { Category, QuestionPack } from "@/features/content";
 import { MIN_WAGER } from "./contract";
 import type { GameEvent, GameSettings, PauseReason, ResultsView, TimerKind } from "./contract";
 import type { GameState } from "./state";
 
-export function defaultSettings(pack: QuestionPack): GameSettings {
+/** The settings that depend on how big a pack is: its own rounds, and as many `wagerClues` as fit. */
+export function boardSettings(
+  pack: QuestionPack,
+  [first, second]: GameSettings["wagerClues"],
+): Pick<GameSettings, "categoriesPerRound" | "rounds" | "wagerClues"> {
   const categoriesPerRound = Math.min(6, pack.categories.length);
   const rounds = pack.categories.length >= 2 * categoriesPerRound ? 2 : 1;
   const cells = categoriesPerRound * pack.dimensions.cluesPerCategory;
   return {
     categoriesPerRound,
     rounds,
-    wagerClues: [Math.min(1, cells), Math.min(2, cells)],
-    finalRound: true,
-    fairBuzzing: true,
-    falseStartLockout: true,
-    timers: { enabled: true, buzzWindowMs: 10_000, answerWindowMs: 10_000, finalAnswerMs: 45_000 },
+    wagerClues: [Math.min(first, cells), Math.min(second, cells)],
   };
+}
+
+/** A new room's settings. The first pack then sets its own board size. */
+export const startingSettings: GameSettings = {
+  categoriesPerRound: 6,
+  rounds: 1,
+  wagerClues: [1, 2],
+  finalRound: true,
+  fairBuzzing: true,
+  falseStartLockout: true,
+  timers: { enabled: true, buzzWindowMs: 10_000, answerWindowMs: 10_000, finalAnswerMs: 45_000 },
+};
+
+export function defaultSettings(pack: QuestionPack): GameSettings {
+  const settings = structuredClone(startingSettings);
+  return { ...settings, ...boardSettings(pack, settings.wagerClues) };
 }
 
 export function validSettings(settings: GameSettings, pack: QuestionPack): boolean {
@@ -214,20 +230,21 @@ export function advanceRound(state: GameState, now: number, events: GameEvent[])
     state.phase = "roundIntro";
     event(state, events, { kind: "roundStarted", roundIndex: state.roundIndex });
   } else if (state.settings.finalRound && state.players.some((p) => p.score > 0)) {
-    const pack = state.pack!;
-    const unused = pack.categories[state.settings.rounds * state.settings.categoriesPerRound];
-    const category =
-      unused ??
-      pack.categories[
-        randomIndex(state, state.settings.rounds * state.settings.categoriesPerRound)
-      ];
+    const { categories } = state.pack!;
+    const played = state.settings.rounds * state.settings.categoriesPerRound;
+    const withFinal = (list: Category[]) =>
+      list.flatMap(({ title, finalClue }) => (finalClue ? [{ title, finalClue }] : []));
+    const [unused] = withFinal(categories.slice(played));
+    const onBoards = withFinal(categories.slice(0, played));
+    // A finished pack has at least one final clue, so one of the two lists has it.
+    const { title, finalClue } = unused ?? onBoards[randomIndex(state, onBoards.length)];
     const eligible = state.players.filter((p) => p.score > 0);
     state.final = {
       stage: "wagers",
-      categoryTitle: category.title,
-      prompt: category.finalClue.prompt,
-      picture: pictureOf(category.finalClue),
-      answer: category.finalClue.answer,
+      categoryTitle: title,
+      prompt: finalClue.prompt,
+      picture: pictureOf(finalClue),
+      answer: finalClue.answer,
       eligiblePlayerIds: eligible.map((p) => p.id),
       startingScores: Object.fromEntries(eligible.map((p) => [p.id, p.score])),
       wagers: {},

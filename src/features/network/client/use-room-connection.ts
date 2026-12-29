@@ -47,6 +47,8 @@ export const useRoomConnection: UseRoomConnection = function useRoomConnection<
     clockOffsetMs: number;
     rttMs: number | null;
     pings: Record<string, number | null>;
+    displays: number;
+    displayLinkNumber: number;
     identity: string;
   }>({
     identity: `${role}:${code}`,
@@ -56,6 +58,8 @@ export const useRoomConnection: UseRoomConnection = function useRoomConnection<
     clockOffsetMs: 0,
     rttMs: null,
     pings: {},
+    displays: 0,
+    displayLinkNumber: 0,
   });
   const sendRef = useRef<(command: ClientCommand) => Promise<CommandOutcome>>(() =>
     Promise.resolve({
@@ -101,6 +105,8 @@ export const useRoomConnection: UseRoomConnection = function useRoomConnection<
           clockOffsetMs: 0,
           rttMs: null,
           pings: {},
+          displays: 0,
+          displayLinkNumber: 0,
         });
     });
     /** The socket is gone (closed, dead or offline): go stale and retry with backoff. */
@@ -253,6 +259,11 @@ export const useRoomConnection: UseRoomConnection = function useRoomConnection<
           setState((previous) => ({ ...previous, pings: message.pings }));
           return;
         }
+        if (message.t === "displays" && role === "host") {
+          const { count, linkNumber } = message;
+          setState((last) => ({ ...last, displays: count, displayLinkNumber: linkNumber }));
+          return;
+        }
         if (message.t === "closing") {
           // A restart is not the end for a TV: it stays up and comes back with the server.
           if (role === "display" && message.reason === "serverShutdown") drop(ws);
@@ -396,6 +407,8 @@ export const useRoomConnection: UseRoomConnection = function useRoomConnection<
           clockOffsetMs: 0,
           rttMs: null,
           pings: {},
+          displays: 0,
+          displayLinkNumber: 0,
         };
   return {
     ...current,

@@ -257,10 +257,10 @@ try {
     correct: true,
   });
   assert.equal(judged.players.find((p) => p.id === players[0].id).score, cell.value);
-  const revealed = await a.send({ type: "reveal", clueId: cell.clueId });
+  assert.equal(judged.clue.stage, "revealed");
   for (const wire of [d, ...players.map((p) => p.wire)]) {
     assert.equal(
-      (await wire.view((v) => v?.revision === revealed.revision)).clue.answer,
+      (await wire.view((v) => v?.revision === judged.revision)).clue.answer,
       clue.clue.answer,
     );
   }
@@ -272,7 +272,7 @@ try {
     assert.equal(v.players.find((p) => p.id === players[0].id).score, cell.value);
   }
   console.log(
-    "Production build smoke passed: health, session, public social cards and metadata, fixture OAuth, Next pages and security headers, Origin rejection, room/join/display claim, select/open/buzz/judge/reveal/board, public privacy and score convergence.",
+    "Production build smoke passed: health, session, public social cards and metadata, fixture OAuth, Next pages and security headers, Origin rejection, room/join/display claim, select/open/buzz/judge and reveal/board, public privacy and score convergence.",
   );
 } finally {
   sockets.forEach((ws) => ws.close());

@@ -371,6 +371,15 @@
     line-height: 1.24;
   }
 
+  /* The right answer, above the clue it belongs to. */
+  .pl-moment__recap strong {
+    display: block;
+    margin-bottom: 0.2em;
+    font-size: 1.5em;
+    font-weight: 850;
+    line-height: 1.08;
+  }
+
   /* The number stands beside the note, or below it once it is too long for that. */
   .pl-moment__foot {
     container-type: inline-size;

@@ -28,7 +28,7 @@ owns the screen. Everything else is dark ink and pale type.
   Add `natural` for an answer, or a name in a list: then the letters get
   narrower but never wider than normal. `least` is the smallest a `FitBlock` may
   get, as a share of its CSS font size; below that it scrolls, so on the TV it is
-  very small. Nothing ends in "…" except the three places DESIGN.md names.
+  very small. Nothing ends in "…" except the four places DESIGN.md names.
 - **Copy** is written with curly quotes and apostrophes ("You’re up!"). What
   people type goes through `tidy`: line breaks become spaces and quotes are
   drawn curly. An answer (`asTyped`, or `isAnswer` on `BigWords`) is drawn
@@ -54,11 +54,12 @@ owns the screen. Everything else is dark ink and pale type.
 | `icons.tsx` | The icons, one heavy stroke each; always next to a word or a spoken name |
 | `dialog.tsx` | Native `<dialog>` (`showModal`: focus trap, Escape, focus return) and `ConfirmDialog` (safe choice focused first) |
 | `toasts.tsx` | `ToastProvider` / `useToast` for rejected commands (polite live region) |
-| `use-command.ts` | Sends a command, tracks `pending`, turns rejections into toasts, refuses while stale |
+| `use-command.ts` | Sends a command, tracks `pending`, turns rejections into toasts. While stale it sends nothing and says so. A second one is ignored like a double click, unless it says `wait` |
 | `clock.ts`, `countdown.tsx` | One shared ticking clock; the seconds, with or without a bar, read from the server timer with `clockOffsetMs`; "Time's up" stays until the host has judged |
 | `connection-status.tsx` | Live/Reconnecting word, stale banner, closed-reason screens |
 | `events.ts` | Screen-reader sentences for game events; pause copy |
 | `format.ts` | Scores, places ("3rd"), lists of names, the winning margin |
+| `pack-options.tsx` | The packs as the options of a menu; an unfinished one is off and says how much is to go |
 | `wager-form.tsx` | Whole-number wager inside server-given bounds, with quick picks |
 | `qr-code.tsx` | QR code as one SVG path (no images, no network) |
 | `clue-picture.tsx` | A clue's picture in a frame the screen sizes; "Picture didn't load" on failure; the description is alt text only |

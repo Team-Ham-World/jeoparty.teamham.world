@@ -37,6 +37,10 @@ export interface RoomConnection<V> {
   rttMs: number | null;
   /** Host only; empty for players and displays. Values are server-measured median RTTs. */
   pings: Record<string, number | null>;
+  /** Host only; 0 for players and displays. How many big screens are on, or were when `stale`. */
+  displays: number;
+  /** Host only. The number of the newest big screen link: the ones before it no longer work. */
+  displayLinkNumber: number;
   /** Resolves with the server's ack. Retries reuse the same command id. */
   send(cmd: ClientCommand): Promise<CommandOutcome>;
 }

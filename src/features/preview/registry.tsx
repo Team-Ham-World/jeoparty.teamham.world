@@ -2,14 +2,13 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import type { QuestionPack } from "@/features/content";
-import type { PlayerId, PlayerView } from "@/features/engine/contract";
+import type { HostView, PlayerId, PlayerView } from "@/features/engine/contract";
 import type { ConnectionStatus } from "@/features/network/connection";
 import type { CloseReason, RoomSummary } from "@/features/network/protocol";
 import { DisplayScreen } from "@/features/display/display-screen";
 import { packDraftKey, writeStoredDraft } from "@/features/editor/pack-autosave";
-import { PackEditor } from "@/features/editor/pack-editor";
-import { blankPack, newId, updateFinal } from "@/features/editor/pack-draft";
-import { PACK_SCHEMA_VERSION, finalCluePath, withFinalClue } from "@/features/editor/pack-fields";
+import { PackEditor, type PackEditorProps } from "@/features/editor/pack-editor";
+import { blankPack, openPack, packForSave } from "@/features/editor/pack-draft";
 import { PacksList } from "@/features/editor/packs-list";
 import { HostScreen } from "@/features/host/host-screen";
 import { HomeScreen } from "@/features/lobby/home-screen";
@@ -57,6 +56,7 @@ type ConnOpts = {
   closeReason?: CloseReason;
   reject?: string;
   pings?: Record<PlayerId, number | null>;
+  displays?: number;
 };
 
 function player(
@@ -146,7 +146,11 @@ function host(
   id: string,
   title: string,
   spec: SpecId,
-  { press = [], ...conn }: ConnOpts & { press?: readonly string[] } = {},
+  {
+    press = [],
+    view = {},
+    ...conn
+  }: ConnOpts & { press?: readonly string[]; view?: Partial<HostView> } = {},
 ): PreviewEntry {
   return {
     id: `host-${id}`,
@@ -157,15 +161,19 @@ function host(
       <PressOnOpen labels={press}>
         <HostScreen
           code={ROOM}
-          connection={mockConnection(conn.status === "connecting" ? null : hostFixture(spec), {
-            ...conn,
-            pings: conn.pings ?? PINGS,
-            clockOffsetMs: CLOCK_OFFSET,
-            onSend: log("host"),
-          })}
+          connection={mockConnection(
+            { ...hostFixture(spec), ...view },
+            {
+              ...conn,
+              pings: conn.pings ?? PINGS,
+              displays: conn.displays ?? 1,
+              clockOffsetMs: CLOCK_OFFSET,
+              onSend: log("host"),
+            },
+          )}
           packs={PACKS}
           joinUrl={JOIN_URL}
-          onCreateDisplayLink={async () => DISPLAY_LINK}
+          onCreateDisplayLink={async () => ({ url: DISPLAY_LINK, linkNumber: 1 })}
           onCloseRoom={async () => {}}
         />
       </PressOnOpen>
@@ -256,97 +264,105 @@ function PlayerSequence({ me, specs }: { me: PlayerId; specs: SpecId[] }) {
   );
 }
 
-function samplePack(): QuestionPack {
-  const pack = blankPack();
-  const titles = ["Internet Lore", "Kitchen Science"];
-  return {
-    ...pack,
-    schemaVersion: PACK_SCHEMA_VERSION,
+/** Clue and answer, easiest first; "" is still to be written. */
+const WRITTEN: [title: string, clues: [prompt: string, answer: string][]][] = [
+  [
+    "Internet Lore",
+    [
+      ["This 1992 browser draws pages in your terminal.", "What is Lynx?"],
+      ["The first emoticon was posted at this university.", "What is Carnegie Mellon?"],
+      ["RFC 2324 defines this protocol for coffee pots.", "What is HTCPCP?"],
+      ["This hamster dance page went live in this year.", "What is 1998?"],
+      ["This was the first item ever sold on eBay.", "What is a broken laser pointer?"],
+    ],
+  ],
+  [
+    "Kitchen Science",
+    [
+      ["Baking soda is this chemical compound.", "What is sodium bicarbonate?"],
+      ["This reaction browns your toast.", "What is the Maillard reaction?"],
+      ["Cream of tartar is left over from making this drink.", "What is wine?"],
+      ["Water boils at this many degrees Celsius at sea level.", "What is 100?"],
+      ["This scale measures the heat of chili peppers.", "What is the Scoville scale?"],
+    ],
+  ],
+  [
+    "Movies With Pigs",
+    [
+      ["This 1995 pig wants to be a sheepdog.", "Who is Babe?"],
+      ["In this 2007 film Homer adopts a pig.", "What is The Simpsons Movie?"],
+      ["Wilbur's best friend is this spider.", "Who is Charlotte?"],
+      ["This Ghibli pilot is a pig.", ""],
+      ["", ""],
+    ],
+  ],
+  ["Songs Without Words", []],
+];
+
+/** `count` categories; without gaps, or with the ones above. */
+function samplePack({ isFinished = true, count = 3 } = {}): QuestionPack {
+  const sheet = openPack(blankPack());
+  const categories = Array.from({ length: count }, (_, c) => {
+    const [title, clues] = WRITTEN[isFinished ? c % 2 : c];
+    const blank = openPack(blankPack()).categories[0];
+    return {
+      ...blank,
+      title,
+      clues: blank.clues.map((clue, k) => ({
+        ...clue,
+        prompt: clues[k]?.[0] ?? "",
+        answer: clues[k]?.[1] ?? "",
+      })),
+    };
+  });
+  if (isFinished)
+    Object.assign(categories[0].finalClue!, {
+      prompt: "This chess computer beat the world champion in 1997.",
+      answer: "What is Deep Blue?",
+    });
+  return packForSave({
+    ...sheet,
     title: "Friday Night Brain Melt",
     description: "Internet trivia and kitchen chemistry for the group chat.",
-    categories: titles.map((title, c) =>
-      withFinalClue(
-        {
-          id: newId(),
-          title,
-          clues: [1, 2, 3].map((tier, k) => ({
-            id: newId(),
-            tier: tier as 1 | 2 | 3,
-            type: "text" as const,
-            prompt:
-              c === 0
-                ? [
-                    "This 1992 browser draws pages in your terminal.",
-                    "The first emoticon was posted on this university's message board.",
-                    "RFC 2324 defines this protocol for coffee pots.",
-                  ][k]
-                : [
-                    "Baking soda is this chemical compound.",
-                    "This reaction browns your toast.",
-                    "Cream of tartar is a byproduct of making this drink.",
-                  ][k],
-            answer:
-              c === 0
-                ? ["What is Lynx?", "What is Carnegie Mellon?", "What is HTCPCP?"][k]
-                : [
-                    "What is sodium bicarbonate?",
-                    "What is the Maillard reaction?",
-                    "What is wine?",
-                  ][k],
-          })),
-        } as unknown as Parameters<typeof withFinalClue>[0],
-        {
-          id: newId(),
-          tier: "final",
-          type: "text",
-          prompt: c === 0 ? "This chess computer beat the world champion in 1997." : "",
-          answer: c === 0 ? "What is Deep Blue?" : "",
-        },
-      ),
-    ),
-    dimensions: { categories: 2, cluesPerCategory: 3 },
-  };
+    categories,
+  });
 }
 
-/** Valid, so pressing Save reaches onSave and shows its conflict rather than field errors. */
-function saveablePack(): QuestionPack {
-  return updateFinal(samplePack(), 1, {
-    prompt: "This leavening agent is sold in a small orange box.",
-    answer: "What is baking soda?",
-  });
+function PreviewEditor(props: Partial<PackEditorProps>) {
+  return (
+    <ToastProvider>
+      <PageHeader session={SESSION_SIGNED_IN} onSignOut={() => {}} />
+      <main id="main-content" className="page">
+        <PackEditor
+          initial={samplePack()}
+          storedId="preview"
+          onSave={async () => "preview"}
+          onHost={async () => {}}
+          onUploadPicture={async () => {
+            throw new Error("The preview gallery can't upload pictures.");
+          }}
+          onNavigate={() => {}}
+          {...props}
+        />
+      </main>
+    </ToastProvider>
+  );
 }
 
 /** A pack with unsaved edits waiting in this tab, the way a return visit finds it. */
-function StoredDraftEditor({
-  onSave = async () => {},
-}: {
-  onSave?: (pack: QuestionPack) => Promise<void>;
-}) {
+function StoredDraftEditor(props: Partial<PackEditorProps>) {
   const draftKey = packDraftKey("preview", "stored-draft");
   const [initial] = useState(() => {
-    const pack = saveablePack();
+    const pack = samplePack();
     writeStoredDraft(draftKey, { ...pack, title: `${pack.title} (edited)` });
     return pack;
   });
-  return (
-    <PackEditor
-      initial={initial}
-      isNew={false}
-      draftKey={draftKey}
-      onSave={onSave}
-      onUploadPicture={noUploads}
-      onNavigate={() => {}}
-    />
-  );
+  return <PreviewEditor initial={initial} draftKey={draftKey} {...props} />;
 }
 
 const ME = "p-medchu";
 
-async function noUploads(): Promise<never> {
-  throw new Error("The preview gallery can't upload pictures.");
-}
-
-const RESTORE_THEN_SAVE = ["Restore", "Save changes"];
+const RESTORE_THEN_SAVE = ["Restore", "Save"];
 
 export const PREVIEWS: PreviewEntry[] = [
   // ---------------------------------------------------------------- home
@@ -442,7 +458,8 @@ export const PREVIEWS: PreviewEntry[] = [
   player("answering-you-race", "Clue: you won the race by 0.04 s", SPECS.answeringRace, ME),
   player("answering-other-race", "Clue: someone else won by 0.04 s", SPECS.answeringRace, "p-ivvy"),
   player("closed", "Clue: buzzers closed", SPECS.closed, ME),
-  player("revealed", "Clue: answer revealed", SPECS.revealed, ME),
+  player("judged-other", "Clue: someone else got it", SPECS.judgedCorrect, "p-ivvy"),
+  player("revealed", "Clue: nobody got it", SPECS.revealed, ME),
   {
     id: "player-judged",
     group: "Player",
@@ -613,7 +630,22 @@ export const PREVIEWS: PreviewEntry[] = [
 
   // ---------------------------------------------------------------- host
   host("lobby", "Lobby: ready to start", "lobby"),
-  host("lobby-blocked", "Lobby: start blocked", "lobbyAlone"),
+  host("lobby-blocked", "Lobby: just opened, start blocked", "lobbyAlone", { displays: 0 }),
+  host("lobby-own-pack", "Lobby: the host's own pack, settings open", "lobby", {
+    press: ["Settings"],
+    view: {
+      pack: {
+        id: PACKS[2].id,
+        title: PACKS[2].title,
+        dimensions: { categories: 6, cluesPerCategory: 5 },
+      },
+      settings: { ...hostFixture("lobby").settings, rounds: 1, wagerClues: [1, 0] },
+    },
+  }),
+  host("lobby-link", "Lobby: big screen link for another device", "lobby", {
+    displays: 0,
+    press: ["Open on another device"],
+  }),
   host("lobby-pings", "Lobby: pings, one slow, one measuring", "lobby", { pings: PINGS_MIXED }),
   host("round-intro", "Round intro", "roundIntro"),
   host("board", "Board (wager cell marked)", "board"),
@@ -623,8 +655,8 @@ export const PREVIEWS: PreviewEntry[] = [
   host("answering", "Clue: judge the answer", "answering"),
   host("answering-race", "Clue: judge, won the race by 0.04 s", "answeringRace"),
   host("closed", "Clue: closed after a miss", "closed"),
-  host("judged", "Clue: judged correct", "judgedCorrect"),
-  host("revealed", "Clue: revealed", "revealed"),
+  host("judged", "Clue: judged correct, answer out", "judgedCorrect"),
+  host("revealed", "Clue: nobody got it, answer out", "revealed"),
   host("wager", "Wager clue: enter wager", "wager"),
   host("wager-answering", "Wager clue: judge", "wagerAnswering"),
   host("long", "Long name + 300-character prompt", "longClue"),
@@ -639,11 +671,9 @@ export const PREVIEWS: PreviewEntry[] = [
   host("paused", "Paused", "paused"),
   host("restored", "Restored after restart", "restored"),
   host("close-confirm", "Close room: confirm", "lobby", { press: ["Close room"] }),
-  host("tv-link-confirm", "TV link: confirm replacing it", "board", {
-    press: ["TV link", "Get display link", "Yes, make a new link", "Make a new link"],
-  }),
-  host("tv-link-confirm-unknown", "TV link: confirm, link not remembered", "board", {
-    press: ["TV link", "Get display link"],
+  host("big-screen", "Big screen: connected", "board", { press: ["Big screen"] }),
+  host("big-screen-confirm", "Big screen: confirm a new link", "board", {
+    press: ["Big screen", "Open on another device"],
   }),
   host("stale", "Reconnecting (actions off)", "answering", { status: "reconnecting" }),
   host("room-closed", "Closed: room closed", "lobby", {
@@ -696,7 +726,7 @@ export const PREVIEWS: PreviewEntry[] = [
   {
     id: "display-judged",
     group: "Display",
-    title: "Clue: judged correct (plays the effect)",
+    title: "Clue: judged correct, answer out (plays the effect)",
     viewport: "tv",
     render: () => (
       <Sequenced
@@ -711,7 +741,7 @@ export const PREVIEWS: PreviewEntry[] = [
     ),
   },
   display("closed", "Clue: incorrect, closed", "closed"),
-  display("revealed", "Clue: revealed", "revealed"),
+  display("revealed", "Clue: nobody got it, answer out", "revealed"),
   display("wager", "Wager clue: Hot HAM!", "wager"),
   display("wager-answering", "Wager clue: answering", "wagerAnswering"),
   display("long", "Long name + 300-character prompt", "longClue"),
@@ -751,88 +781,15 @@ export const PREVIEWS: PreviewEntry[] = [
       <ToastProvider>
         <PageHeader session={SESSION_SIGNED_IN} onSignOut={() => {}} />
         <main id="main-content" className="page">
-          <PacksList packs={PACKS} busyId={null} onDuplicate={() => {}} onDelete={() => {}} />
-        </main>
-      </ToastProvider>
-    ),
-  },
-  {
-    id: "packs-editor",
-    group: "Packs",
-    title: "Editor",
-    viewport: "laptop",
-    render: () => (
-      <ToastProvider>
-        <PageHeader session={SESSION_SIGNED_IN} onSignOut={() => {}} />
-        <main id="main-content" className="page">
-          <PackEditor
-            initial={samplePack()}
-            isNew={false}
-            onSave={async () => {}}
-            onUploadPicture={noUploads}
-            onNavigate={() => {}}
+          <PacksList
+            packs={PACKS}
+            busyId={null}
+            onImport={() => {}}
+            onHost={() => {}}
+            onDuplicate={() => {}}
+            onExport={() => {}}
+            onDelete={() => {}}
           />
-        </main>
-      </ToastProvider>
-    ),
-  },
-  {
-    id: "packs-editor-errors",
-    group: "Packs",
-    title: "Editor: validation errors",
-    viewport: "laptop",
-    render: () => (
-      <ToastProvider>
-        <PageHeader session={SESSION_SIGNED_IN} onSignOut={() => {}} />
-        <main id="main-content" className="page">
-          <PackEditor
-            initial={samplePack()}
-            isNew={false}
-            onSave={async () => {}}
-            onUploadPicture={noUploads}
-            onNavigate={() => {}}
-            initialErrors={[
-              { path: "categories[0].clues[2].answer", message: "Expected a non-empty string." },
-              { path: `${finalCluePath(1)}.prompt`, message: "Expected a non-empty string." },
-              { path: `${finalCluePath(1)}.answer`, message: "Expected a non-empty string." },
-            ]}
-          />
-        </main>
-      </ToastProvider>
-    ),
-  },
-  {
-    id: "packs-editor-restore",
-    group: "Packs",
-    title: "Editor: restore unsaved edits",
-    viewport: "laptop",
-    render: () => (
-      <ToastProvider>
-        <PageHeader session={SESSION_SIGNED_IN} onSignOut={() => {}} />
-        <main id="main-content" className="page">
-          <StoredDraftEditor />
-        </main>
-      </ToastProvider>
-    ),
-  },
-  {
-    id: "packs-editor-conflict",
-    group: "Packs",
-    title: "Editor: save conflict (restores, then presses Save)",
-    viewport: "laptop",
-    render: () => (
-      <ToastProvider>
-        <PageHeader session={SESSION_SIGNED_IN} onSignOut={() => {}} />
-        <main id="main-content" className="page">
-          <PressOnOpen labels={RESTORE_THEN_SAVE}>
-            <StoredDraftEditor
-              onSave={async () => {
-                throw Object.assign(new Error("This pack changed in another tab."), {
-                  code: "conflict",
-                });
-              }}
-            />
-          </PressOnOpen>
         </main>
       </ToastProvider>
     ),
@@ -842,19 +799,67 @@ export const PREVIEWS: PreviewEntry[] = [
     group: "Packs",
     title: "New pack",
     viewport: "laptop",
+    render: () => <PreviewEditor initial={blankPack()} storedId={null} />,
+  },
+  {
+    id: "packs-editor",
+    group: "Packs",
+    title: "Editor: a pack in progress",
+    viewport: "laptop",
+    render: () => <PreviewEditor initial={samplePack({ isFinished: false, count: 4 })} />,
+  },
+  {
+    id: "packs-editor-finished",
+    group: "Packs",
+    title: "Editor: a finished pack",
+    viewport: "laptop",
+    render: () => <PreviewEditor initial={samplePack({ count: 6 })} />,
+  },
+  {
+    id: "packs-editor-two-rounds",
+    group: "Packs",
+    title: "Editor: two rounds, the second one started",
+    viewport: "laptop",
+    render: () => <PreviewEditor initial={samplePack({ count: 8 })} />,
+  },
+  {
+    id: "packs-editor-problems",
+    group: "Packs",
+    title: "Editor: the server refused two pictures",
+    viewport: "laptop",
     render: () => (
-      <ToastProvider>
-        <PageHeader session={SESSION_SIGNED_IN} onSignOut={() => {}} />
-        <main id="main-content" className="page">
-          <PackEditor
-            initial={blankPack()}
-            isNew
-            onSave={async () => {}}
-            onUploadPicture={noUploads}
-            onNavigate={() => {}}
-          />
-        </main>
-      </ToastProvider>
+      <PreviewEditor
+        initialErrors={["categories[0].clues[2].picture", "categories[0].finalClue.picture"].map(
+          (path) => ({
+            path,
+            message: "This picture isn't in your account any more. Add it again.",
+          }),
+        )}
+      />
+    ),
+  },
+  {
+    id: "packs-editor-restore",
+    group: "Packs",
+    title: "Editor: restore unsaved edits",
+    viewport: "laptop",
+    render: () => <StoredDraftEditor />,
+  },
+  {
+    id: "packs-editor-conflict",
+    group: "Packs",
+    title: "Editor: save conflict (restores, then presses Save)",
+    viewport: "laptop",
+    render: () => (
+      <PressOnOpen labels={RESTORE_THEN_SAVE}>
+        <StoredDraftEditor
+          onSave={async () => {
+            throw Object.assign(new Error("This pack changed in another tab."), {
+              code: "conflict",
+            });
+          }}
+        />
+      </PressOnOpen>
     ),
   },
 ];

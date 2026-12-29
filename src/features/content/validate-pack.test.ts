@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { parseQuestionPackJson, validateQuestionPack } from "./index";
+import {
+  copyTitle,
+  packGaps,
+  parsePackDraftJson,
+  parseQuestionPackJson,
+  validatePackDraft,
+  validateQuestionPack,
+} from "./index";
 import { parsePictureId, pictureOf, pictureRefs, pictureSrc } from "./pictures";
 import type { QuestionPack, ValidationError } from "./types";
 
@@ -44,7 +51,7 @@ describe("validateQuestionPack", () => {
     for (const category of pack.categories) {
       category.clues = category.clues.slice(0, 3);
       for (const clue of category.clues) delete clue.type;
-      delete category.finalClue.type;
+      delete category.finalClue!.type;
     }
     pack.author = "A custom author";
     pack.tags = ["playtest"];
@@ -103,7 +110,7 @@ describe("validateQuestionPack", () => {
     pack.scoring.rounds[0].id = pack.id;
     pack.scoring.defaultRoundId = pack.id;
     pack.categories[0].id = pack.id;
-    pack.categories[0].finalClue.id = pack.id;
+    pack.categories[0].finalClue!.id = pack.id;
     const errors = errorsFor(pack);
     for (const path of ["scoring.rounds[0].id", "categories[0].id", "categories[0].finalClue.id"]) {
       expect(errors).toContainEqual({
@@ -180,7 +187,7 @@ describe("validateQuestionPack", () => {
 
   it("rejects invalid final clues", () => {
     const pack = sample();
-    const final: Record<string, unknown> = pack.categories[0].finalClue;
+    const final: Record<string, unknown> = pack.categories[0].finalClue!;
     final.tier = 5;
     final.answer = " ";
     expect(errorsFor(pack)).toEqual(
@@ -191,11 +198,11 @@ describe("validateQuestionPack", () => {
     );
   });
 
-  it("requires final clues and arrays rather than malformed containers", () => {
+  it("requires objects and arrays rather than malformed containers", () => {
     const pack = sample();
     const firstCategory: Record<string, unknown> = pack.categories[0];
     const secondCategory: Record<string, unknown> = pack.categories[1];
-    delete firstCategory.finalClue;
+    firstCategory.finalClue = null;
     secondCategory.clues = null;
     expect(errorsFor(pack)).toEqual(
       expect.arrayContaining([
@@ -292,6 +299,94 @@ describe("validateQuestionPack", () => {
   });
 });
 
+describe("a pack with one final clue", () => {
+  it("needs one in the whole pack, in any category", () => {
+    const pack = sample();
+    for (const category of pack.categories.slice(0, -1)) delete category.finalClue;
+    expect(validateQuestionPack(pack).ok).toBe(true);
+    delete pack.categories.at(-1)!.finalClue;
+    expect(errorsFor(pack)).toEqual([
+      {
+        path: "categories[0].finalClue",
+        message: "Expected a final clue in at least one category.",
+      },
+    ]);
+    expect(validatePackDraft(pack).ok).toBe(true);
+  });
+});
+
+describe("a pack that is still being written", () => {
+  /** Three categories of two clues: one finished, one half written, one blank. */
+  function draft() {
+    const pack = sample();
+    pack.categories = pack.categories.slice(0, 3);
+    pack.dimensions = { categories: 3, cluesPerCategory: 2 };
+    for (const category of pack.categories) category.clues = category.clues.slice(0, 2);
+    pack.title = " ";
+    const [, half, blank] = pack.categories;
+    half.clues[1].answer = "";
+    half.finalClue!.prompt = "";
+    half.finalClue!.answer = "";
+    blank.title = "";
+    for (const clue of blank.clues) Object.assign(clue, { prompt: "", answer: "" });
+    delete blank.finalClue;
+    return pack;
+  }
+
+  it("may have blank titles, clues and answers, and says where they are", () => {
+    const pack = draft();
+    expect(validatePackDraft(pack)).toEqual({ ok: true, data: pack });
+    expect(validateQuestionPack(pack).ok).toBe(false);
+    expect(packGaps(pack)).toEqual([
+      "title",
+      "categories[1].clues[1]",
+      "categories[1].finalClue",
+      "categories[2].title",
+      "categories[2].clues[0]",
+      "categories[2].clues[1]",
+    ]);
+    expect(packGaps(sample())).toEqual([]);
+  });
+
+  it("still has to have the shape and the limits of a pack", () => {
+    const cases: [string, (pack: ReturnType<typeof draft>) => void][] = [
+      ["id", (pack) => (pack.id = "")],
+      ["title", (pack) => (pack.title = "x".repeat(121))],
+      ["scoring.rounds[0].title", (pack) => (pack.scoring.rounds[0].title = "")],
+      ["categories[0].clues", (pack) => pack.categories[0].clues.pop()],
+      ["categories[0].clues[0].prompt", (pack) => (pack.categories[0].clues[0].prompt = null!)],
+      ["categories[0].clues[0].id", (pack) => (pack.categories[0].clues[0].id = pack.id)],
+      ["dimensions.categories", (pack) => pack.categories.pop()],
+    ];
+    for (const [path, spoil] of cases) {
+      const pack = draft();
+      spoil(pack);
+      const result = validatePackDraft(pack);
+      expect(result.ok ? [] : result.errors.map((error) => error.path), path).toContain(path);
+    }
+  });
+
+  it("is read from JSON as a draft only where that is asked for", () => {
+    const json = JSON.stringify(draft());
+    expect(parsePackDraftJson(json).ok).toBe(true);
+    expect(parseQuestionPackJson(json).ok).toBe(false);
+    expect(parsePackDraftJson("{").ok).toBe(false);
+  });
+});
+
+describe("the title of a second pack of the same name", () => {
+  it("says that it's a copy, however long the name is", () => {
+    expect(copyTitle(" Movie Night ")).toBe("Movie Night (copy)");
+    expect(copyTitle("x".repeat(120))).toBe(`${"x".repeat(113)} (copy)`);
+    expect(copyTitle(`${"x".repeat(112)} and more`)).toBe(`${"x".repeat(112)} (copy)`);
+    expect(validateQuestionPack({ ...sample(), title: copyTitle("x".repeat(120)) }).ok).toBe(true);
+  });
+
+  it("stays empty for a pack without a title", () => {
+    expect(copyTitle("  ")).toBe("");
+  });
+});
+
 describe("parseQuestionPackJson", () => {
   it("validates parsed sample JSON", () => {
     expect(parseQuestionPackJson(sampleJson).ok).toBe(true);
@@ -345,10 +440,10 @@ describe("content resource limits", () => {
           pack.categories[0].clues[0].answer = value;
           return;
         case "finalPrompt":
-          pack.categories[0].finalClue.prompt = value;
+          pack.categories[0].finalClue!.prompt = value;
           return;
         case "finalAnswer":
-          pack.categories[0].finalClue.answer = value;
+          pack.categories[0].finalClue!.answer = value;
           return;
         case "notes":
           pack.categories[0].clues[0].notes = value;
@@ -406,7 +501,7 @@ describe("picture references", () => {
     "accepts an optional picture on a %s and copies only its fields",
     (kind) => {
       const pack = sample();
-      const clue = kind === "clue" ? pack.categories[0].clues[0] : pack.categories[0].finalClue;
+      const clue = kind === "clue" ? pack.categories[0].clues[0] : pack.categories[0].finalClue!;
       expect(pictureOf(clue)).toBeNull();
       clue.picture = undefined;
       expect(validateQuestionPack(pack).ok).toBe(true);
@@ -443,7 +538,7 @@ describe("picture references", () => {
     const pack = sample();
     for (const [clue, path] of [
       [pack.categories[0].clues[0], "categories[0].clues[0]"],
-      [pack.categories[0].finalClue, "categories[0].finalClue"],
+      [pack.categories[0].finalClue!, "categories[0].finalClue"],
     ] as const) {
       const raw: Record<string, unknown> = clue;
       raw.picture = picture;

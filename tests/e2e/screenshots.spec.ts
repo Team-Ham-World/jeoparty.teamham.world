@@ -15,16 +15,18 @@ import {
   PHONE,
   SMALL_PHONE,
   TV,
+  backToBoard,
   createGame,
   device,
   displayLink,
   joinAsPlayer,
+  judgeCorrect,
   openDisplay,
+  openSettings,
   pickClue,
-  revealAndReturn,
-  saveSettings,
   setTimers,
   signIn,
+  writeClue,
   yourTurn,
   type Person,
 } from "./helpers";
@@ -36,14 +38,13 @@ test.skip(
 
 const OUT = process.env.E2E_SCREENSHOTS_DIR ?? path.join(process.cwd(), "docs", "screenshots");
 
-/** `flash`: keep one-shot feedback (Correct!/Incorrect) on screen instead of fast-forwarding it away. */
-async function snap(page: Page, name: string, { flash = false } = {}) {
+async function snap(page: Page, name: string) {
   const { width, height } = page.viewportSize()!;
   await page.mouse.move(width - 1, height - 1); // Park the pointer in a corner: no hover state from the last click.
-  await page.waitForTimeout(flash ? 150 : 350); // Let fonts settle.
+  await page.waitForTimeout(350); // Let fonts settle.
   await page.screenshot({
     path: path.join(OUT, `${name}-${width}x${height}.png`),
-    animations: flash ? "allow" : "disabled",
+    animations: "disabled",
     caret: "hide",
   });
 }
@@ -69,10 +70,11 @@ test("game screens", async ({ browser }) => {
   await snap(H, "home-signed-in");
   await H.goto("/");
   const code = await createGame(H, host.name, "Ham Snack");
-  await saveSettings(H, async (page) => {
-    await page.getByLabel("Wager clues, round 1").selectOption("1");
-    await setTimers(page, { buzz: 60, answer: 30, final: 120 });
-  });
+  await openSettings(H);
+  await H.getByLabel("Wager clues").selectOption("1");
+  await setTimers(H, { buzz: 60, answer: 30, final: 120 });
+  await snap(H, "host-lobby-settings");
+  await H.getByRole("button", { name: "Settings" }).click();
   const link = await displayLink(H);
   await openDisplay(tv.page, link);
   await openDisplay(tvSmall.page, link);
@@ -98,7 +100,7 @@ test("game screens", async ({ browser }) => {
   await snap(tvSmall.page, "display-board");
   await snap(ana.page, "player-board");
 
-  // A standard clue: open → ana answers → correct → revealed.
+  // A standard clue: open → ana answers → correct, which reveals the answer.
   await pickClue(H, "standard");
   await H.getByRole("button", { name: /^Open buzzers/ }).click();
   await expect(ana.page.getByRole("button", { name: "Buzz!" })).toBeEnabled();
@@ -108,22 +110,18 @@ test("game screens", async ({ browser }) => {
   await expect(yourTurn(ana.page)).toBeVisible();
   await snap(H, "host-answering");
   await snap(ana.page, "player-answering-you");
-  await H.getByRole("button", { name: /^Correct/ }).click();
-  await expect(tv.page.locator(".tv-judged")).toBeVisible();
-  await Promise.all([
-    snap(tv.page, "display-judged", { flash: true }),
-    snap(ana.page, "player-judged", { flash: true }),
-  ]);
-  await H.getByRole("button", { name: /^Reveal answer/ }).click();
+  await judgeCorrect(H);
   await expect(tv.page.locator(".tv-answer")).toBeVisible();
-  await snap(tv.page, "display-revealed");
+  await snap(H, "host-judged");
+  await snap(tv.page, "display-judged");
+  await snap(ana.page, "player-judged");
 
   // Pause on the TV, and a phone that lost its connection.
   await H.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(tv.page.getByRole("heading", { name: "Quick break" })).toBeVisible();
   await snap(tv.page, "display-paused");
   await H.getByRole("button", { name: "Resume game" }).click();
-  await H.getByRole("button", { name: /^Back to board/ }).click();
+  await backToBoard(H);
   await pickClue(H, "standard");
   await H.getByRole("button", { name: /^Open buzzers/ }).click();
   await expect(cy.page.getByRole("button", { name: "Buzz!" })).toBeEnabled();
@@ -133,8 +131,8 @@ test("game screens", async ({ browser }) => {
   await cy.context.setOffline(false);
   await expect(cy.page.locator(".conn")).toHaveText("Live");
   await ben.page.getByRole("button", { name: "Buzz!" }).click();
-  await H.getByRole("button", { name: /^Correct/ }).click();
-  await revealAndReturn(H);
+  await judgeCorrect(H);
+  await backToBoard(H);
 
   // The wager clue: ben controls the board now.
   await pickClue(H, "wager");
@@ -144,19 +142,22 @@ test("game screens", async ({ browser }) => {
   await snap(ben.page, "player-wager-you");
   await ben.page.getByRole("button", { name: /^All in/ }).click();
   await ben.page.getByRole("button", { name: "Lock in wager" }).click();
-  await H.getByRole("button", { name: /^Correct/ }).click();
-  await revealAndReturn(H);
+  await judgeCorrect(H);
+  await backToBoard(H);
 
-  // Everyone else scores so all three play the final round.
+  // Everyone else scores so all three play the final round. The rest nobody gets.
   for (let i = 0; await H.locator(".board--host").isVisible(); i++) {
     await pickClue(H, "standard");
     if (i < 2) {
       await H.getByRole("button", { name: /^Open buzzers/ }).click();
       await (i === 0 ? cy : ana).page.getByRole("button", { name: "Buzz!" }).click();
-      await H.getByRole("button", { name: /^Correct/ }).click();
+      await judgeCorrect(H);
+    } else {
+      await H.getByRole("button", { name: /^Reveal answer/ }).click();
+      await expect(tv.page.locator(".tv-answer")).toBeVisible();
+      if (i === 2) await snap(tv.page, "display-revealed");
     }
-    await H.getByRole("button", { name: /^Reveal answer/ }).click();
-    await H.getByRole("button", { name: /^Back to board/ }).click();
+    await backToBoard(H);
     await expect(H.locator(".board--host, .host-final").first()).toBeVisible();
   }
 
@@ -260,13 +261,20 @@ test("pack screens", async ({ browser }) => {
   await expect(P.locator(".pack-card")).toHaveCount(3);
   await snap(P, "packs-list");
   await P.goto("/packs/new");
-  await P.getByLabel("Title", { exact: true }).fill("Friday Night Brain Melt");
-  await P.getByLabel("Category title").fill("Internet Lore");
-  await P.getByLabel("Clue 1", { exact: true }).fill(
-    "This 1990s dancing baby was one of the first viral videos.",
-  );
-  await P.getByRole("button", { name: "Save pack" }).first().click();
-  await expect(P.locator(".ed-errors")).toBeVisible();
-  await P.evaluate(() => window.scrollTo(0, 0));
-  await snap(P, "packs-editor-errors");
+  await P.getByLabel("Pack title").fill("Friday Night Brain Melt");
+  await P.getByLabel("Category 1 title").fill("Internet Lore");
+  await P.getByLabel("Category 2 title").fill("Kitchen Science");
+  await writeClue(P, "Internet Lore for 200", {
+    clue: "This 1990s dancing baby was one of the first viral videos.",
+    answer: "What is Baby Cha-Cha?",
+  });
+  await writeClue(P, "Internet Lore for 400", {
+    clue: "This number of characters was the first limit of a tweet.",
+    answer: "What is 140?",
+  });
+  await writeClue(P, "Kitchen Science for 200", {
+    clue: "Water boils at this many degrees Celsius at sea level.",
+    answer: "What is 100?",
+  });
+  await snap(P, "packs-editor");
 });

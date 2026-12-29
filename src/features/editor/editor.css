@@ -8,15 +8,7 @@
     gap: 2.75rem;
   }
 
-  .packs-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: 1.5rem 2rem;
-  }
-
-  .packs-head h1 {
+  .packs > h1 {
     font-size: clamp(var(--fs-4xl), 8vw, var(--fs-8xl));
     font-weight: 900;
     font-stretch: 88%;
@@ -24,22 +16,9 @@
     letter-spacing: -0.012em;
   }
 
-  .packs-head p {
-    margin-top: 0.75rem;
-    font-size: var(--fs-lg);
-  }
-
   .packs-group {
     display: grid;
     gap: 1rem;
-  }
-
-  .packs-none {
-    padding: 1.4rem 1.6rem;
-    font-weight: 600;
-    color: var(--soft);
-    border: 2px solid var(--lift);
-    border-radius: var(--r-lg);
   }
 
   .packs-grid {
@@ -49,6 +28,34 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  /* A pack that isn't there yet, so an outline. All of it starts a new one, and
+     "Import JSON" lies on top. */
+  .pack-new {
+    position: relative;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 0.5rem;
+    min-height: 10rem;
+    border: 2px solid var(--line);
+    border-radius: var(--r-lg);
+  }
+
+  .pack-new > a {
+    position: static;
+  }
+
+  .pack-new > a::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--r-lg);
+  }
+
+  .pack-new > button {
+    z-index: 1;
   }
 
   .pack-card {
@@ -89,34 +96,42 @@
     font-weight: 650;
   }
 
-  .pack-card__facts > :not(:first-child) {
+  .pack-card__facts > span + span {
     color: var(--soft);
   }
 
   .pack-card__actions {
     grid-row: 5;
-    gap: 0.5rem;
     margin-top: 0.6rem;
   }
 
+  .pack-card__actions,
+  .pack-card__actions .row {
+    gap: 0.3rem;
+  }
+
+  .pack-card__actions .btn--quiet {
+    padding-inline: 0.5rem;
+  }
+
+  /* What isn't needed often has a line of its own, and its words start at the card's edge. */
+  .pack-card__actions .row {
+    flex-basis: 100%;
+    margin-left: -0.5rem;
+  }
+
   /* ----------------------------------------------------------------- editor */
-  /* Margins, not gaps: the index beside the form spans rows that may be empty. */
+  /* The bar, the pack and the open clue below each other. In a wide window the
+     clue stands beside the other two (at the end of this file). */
   .ed {
-    --ed-gap: 1.25rem;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
   }
 
-  .ed > * + :not(dialog) {
-    margin-top: var(--ed-gap);
-  }
-
-  /* Everything you can write in; locked while a new pack is being saved. */
-  .ed-fields {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ed-gap);
-    min-width: 0;
+  /* No box of its own until then, so the bar stays in view all the way down. */
+  .ed-main {
+    display: contents;
   }
 
   .ed-bar {
@@ -124,10 +139,8 @@
     top: 0;
     z-index: 20;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.6rem;
     margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
     padding: 0.6rem var(--gutter-r) 0.6rem var(--gutter-l);
     background: var(--dark);
@@ -152,6 +165,7 @@
   /* Zero basis: the bar stays one row while the state's longest word still fits. */
   .ed-bar__status {
     flex: 1 1 0;
+    min-width: 0;
   }
 
   .ed-bar__status .tag {
@@ -159,27 +173,12 @@
     white-space: normal;
   }
 
-  /* Title with the file actions beside it; they wrap under it on narrow screens. */
-  .ed-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    justify-content: space-between;
-    gap: 1rem 2rem;
-    margin-block: 1.5rem 0.75rem;
-  }
-
-  .ed-title {
-    flex: 1 1 20rem;
-    font-size: clamp(var(--fs-3xl), 5vw, var(--fs-6xl));
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: -0.015em;
-    overflow-wrap: anywhere;
-  }
-
-  .ed-file {
-    gap: 0.5rem;
+  /* Scrolled to when a save fails, to right below the bar and its fade. */
+  .ed-trouble {
+    display: grid;
+    gap: 1.25rem;
+    scroll-margin-top: 5.25rem;
+    border-radius: var(--r-lg);
   }
 
   .ed-conflict {
@@ -191,14 +190,14 @@
     flex: 1 1 20rem;
   }
 
-  .ed-errors {
+  .ed-problems {
     display: grid;
     gap: 0.6rem;
     padding: 1.25rem 1.5rem 1.4rem;
     border-radius: var(--r-lg);
   }
 
-  .ed-errors ul {
+  .ed-problems ul {
     display: grid;
     gap: 0.3rem;
     margin: 0;
@@ -207,395 +206,564 @@
     list-style: none;
   }
 
-  .ed-errors a {
+  .ed-problems button {
+    padding: 0;
     font-weight: 800;
-  }
-
-  /* Jump to a part of the pack. Only where there is room beside the form. */
-  .ed-index {
-    display: none;
-  }
-
-  @media (min-width: 1100px) {
-    .ed {
-      grid-template-columns: 14rem minmax(0, 1fr);
-      column-gap: 1.75rem;
-    }
-
-    .ed > :is(.ed-bar, .ed-head) {
-      grid-column: 1 / -1;
-    }
-
-    .ed > * {
-      grid-column: 2;
-    }
-
-    .ed > .ed-index {
-      position: sticky;
-      top: 5rem;
-      grid-row: 3 / span 8;
-      grid-column: 1;
-      display: grid;
-      align-self: start;
-      max-height: calc(100dvh - 6rem);
-      margin-left: -0.75rem;
-      overflow-y: auto;
-    }
-  }
-
-  .ed-index ol {
-    display: grid;
-    margin: 0.5rem 0 0;
-    padding: 0.5rem 0 0;
-    list-style: none;
-    border-top: 1.5px solid var(--lift);
-  }
-
-  .ed-index a {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.45rem 0.75rem;
-    font-size: var(--fs-sm);
-    font-weight: 700;
-    line-height: 1.25;
-    color: var(--soft);
-    text-decoration: none;
-    border-radius: 10px;
-  }
-
-  .ed-index a:hover {
-    color: var(--ink);
-    background: var(--raise);
-  }
-
-  .ed-index a:focus-visible {
-    outline-offset: -3px;
-  }
-
-  .ed-index__name {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  /* Jumping there stops below the bar. */
-  .ed :is(h2, h3, .input, .btn, .field__error) {
-    scroll-margin-top: 6rem;
-  }
-
-  .ed-help {
-    max-width: 65ch;
-    margin-bottom: 1rem;
-    color: var(--soft);
-  }
-
-  .ed-warn {
-    color: var(--warn);
-  }
-
-  .ed-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-    gap: 1rem;
-  }
-
-  .ed .input::placeholder {
-    color: var(--soft);
-    opacity: 0.75;
-  }
-
-  .ed-table-wrap {
-    /* Containing block for the visually hidden "Remove" header, so it scrolls with the table. */
-    position: relative;
-    margin: 0 -0.35rem;
-    padding: 0.25rem 0;
-    overflow-x: auto;
-  }
-
-  .ed-table {
-    width: 100%;
-    min-width: 42rem;
-    border-collapse: collapse;
-  }
-
-  .ed-table th {
-    padding: 0 0.35rem 0.35rem;
-    font-size: var(--fs-sm);
-    font-weight: 750;
     text-align: left;
-  }
-
-  .ed-table td {
-    padding: 0.25rem 0.35rem;
-    vertical-align: middle;
-  }
-
-  .ed-table :is(th, td):first-child {
-    min-width: 9rem;
-  }
-
-  .ed-center {
-    text-align: center;
-  }
-
-  /* Easier to tap than the small circle in it. */
-  .ed-center label {
-    display: inline-grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+    background: none;
+    border: 0;
     cursor: pointer;
   }
 
-  .ed-center input {
-    width: 1.375rem;
-    height: 1.375rem;
-    accent-color: var(--ink);
+  /* ---------------------------------------------------- fields that grow */
+  /* A hidden copy of the text lies under the field and sets its height. */
+  .ed-grow {
+    display: grid;
+    min-width: 0;
   }
 
-  .ed-points {
-    width: 5.5rem;
+  .ed-grow::after {
+    content: attr(data-text) " ";
+    visibility: hidden;
   }
 
-  .ed-cats {
+  .ed-grow::after,
+  .ed-grow > textarea {
+    grid-area: 1 / 1;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0.55rem 0.85rem;
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r-sm);
+  }
+
+  .ed-grow > textarea {
+    margin: 0;
+    overflow: hidden;
+    resize: none;
+    color: var(--ink);
+    caret-color: var(--ink);
+    background: var(--field);
+    transition: border-color 140ms;
+  }
+
+  .ed-grow > textarea:hover {
+    border-color: var(--ink);
+  }
+
+  .ed-grow > textarea::placeholder,
+  .ed .input::placeholder {
+    color: var(--soft);
+    opacity: 0.8;
+  }
+
+  /* Written straight onto the page, as the heading it will be: an outline while
+     it is empty, and only the words once it isn't. */
+  .ed-inline::after,
+  .ed-inline > textarea {
+    min-height: 0;
+    padding: 0.3em 0.45em;
+    font-weight: inherit;
+    line-height: inherit;
+  }
+
+  /* 44 px for fingers, with a single line in the middle of it. */
+  @media (pointer: coarse) {
+    .ed-inline::after,
+    .ed-inline > textarea {
+      min-height: 44px;
+      padding-block: max(0.3em, (44px - 3px - 1lh) / 2);
+    }
+  }
+
+  .ed-inline > textarea {
+    border-color: transparent;
+  }
+
+  .ed-inline > textarea:placeholder-shown {
+    border-color: var(--line);
+  }
+
+  .ed-inline > textarea[data-needed] {
+    border-color: var(--edge);
+  }
+
+  .ed-inline > textarea:hover {
+    border-color: var(--edge);
+  }
+
+  .ed-inline > textarea::placeholder {
+    color: var(--soft);
+    opacity: 1;
+  }
+
+  /* ----------------------------------------------------- the pack's boards */
+  .ed-pack {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
-    padding-top: 1.5rem;
+    gap: 1.5rem;
   }
 
-  .ed-cats > .panel__title {
-    margin-bottom: -0.5rem;
+  .ed-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
   }
 
-  .ed-cats > .panel__title h2 {
-    font-size: var(--fs-3xl);
+  .ed-title {
+    font-size: clamp(var(--fs-3xl), 4vw, var(--fs-5xl));
     font-weight: 900;
+    line-height: 1.05;
     letter-spacing: -0.015em;
+    margin-inline: -0.45em 0;
   }
 
-  .ed-cats > .ed-help {
-    margin-bottom: 0.25rem;
-  }
-
-  .ed-cat {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
-  }
-
-  .ed-cat__head {
-    display: grid;
-    grid-template: "number tools" auto "title title" auto / minmax(0, 1fr) auto;
-    gap: 0.75rem 1rem;
-    align-items: center;
-  }
-
-  .ed-cat__num {
-    grid-area: number;
+  .ed-description {
     font-size: var(--fs-lg);
-    font-weight: 850;
+    font-weight: 550;
+    line-height: 1.35;
+    color: var(--soft);
+    margin-inline: -0.45em 0;
   }
 
-  .ed-cat__title {
-    grid-area: title;
+  /* Words line up with the page's edge; an outline sticks out of it a little. */
+  .ed-title:has(:placeholder-shown),
+  .ed-description:has(:placeholder-shown) {
+    margin-inline: 0;
   }
 
-  .ed-cat__title .input {
-    min-height: 58px;
-    padding-inline: 1rem;
-    font-size: var(--fs-xl);
-    font-weight: 850;
+  .ed-board {
+    --turned: 0;
+    display: grid;
+    grid-template-columns: 5.25rem repeat(6, minmax(0, 1fr));
+    grid-auto-columns: minmax(0, 1fr); /* for a seventh category */
+    grid-template-rows: auto repeat(6, minmax(3.25rem, auto));
+    gap: 6px;
+  }
+
+  .ed-values,
+  .ed-col {
+    display: grid;
+    grid-row: 1 / -1;
+    grid-template-rows: subgrid;
+    grid-template-columns: minmax(0, 1fr);
+    scroll-margin-top: 4.75rem;
+  }
+
+  .ed-values__round,
+  .ed-col__title {
+    align-self: end;
+    font-weight: 800;
+    line-height: 1.1;
     letter-spacing: -0.015em;
-    border-radius: 16px;
   }
 
-  .ed-cat__tools {
-    grid-area: tools;
+  /* What a row is worth. The dots say that it can be changed. (An input cuts off
+     what sticks out of its line, so the line is tall enough for them.) */
+  .ed-points {
+    width: 100%;
+    min-width: 0;
+    padding: 0 0.4rem;
+    font-size: var(--fs-lg);
+    font-weight: 900;
+    line-height: 2;
+    letter-spacing: -0.012em;
+    text-decoration: underline dotted 2px var(--edge);
+    text-underline-offset: 0.35em;
+    background: transparent;
+    border: 1.5px solid transparent;
+    border-radius: var(--r-sm);
+  }
+
+  .ed-points:hover {
+    border-color: var(--edge);
+  }
+
+  .ed-values__final {
+    display: grid;
+    align-content: center;
+    margin-top: 0.75rem;
+    padding-left: calc(0.4rem + 1.5px);
+    font-size: var(--fs-lg);
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -0.012em;
+  }
+
+  .ed-values__final span {
+    font-size: var(--fs-xs);
+    font-weight: 650;
+    letter-spacing: 0;
+    color: var(--soft);
+  }
+
+  .ed-cell {
+    display: flex;
+    align-items: center;
     gap: 0.4rem;
+    min-width: 0;
+    padding: 0.35rem 0.6rem;
+    text-align: left;
+    background: transparent;
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    transition:
+      background-color 140ms,
+      border-color 140ms;
   }
 
-  /* Up, down, remove: square, whatever the icon. */
-  .ed-tool {
+  .ed-cell[data-final] {
+    margin-top: 0.75rem;
+  }
+
+  .ed-cell__value {
+    font-size: var(--fs-lg);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.012em;
+    color: var(--soft);
+  }
+
+  .ed-cell[data-needed] {
+    border-color: var(--edge);
+  }
+
+  .ed-cell[data-needed] .ed-cell__value {
+    color: var(--ink);
+  }
+
+  /* Two lines of it: this is the overview, and all of it stands in the panel. */
+  .ed-cell__text {
+    display: -webkit-box;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--fs-sm);
+    font-weight: 650;
+    font-stretch: 90%;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .ed-cell--written {
+    background: var(--well);
+    border-color: transparent;
+  }
+
+  /* Words instead of the value. On a phone there is only room for the value. */
+  @media not all and (max-width: 700px) {
+    .ed-cell:is(.ed-cell--written, .ed-cell--partial):not([data-other-value]) .ed-cell__value {
+      display: none;
+    }
+  }
+
+  .ed-cell__picture {
+    color: var(--soft);
+  }
+
+  .ed-cell:hover {
+    border-color: var(--ink);
+  }
+
+  .ed-cell--written:hover {
+    background: color-mix(in oklab, var(--well), var(--ink) 12%);
+    border-color: transparent;
+  }
+
+  /* The open clue. */
+  .ed-cell[aria-current] {
+    --ink: var(--dark);
+    --soft: var(--paper-dim);
+    color: var(--ink);
+    background: var(--paper);
+    border-color: transparent;
+  }
+
+  .ed-round-2 {
+    justify-self: start;
+    font-weight: 700;
+    scroll-margin-top: 4.75rem;
+  }
+
+  /* ---------------------------------------------------------- the open clue */
+  .ed-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    scroll-margin: 4.75rem 0 1rem;
+  }
+
+  .ed-panel__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .ed-panel__head .tag {
+    font-size: var(--fs-md);
+    font-weight: 850;
+  }
+
+  .ed-prompt::after,
+  .ed-prompt > textarea {
+    min-height: 6rem;
+  }
+
+  /* A small picture, with everything about it on its right. */
+  .ed-picture {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem 0.75rem;
+  }
+
+  .ed-picture > * {
+    grid-column: 1 / -1;
+  }
+
+  .ed-picture__preview {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+    width: 7rem;
+  }
+
+  .ed-picture__preview ~ * {
+    grid-column: 2;
+  }
+
+  /* So both of its buttons fit side by side. */
+  .ed-picture__preview ~ .row {
+    gap: 0.3rem;
+  }
+
+  .ed-picture .btn--quiet {
+    padding-inline: 0.5rem;
+  }
+
+  @media (pointer: coarse) {
+    .ed-picture__hint {
+      display: none;
+    }
+  }
+
+  /* The words wrap when there is no room for them beside "Remove", on the narrowest phones. */
+  .ed-moves {
+    display: grid;
+    grid-template-columns: minmax(0, max-content) auto auto minmax(max-content, 1fr);
+    gap: 0.4rem;
+    align-items: center;
+    padding-top: 1rem;
+    border-top: 1.5px solid var(--line);
+  }
+
+  .ed-moves > span {
+    grid-column: 1;
+    margin-right: 0.2rem;
+    font-size: var(--fs-sm);
+    font-weight: 750;
+  }
+
+  .ed-moves > .btn--quiet {
+    justify-self: end;
+    margin-right: -0.85rem;
+  }
+
+  .ed-move {
     width: 36px;
     padding: 0;
   }
 
   @media (pointer: coarse) {
-    .ed-tool {
+    .ed-move {
       width: 44px;
     }
   }
 
-  .ed-clues {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .ed-clue {
-    display: grid;
-    grid-template-columns: 6rem minmax(0, 1.6fr) minmax(0, 1fr) auto;
-    gap: 0.75rem;
-    align-items: start;
-    padding-block: 1.1rem;
-    border-top: 1.5px solid var(--line);
-  }
-
-  /* What the clue is worth, like on the board. */
-  .ed-clue__tier .field__hint {
-    font-size: var(--fs-md);
-    font-weight: 850;
-    color: var(--ink);
-  }
-
-  .ed-clue__tools {
-    display: flex;
-    gap: 0.35rem;
-    padding-top: 1.75rem;
-  }
-
-  @media (max-width: 760px) {
-    .ed-clue {
-      grid-template-columns: 6rem minmax(0, 1fr);
+  /* Beside the board, from the top of the page on, and always in view. */
+  @media (min-width: 1100px) {
+    .ed {
+      grid-template-columns: minmax(0, 1fr) 23rem;
+      column-gap: 1.75rem;
+      align-items: start;
     }
 
-    .ed-clue > .field:nth-child(2),
-    .ed-clue > .field:nth-child(3) {
-      grid-column: 1 / -1;
-    }
-
-    .ed-clue > .field:nth-child(2) {
-      grid-row: 2;
-    }
-
-    .ed-clue > .field:nth-child(3) {
-      grid-row: 3;
-    }
-
-    .ed-clue__tools {
-      grid-row: 1;
-      grid-column: 2;
-      justify-content: end;
-    }
-  }
-
-  .ed-picture {
-    grid-column: 1 / -1;
-    display: grid;
-    gap: 0.5rem 1rem;
-  }
-
-  @media (min-width: 761px) {
-    .ed-clue > .ed-picture {
-      grid-column: 2 / -1;
-    }
-  }
-
-  .ed-picture--set {
-    grid-template-columns: 11rem minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .ed-picture__preview {
-    grid-row: span 2;
-    width: 11rem;
-    aspect-ratio: 4 / 3;
-  }
-
-  .ed-picture--set > .field__error {
-    grid-column: 2;
-  }
-
-  .ed-picture__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.75rem;
-  }
-
-  @media (max-width: 560px) {
-    .ed-picture--set {
+    .ed-main {
+      display: grid;
       grid-template-columns: minmax(0, 1fr);
+      gap: 1.25rem;
     }
 
-    .ed-picture__preview {
-      grid-row: auto;
-      justify-items: start;
-      width: 100%;
-      height: 11rem;
-      aspect-ratio: auto;
-    }
-
-    .ed-picture--set > .field__error {
-      grid-column: 1;
-    }
-  }
-
-  .ed-add {
-    justify-self: start;
-  }
-
-  .ed-final {
-    --field: var(--lift);
-    display: grid;
-    gap: 0.85rem;
-    padding: 1.1rem 1.25rem 1.25rem;
-    background: var(--field);
-    border-radius: var(--r-md);
-  }
-
-  /* The clue and its answer in the same proportions as the rows above. */
-  @media (min-width: 761px) {
-    .ed-final .ed-grid {
-      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    }
-  }
-
-  .ed-final h4 {
-    margin: 0;
-    font-size: var(--fs-lg);
-    font-weight: 850;
-    letter-spacing: -0.015em;
-  }
-
-  .ed-add-cat {
-    justify-self: start;
-  }
-
-  .ed-foot {
-    display: flex;
-    justify-content: flex-end;
-    padding-top: 0.75rem;
-  }
-
-  @media (max-width: 560px) {
     .ed-bar {
-      gap: 0.5rem;
+      margin-right: 0;
+      padding-right: 0;
     }
 
-    .ed-bar > .btn--primary {
-      padding-inline: 0.85rem;
+    /* As tall as the window below the page's header. A longer one scrolls. */
+    .ed-panel {
+      position: sticky;
+      top: 1rem;
+      max-height: calc(100dvh - 6.25rem);
+      overflow-y: auto;
+      scroll-padding-bottom: 5rem;
+    }
+
+    /* "Next" stays in view, and what scrolls under it fades out, as under the bar.
+       It covers the panel's padding too: that would otherwise show what is below. */
+    .ed-panel__next {
+      position: sticky;
+      bottom: -1.5rem;
+      margin: 0 -1.5rem -1rem;
+      padding: 0 1.5rem 1rem;
+      background: var(--field);
+    }
+
+    .ed-panel__next::before {
+      content: "";
+      position: absolute;
+      inset: auto 0 100%;
+      height: 1rem;
+      background: linear-gradient(transparent, var(--field));
+      pointer-events: none;
+    }
+  }
+
+  /* On a phone the board is turned on its side: a category per row, and the open
+     clue right below its own. All of it is one column (see phoneOrder). */
+  @media (max-width: 700px) {
+    .ed {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 1rem;
+    }
+
+    .ed-pack,
+    .ed-board {
+      display: contents;
+    }
+
+    .ed-values,
+    .ed-col,
+    .ed-panel,
+    .ed-round-2 {
+      order: var(--order);
+    }
+
+    /* On a line of its own there, so its words start at the page's edge. */
+    .ed-round-2 > .btn--quiet {
+      margin-left: -0.85rem;
+    }
+
+    .ed-values,
+    .ed-col {
+      --turned: 1; /* tells PackBoard's arrow keys */
+      grid-template-rows: none;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .ed-values__round,
+    .ed-col__title {
+      grid-column: 1 / -1;
+      font-size: var(--fs-lg);
+    }
+
+    .ed-values__round {
+      font-size: var(--fs-xl);
+    }
+
+    /* As in the title above: words line up with the page's edge. */
+    :is(.ed-values__round, .ed-col__title):not(:has(:placeholder-shown)) {
+      margin-left: -0.45em;
+    }
+
+    /* Narrow enough for "1,000" on a small phone. */
+    .ed-points,
+    .ed-values__final,
+    .ed-cell .ed-cell__value {
+      font-size: var(--fs-md);
+      font-stretch: 88%;
+      text-align: center;
+    }
+
+    .ed-points {
+      min-height: 44px;
+      padding: 0;
+    }
+
+    .ed-values__final {
+      margin: 0;
+      padding: 0;
+    }
+
+    .ed-values__final span {
+      display: none;
+    }
+
+    .ed-cell {
+      justify-content: center;
+      height: 3rem;
+      padding: 0 0.2rem;
+      text-align: center;
+    }
+
+    .ed-cell[data-final] {
+      margin: 0;
+    }
+
+    /* A written clue is a solid cell, one that still needs something an outline. */
+    .ed-cell__text,
+    .ed-cell__picture {
+      display: none;
+    }
+
+    .ed-cell--written .ed-cell__value {
+      color: var(--ink);
+    }
+
+    .ed-panel {
+      padding: 1.15rem 1rem 1.25rem;
+    }
+
+    /* A category moves up and down here, and a clue sideways. */
+    .ed-move .icon {
+      rotate: 90deg;
+    }
+
+    :is(.ed-move--up, .ed-move--down) .icon {
+      rotate: -90deg;
+    }
+
+    .ed-bar__more {
+      display: none;
     }
 
     .ed-bar__status .tag {
       font-size: var(--fs-xs);
     }
+  }
 
-    .packs-head .btn,
-    .ed-add-cat,
-    .ed-foot .btn {
-      width: 100%;
+  /* On the narrowest phones the state still fits beside the two buttons. */
+  @media (max-width: 23rem) {
+    .ed-bar__most {
+      display: none;
     }
 
-    .ed .panel {
-      padding: 1.15rem 1rem 1.25rem;
-    }
-
-    .ed-final {
-      padding: 1rem;
+    .ed-bar > .btn:not(.btn--quiet) {
+      padding-inline: 0.85rem;
     }
   }
 }

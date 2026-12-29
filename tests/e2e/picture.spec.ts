@@ -4,16 +4,19 @@ import {
   PHONE,
   SMALL_PHONE,
   TV,
+  backToBoard,
   createGame,
   device,
   displayLink,
   joinAsPlayer,
+  judgeCorrect,
   openDisplay,
+  openSettings,
   pickClue,
-  revealAndReturn,
-  saveSettings,
+  savePack,
   setTimers,
   signIn,
+  writeClue,
 } from "./helpers";
 
 const CLUE_PICTURE = 'img[src^="/api/pictures/"]';
@@ -58,37 +61,64 @@ test("pictures from the editor show with their clues on the TV and host, and on 
   const H = host.page;
 
   await signIn(H, host.name, "/packs/new");
-  await H.getByLabel("Title", { exact: true }).fill("Picture Night");
-  await H.getByLabel("Category title").fill("Shape Up");
-  for (const n of [5, 4, 3]) await H.getByRole("button", { name: `Remove clue ${n}` }).click();
-  await H.getByLabel("Clue 1", { exact: true }).fill("The blue shape in this picture is this.");
-  await H.getByLabel("Answer", { exact: true }).nth(0).fill("What is a circle?");
-  await H.getByLabel("Clue 2", { exact: true }).fill("The pink shape in this picture is this.");
-  await H.getByLabel("Answer", { exact: true }).nth(1).fill("What is a square?");
-  await H.getByLabel("Final clue", { exact: true }).fill("This many shapes are in the picture.");
-  await H.getByLabel("Final answer", { exact: true }).fill("What is two?");
+  await H.getByLabel("Pack title").fill("Picture Night");
+  await H.getByLabel("Category 1 title").fill("Shape Up");
   const png = await drawnPng(H);
-  for (const clue of ["clue 1", "clue 2", "the final clue"]) {
+  for (const [cell, clue, answer] of [
+    ["Shape Up for 200", "The blue shape in this picture is this.", "What is a circle?"],
+    ["Shape Up for 400", "The pink shape in this picture is this.", "What is a square?"],
+    ["Shape Up, final clue", "This many shapes are in the picture.", "What is two?"],
+  ]) {
+    await writeClue(H, cell, { clue, answer });
     const [chooser] = await Promise.all([
       H.waitForEvent("filechooser"),
-      H.getByRole("button", { name: `Add picture for ${clue}` }).click(),
+      H.getByRole("button", { name: "Add picture" }).click(),
     ]);
     await chooser.setFiles({ name: "shapes.png", mimeType: "image/png", buffer: png });
-    await expect(H.getByRole("button", { name: `Replace picture for ${clue}` })).toBeVisible();
+    await expect(H.getByRole("button", { name: "Replace picture" })).toBeVisible();
+    await expectPicturesLoaded(H);
   }
-  await H.getByLabel("Picture description").first().fill("A pink square beside a blue circle");
-  await expectPicturesLoaded(H, 3);
-  await H.getByRole("button", { name: "Save pack" }).first().click();
-  await H.waitForURL(/\/packs\/(?!new$)[^/]+$/);
-  await expect(H.locator(".ed-bar__status")).toHaveText("Saved");
+
+  // --- Leaving during an upload: "Stay" has the focus, and keeps it after ---
+  const { promise: uploading, resolve: finishUpload } = Promise.withResolvers<void>();
+  await H.route("**/api/pictures", async (route) => {
+    await uploading;
+    await route.continue();
+  });
+  const [again] = await Promise.all([
+    H.waitForEvent("filechooser"),
+    H.getByRole("button", { name: "Replace picture" }).click(),
+  ]);
+  await again.setFiles({ name: "shapes.png", mimeType: "image/png", buffer: png });
+  await H.getByRole("link", { name: "Back to my packs" }).click();
+  const leave = H.getByRole("dialog", { name: "Save before you leave?" });
+  const stay = leave.getByRole("button", { name: "Stay" });
+  const saveAndLeave = leave.getByRole("button", { name: "Save and leave" });
+  await expect(stay).toBeFocused();
+  await expect(saveAndLeave).toHaveCount(0); // The picture would be missing.
+  finishUpload();
+  await expect(saveAndLeave).toBeVisible();
+  await expect(stay).toBeFocused();
+  await H.keyboard.press("Enter");
+  await expect(leave).toBeHidden();
+  await expectPicturesLoaded(H);
+
+  const first = H.getByRole("button", {
+    name: "Shape Up for 200, What is a circle?, with a picture",
+  });
+  await first.click();
+  await H.getByLabel("Picture description").fill("A pink square beside a blue circle");
+  await savePack(H);
   await H.reload();
-  await expectPicturesLoaded(H, 3);
-  await expect(H.getByLabel("Picture description").first()).toHaveValue(
+  await first.click();
+  await expectPicturesLoaded(H);
+  await expect(H.getByLabel("Picture description")).toHaveValue(
     "A pink square beside a blue circle",
   );
 
   const code = await createGame(H, host.name, "Picture Night");
-  await saveSettings(H, (page) => setTimers(page, { buzz: 60, answer: 60, final: 180 }));
+  await openSettings(H);
+  await setTimers(H, { buzz: 60, answer: 60, final: 180 });
   await openDisplay(tv.page, await displayLink(H));
   for (const phone of phones) await joinAsPlayer(phone, code);
   await H.getByRole("button", { name: "Start game" }).click();
@@ -111,8 +141,8 @@ test("pictures from the editor show with their clues on the TV and host, and on 
   }
   await H.getByRole("button", { name: /^Open buzzers/ }).click();
   await alice.page.getByRole("button", { name: "Buzz!" }).click();
-  await H.getByRole("button", { name: /^Correct/ }).click();
-  await revealAndReturn(H);
+  await judgeCorrect(H);
+  await backToBoard(H);
 
   await pickClue(H, "wager");
   await expect(tv.page.getByText(`${alice.name} is placing a wager`)).toBeVisible();
@@ -124,8 +154,8 @@ test("pictures from the editor show with their clues on the TV and host, and on 
   await expect(tv.page.getByText("The pink shape in this picture is this.")).toBeVisible();
   await expectPicturesLoaded(tv.page);
   for (const phone of phones) await expectPicturesLoaded(phone.page);
-  await H.getByRole("button", { name: /^Correct/ }).click();
-  await revealAndReturn(H);
+  await judgeCorrect(H);
+  await backToBoard(H);
 
   await expect(H.locator(".host-final")).toBeVisible();
   await expect(tv.page.getByText("Players are wagering.")).toBeVisible();
@@ -140,6 +170,21 @@ test("pictures from the editor show with their clues on the TV and host, and on 
   await expectPicturesLoaded(tv.page);
   await expectPicturesLoaded(alice.page);
   await expectPicturesLoaded(bystander.page);
+
+  // --- Somebody else imports the pack's file, and has the pictures too ------
+  await H.goto("/packs");
+  const [download] = await Promise.all([
+    H.waitForEvent("download"),
+    H.getByRole("button", { name: "Export" }).click(),
+  ]);
+  await alice.page.goto("/packs");
+  const [chooser] = await Promise.all([
+    alice.page.waitForEvent("filechooser"),
+    alice.page.getByRole("button", { name: "Import JSON" }).click(),
+  ]);
+  await chooser.setFiles((await download.path())!);
+  await expect(alice.page.getByLabel("Pack title")).toHaveValue("Picture Night");
+  await expectPicturesLoaded(alice.page);
 
   for (const person of [host, tv, ...phones]) expect(person.errors).toEqual([]);
 });

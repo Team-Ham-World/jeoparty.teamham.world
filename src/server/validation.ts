@@ -2,14 +2,21 @@ import { z } from "zod";
 import type { ClientCommand, ClientMessage, ConnectionRole } from "@/features/network/protocol";
 import { ROOM_CODE_PATTERN } from "@/features/network/protocol";
 
+const PACK_PATH = /^\/packs\/[A-Za-z0-9_-]{1,128}$/;
+
 export function isSafeReturnPath(path: string): boolean {
+  const [page, room, ...rest] = path.split("?room=");
+  // The editor, opened from a lobby.
+  if (room !== undefined)
+    return PACK_PATH.test(page) && ROOM_CODE_PATTERN.test(room) && rest.length === 0;
   return (
     path === "/" ||
     path === "/packs" ||
-    /^\/packs\/[A-Za-z0-9_-]{1,128}$/.test(path) ||
+    PACK_PATH.test(path) ||
     (/^\/(r|host)\/[^/]+$/.test(path) && ROOM_CODE_PATTERN.test(path.split("/")[2]))
   );
 }
+
 const id = z.string().min(1).max(128);
 const integer = z.number().int().safe();
 const clue = { clueId: id };
@@ -19,7 +26,7 @@ const patch = z
   .object({
     rounds: z.union([z.literal(1), z.literal(2)]).optional(),
     categoriesPerRound: integer.optional(),
-    wagerClues: z.tuple([integer, integer]).optional(),
+    wagerClues: z.tuple([integer.nullable(), integer.nullable()]).optional(),
     finalRound: z.boolean().optional(),
     fairBuzzing: z.boolean().optional(),
     falseStartLockout: z.boolean().optional(),

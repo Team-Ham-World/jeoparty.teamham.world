@@ -636,7 +636,7 @@ describe("fair buzzing transport", () => {
     expect(result.current).toMatchObject({ clockOffsetMs: 200, rttMs: 100 });
     unmount();
   });
-  it("acks probes immediately, preserves ping liveness, and exposes host pings", async () => {
+  it("acks probes immediately, preserves ping liveness, and exposes what only a host gets", async () => {
     const { result, unmount } = renderHook(() =>
       useRoomConnection({ code: "BCDFG", role: "host" }),
     );
@@ -645,13 +645,20 @@ describe("fair buzzing transport", () => {
     act(() => {
       lastSocket().receive({ t: "probe", id: "server-probe", at: 100 });
       lastSocket().receive({ t: "pings", pings: { a: 80, b: null } });
+      lastSocket().receive({ t: "displays", count: 2, linkNumber: 3 });
     });
     expect(JSON.parse(lastSocket().sent.at(-1)!)).toEqual({ t: "probeAck", id: "server-probe" });
     expect(result.current.pings).toEqual({ a: 80, b: null });
-    expect(result.current.status).toBe("live");
+    expect(result.current).toMatchObject({ displays: 2, displayLinkNumber: 3, status: "live" });
+
+    // Out of touch, the last it heard of the big screens stands. Pings are measured anew.
+    act(() => lastSocket().close());
+    await nextSocket();
+    expect(result.current).toMatchObject({ displays: 2, displayLinkNumber: 3, stale: true });
+    expect(result.current.pings).toEqual({});
     unmount();
   });
-  it("never exposes pings to a player connection", async () => {
+  it("never exposes pings or displays to a player connection", async () => {
     const { result, unmount } = renderHook(() =>
       useRoomConnection({ code: "BCDFG", role: "player" }),
     );
@@ -661,8 +668,9 @@ describe("fair buzzing transport", () => {
       lastSocket().hello("player");
       lastSocket().view(1, "player");
       lastSocket().receive({ t: "pings", pings: { a: 80 } });
+      lastSocket().receive({ t: "displays", count: 1, linkNumber: 1 });
     });
-    expect(result.current.pings).toEqual({});
+    expect(result.current).toMatchObject({ pings: {}, displays: 0, displayLinkNumber: 0 });
     unmount();
   });
 });

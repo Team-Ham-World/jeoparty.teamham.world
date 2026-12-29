@@ -351,7 +351,7 @@ The words in this game are whatever people type: a name can be 32 letters, a clu
 
 **The Air Between Letters Rule.** Letter spacing follows letter width. Heavy condensed letters have hardly any space between them, so none is taken away; wide ones can give up a little (about −0.01em up to 84% wide, −0.015em around 100%, −0.02em from 110%). Letters that touch are a mistake, however large they are.
 
-**The Nothing Cut Off Rule.** What a person typed is never shortened with "…". It narrows, wraps, shrinks or scrolls. Three small places are allowed to: the round's title in the TV's top line, the account name in the top bar, and a very long final answer in its score tab on the TV. That answer was just up in large, and nobody can scroll a TV.
+**The Nothing Cut Off Rule.** What a person typed is never shortened with "…". It narrows, wraps, shrinks or scrolls. Four small places are allowed to: the round's title in the TV's top line, the account name in the top bar, a very long final answer in its score tab on the TV, and an answer in a cell of the pack editor's board. The final answer was just up in large, and nobody can scroll a TV. The cell is two lines of an overview, and opening it shows the whole answer beside the board.
 
 **The Wordmark Is Not Type Rule.** "HAM" is always the traced wordmark, in the color of the text around it. It is never typed in a font, also not inside "Hot HAM!".
 
@@ -363,9 +363,9 @@ Each screen has one job, and its layout never moves while that job is going on.
 
 **Phone.** During a clue the page is exactly one screen tall and doesn't scroll. The lower part is one block, `clamp(min(10.5rem, 43dvh), 100dvh − 20rem, 55dvh)` high; the clue takes what is left above it. The height depends only on the screen, so the buzzer never moves under the thumb. On a very small screen, or with very large text, the page is a little longer than the screen and the block stays where it is. When one huge thing fills the screen, it shrinks before a long clue does. For a player who has to answer, the category and value, the clue, what to do and the seconds get their room first. "You're up!" takes what is left: two lines, or one if that is bigger or a picture needs the room. On its side the phone splits into two halves and leaves out the room code. For one huge thing the player's name and score move up into its place, so the clue, what to do and the seconds always have room. On a wide window it keeps a column of 32rem. The same block is also how somebody else's color arrives: over the buzzer when they were faster, and along the bottom, with their name, while they pick. Then the scores come first and the board after them, because this player has nothing to pick. Before the game the block is the button to join with, and the six seats above it are as tall as the screen has room for: taken ones filled with their color, the one that could be yours outlined in it.
 
-**Host's laptop.** Two columns: the work on the left, the scores on the right (22rem, or 20rem in a window up to 1180 px wide, so the words on the buttons stay whole). The work is always read above, act below: a panel with what to read out, and directly under it the next step, at least 16rem tall. During a game it fits a 1366×768 window without scrolling. Only a very long clue makes the page longer, because the host has to read out every word of it. In the lobby everything needed to start fits: the room code, the TV link, the pack and the players. The settings are further down, summed up in one line next to the pack with a button that goes there. Under 960 px it becomes one column and the next step sticks to the bottom of the screen.
+**Host's laptop.** Two columns: the work on the left, the scores on the right (22rem, or 20rem in a window up to 1180 px wide, so the words on the buttons stay whole). The work is always read above, act below: a panel with what to read out, and directly under it the next step, at least 16rem tall. During a game it fits a 1366×768 window without scrolling. Only a very long clue makes the page longer, because the host has to read out every word of it. In the lobby everything needed to start fits: the room code, the players, the big screen and the pack. The settings are summed up in one line below the pack. "Settings" opens them under it all, on the same page. Under 960 px it becomes one column and the next step sticks to the bottom of the screen.
 
-**Pages** (home, packs, editor, sign-in). Margins of 16 to 26 px, panels 1.25rem apart. The home page opens with a small version of the TV: a floor in somebody's color with six tabs you can press. In the dark under it are two rows on the same columns: join (large, the code on white) and host (quieter). It ends on the same floor as it began, with the TV, a phone and the host's laptop standing on it, each over the sentence it illustrates. The editor shows an index beside the pack from 1100 px. Pages fold at 1180, 960, 900, 760, 640, 600, 560 and 480 px, each where that page needs it.
+**Pages** (home, packs, editor, sign-in). Margins of 16 to 26 px, panels 1.25rem apart. The home page opens with a small version of the TV: a floor in somebody's color with six tabs you can press. In the dark under it are two rows on the same columns: join (large, the code on white) and host (quieter). It ends on the same floor as it began, with the TV, a phone and the host's laptop standing on it, each over the sentence it illustrates. The editor shows the pack as its board, with the open clue beside it from 1100 px and below it in a smaller window. Up to 700 px wide the board is turned on its side, and the open clue stands right below its own category. Pages fold at 1180, 960, 900, 760, 700, 640, 600, 560 and 480 px, each where that page needs it.
 
 **The Still Thumb Rule.** Nothing a person is about to press moves, fades or resizes because something else changed.
 
@@ -382,7 +382,7 @@ There are no shadows. Depth is a step in tone: on the dark room, Room Ink → Ra
 - **Corners grow with the thing:** 10 px on small buttons, 12 px on buttons and inputs, 16 px on big buttons, rows, banners and toasts, 18 px on pictures and the largest buttons, 26 px on panels, 28 px on dialogs, 44 px on top of the buzzer. Something inside a rounded frame is a little less round than the frame.
 - **Things run off the edge.** The buzzer runs off the bottom of the phone, dialogs become a sheet at the bottom of a small screen, and the host's reading panel and next step are one shape cut in two tones.
 - **The folder tab.** Whoever has the floor is joined to it: their score tab loses its top corners and the floor curves into it with two small inverse corners. Those are half the margin wide on the TV, so at the first and last tab they run into the floor's own corner. It is how the TV says "this whole color is this person".
-- **Outlines are for empty things:** an input waiting for text, a switch that is off, a seat nobody has taken. Filled things have no outline.
+- **Outlines are for empty things:** an input waiting for text, a switch that is off, a seat nobody has taken, a clue nobody has written. Filled things have no outline. In the pack editor the brighter outlines are the ones the pack still needs.
 - **Icons** are drawn on a 24-unit grid with one heavy round stroke (3.6 units), to hold their own next to bold type. They always stand next to a word or have a spoken name.
 - **The app icon** is the same picture: a marigold floor joined to its tab, with an indigo and a pink seat beside it.
 
@@ -393,7 +393,7 @@ There are no shadows. Depth is a step in tone: on the dark room, Room Ink → Ra
 - **Main:** the ink of the surface with the surface's color as text: white on the dark room, dark on a seat color. One per screen, and it lights up only when it can be pressed.
 - **Normal:** a well, one step into the surface. **Quiet:** no surface until hovered. **Dangerous:** salmon with dark text, only for something that can't be undone, and only as the answer to a question.
 - **Sizes:** 44 px, big 58 px, small 36 px. The host's judging buttons are 5.5rem tall.
-- **Hover** mixes 12% ink into the surface. **Pressing** shrinks it to 97%. **Focus** is a 3 px outline in the text color, 3 px away. **Disabled** is an outline with soft text. The home page's Join isn't disabled while the code is unfinished: pressing it says what is missing.
+- **Hover** mixes 12% ink into the surface. **Pressing** shrinks it to 97%. **Focus** is a 3 px outline in the text color, 3 px away. **Disabled** is an outline with soft text. A button that is only off for a moment looks the same but uses `aria-disabled`, so it keeps the keyboard focus. The home page's Join isn't disabled while the code is unfinished: pressing it says what is missing.
 - **Keys:** the host's next steps show their shortcut in a small cap (O opens the buzzers, C and X judge). It is drawn by the stylesheet, so it isn't part of the button's name.
 
 ### Tags
@@ -409,7 +409,8 @@ Panels are Raised Ink with 26 px corners and 1.5rem of padding. No outline, no s
 - **Style:** the surface it stands on, with a 1.5 px Edge outline, 46 px tall, 12 px corners. The outline turns to ink on hover.
 - **Wrong:** a 3 px alert outline (the code's blocks turn salmon), and a sentence below that says what to fix.
 - **A wager** is typed at 2.125rem, with quick picks under it. **A room code** is typed into five white blocks, one per letter, about as large as it stands on the TV it is copied from. It is one ordinary text field, so pasting and correcting work as usual, and the outlined block is where the next letter goes. In a high-contrast mode the blocks make way for that plain field. When the code is whole, Join lights up in the floor's color, like the buzzer.
-- **On or off** is a switch: solid when on, an outline when off. **One of a few** is a row of segments, the chosen one solid.
+- **On or off** is a switch: solid when on, an outline when off. **One of a few** is a row of segments, the chosen one solid. **One of many** is a menu, also for seconds and points, so nobody has to know which numbers are allowed.
+- **A setting applies as soon as it is changed.** The lobby has no Save button, and nothing there can be lost by forgetting one. A pack is a piece of writing, so that has Save, and the bar says "Unsaved changes" until it is pressed.
 
 ### Navigation
 
@@ -417,9 +418,9 @@ One bar: the lockup on the left (it links home), the account on the right. It ha
 
 ### Banners, toasts and dialogs
 
-- **Banners** are part of the page: white for a pause, salmon for a problem. On a phone a pause is one sentence there and the word "Paused" on the buzzer, nothing more.
+- **Banners** are part of the page: white for a pause or a choice to make, salmon for a problem. When a save is refused, the page goes to the banner that says why. Somebody who has gone on writing, or has just put the cursor in another field, keeps it, and gets to the banner by pressing Save again. On a phone a pause is one sentence there and the word "Paused" on the buzzer, nothing more.
 - **Toasts** are for something you just tried: at the bottom on a laptop, at the top on a phone, because the bottom is the buzzer, and in the left half of a phone on its side, because there the buzzer is on the right. Only the close button takes a tap; anything else under the message still works. At most three, six seconds each.
-- **Dialogs** are 33rem wide, and a bottom sheet under 560 px. The safe choice has the focus when they open.
+- **Dialogs** are 33rem wide, and a bottom sheet under 560 px. The first button is the safe choice, and it has the focus when they open.
 
 ### The floor and the score tabs (signature)
 
@@ -431,7 +432,7 @@ The strip along the bottom of the TV is the six seats. A tab is a player's name 
 
 ### Moments (signature)
 
-One thing as large as the screen allows, one line about it, one number. A name when someone buzzes in, the answer when it is revealed, "Correct!" with the points. The clue stays below in a smaller size for anyone who missed it. Phones use the same layout: two lines ("You're / up!", "Correct! / +600"), a sentence, a number. A number too long to stand beside the sentence goes below it.
+One thing as large as the screen allows, one line about it, one number. When someone buzzes in, that is their name. When they are right, it is the answer, with "Correct! Medchu picks next." and the points: one moment, not two. The clue stays below in a smaller size for anyone who missed it. Phones use the same layout: two lines ("You're / up!", "Correct! / +600"), a sentence, a number. On the phone of whoever got it, the answer stands above the clue. A number too long to stand beside the sentence goes below it.
 
 When the time to answer is over, the seconds on the TV and on the host's laptop become "Time's up". On the phone of whoever is answering it replaces "You're up!", so nobody misses it. It stays until the host has judged. The game never judges by itself.
 
@@ -460,6 +461,14 @@ Every screen keeps what it last knew and says so: "Reconnecting… this screen m
 ### The board
 
 Category titles over columns of values. A value's letters get wider as it is worth more, so the board shows at a glance where the points are. Digits are never taller than about 60% of their cell. A played cell is simply gone. The board stands on the color of whoever picks, with the cells as wells. Long titles shrink and long words get narrower letters, but a title is never smaller than 13 px (24 units on the TV, 18 in an upright window). In a small host window, where the columns would be narrower than that, the board is turned on its side: one row per category, its values below the title. Phones only show the board to read, so there it is a plain table with a thin line between the categories, and nothing looks like a button. The values line up beside the names, and go below them where a name would get less than 5rem. The host's board marks the hidden wager clues with a small solid "Hot"; the number beside it stays narrow, so the two never meet.
+
+### The pack editor
+
+The board again, this time to write on: a column per category, a row per value, and the final clues as the last row. An empty cell is an outline with its value in it. A written one is filled and shows its answer. The open clue is white, and its words and picture are in the panel next to the board. Titles are written where they will stand: an outline while they are empty, only the words once they aren't. Dots under a row's number say that it can be changed too. Fields grow with what is written in them. Enter goes on to the next thing to write, and the arrow keys move over the board.
+
+A clue is worth what its row is worth, so the panel has no value to set, only arrows that move the clue or its category one place. They point the way it will go on the screen: on a phone, where the board lies on its side, a clue moves sideways and a category up and down. On a laptop the panel stands beside everything else, from the top of the page on, and is always in view. In a small window it scrolls, and "Next" stays where it is.
+
+The bar on top always says how far the pack is. "4 to go" goes to the next gap, and when nothing is missing it becomes "Host a game", or just "Host" on the narrowest phones. A round 2 that was started counts too. The cursor starts in the first gap, so whoever opens a pack can go on writing. In the list of packs each one is drawn as its board in small, a cell per clue, so its size shows at a glance. The pack that isn't there yet is an outline, and a file comes in there too. Whatever can't be done yet is off, with what it waits for next to it: "Add round 2", "4 more categories first".
 
 ### Hot HAM!
 
@@ -516,6 +525,7 @@ Motion tells you where the floor went. Everything eases out along one curve, `cu
 - **Don't** add a second typeface, a shadow, a glow, a texture or an illustration. Where a picture of the game is needed, show a small copy of the real screen, as the home page does.
 - **Don't** put a colored stripe on the side of a card, an outline around a filled one, or a small label in capitals above a heading.
 - **Don't** animate the buzzer lighting, or move anything while a thumb may be over it.
-- **Don't** shorten what someone typed with "…", apart from the three places in the Nothing Cut Off Rule.
+- **Don't** shorten what someone typed with "…", apart from the four places in the Nothing Cut Off Rule.
+- **Don't** explain a screen with a paragraph. If it needs one, change the screen. A control gets a few words at most: "¼ second for tapping early".
 - **Don't** show pings, which clues hide a wager, or an answer before its reveal anywhere but on the host's screen.
 - **Don't** borrow the look of other HAM apps. This one is meant to be its own.

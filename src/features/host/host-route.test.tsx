@@ -3,8 +3,9 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HostView } from "@/features/engine/contract";
 import { ApiError } from "@/features/network/client/api";
+import type { PackSummary } from "@/features/network/protocol";
 import { PACKS, hostFixture } from "@/features/preview/fixtures";
-import { mockConnection } from "@/features/preview/mock-connection";
+import { mockConnection, type MockOptions } from "@/features/preview/mock-connection";
 import { HostRoute } from "./host-route";
 
 const LINK = "https://quiz.example/display/BCDFG#key=k1";
@@ -36,8 +37,8 @@ vi.mock("@/features/network/client/api", async (actual) => ({
   leaveRoom: mocks.leaveRoom,
 }));
 
-function show(view: HostView) {
-  mocks.connection = mockConnection(view);
+function show(view: HostView, options?: MockOptions) {
+  mocks.connection = mockConnection(view, options);
 }
 
 async function openRoute(view: HostView) {
@@ -56,7 +57,7 @@ const click = (name: string | RegExp, root: Pick<typeof screen, "getByRole"> = s
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.listPacks.mockResolvedValue(PACKS);
-  mocks.createDisplayLink.mockResolvedValue({ url: LINK });
+  mocks.createDisplayLink.mockResolvedValue({ url: LINK, linkNumber: 1 });
   mocks.leaveRoom.mockResolvedValue(undefined);
 });
 
@@ -94,65 +95,65 @@ describe("closing the room", () => {
   });
 });
 
-describe("the TV link", () => {
+describe("the big screen link", () => {
+  const link = () => screen.getByRole("textbox", { name: "Big screen link" });
+
   it("keeps a link made in the lobby once the game starts", async () => {
     const { rerender } = await openRoute(hostFixture("lobby"));
-    await click("Get display link");
-    expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(LINK);
+    await click("Open on another device");
+    expect(link()).toHaveValue(LINK);
 
-    show(hostFixture("board"));
+    show(hostFixture("board"), { displays: 1, displayLinkNumber: 1 });
     rerender(<HostRoute code="BCDFG" />);
-    await click("TV link");
+    await click("Big screen");
+    expect(within(screen.getByRole("dialog")).getByText("Connected")).toBeVisible();
+    await click("Open on another device");
 
-    expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(LINK);
+    expect(link()).toHaveValue(LINK);
     expect(mocks.createDisplayLink).toHaveBeenCalledTimes(1);
+
+    // Replaced from another device: this one would only open a dead page.
+    show(hostFixture("board"), { displays: 1, displayLinkNumber: 2 });
+    rerender(<HostRoute code="BCDFG" />);
+    expect(screen.queryByRole("textbox", { name: "Big screen link" })).toBeNull();
   });
 
   it("keeps the link when the in-game dialog closes and reopens", async () => {
     await openRoute(hostFixture("board"));
-    await click("TV link");
-    await click("Get display link");
-    await click("Yes, make a new link");
-    await click("Done");
-    await click("TV link");
-
-    expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(LINK);
+    for (let time = 0; time < 2; time++) {
+      await click("Big screen off");
+      await click("Open on another device");
+      expect(link()).toHaveValue(LINK);
+      await click("Done");
+    }
     expect(mocks.createDisplayLink).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the newest link in the lobby after the dialog made another one", async () => {
-    await openRoute(hostFixture("lobby"));
-    await click("Get display link");
-    mocks.createDisplayLink.mockResolvedValue({ url: "https://quiz.example/display/BCDFG#key=k2" });
-    await click("TV link");
-    await click("Make a new link", within(screen.getByRole("dialog")));
-    await click("Done");
-    expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(
-      "https://quiz.example/display/BCDFG#key=k2",
-    );
-  });
-
   it("makes one link at a time, wherever the host asks for it", async () => {
-    const { promise, resolve } = Promise.withResolvers<{ url: string }>();
+    const { promise, resolve } = Promise.withResolvers<{ url: string; linkNumber: number }>();
     mocks.createDisplayLink.mockReturnValue(promise);
-    await openRoute(hostFixture("lobby"));
-    await click("Get display link");
-    await click("TV link");
+    const { rerender } = await openRoute(hostFixture("lobby"));
+    await click("Open on another device");
 
-    const dialog = within(screen.getByRole("dialog"));
-    const making = dialog.getByRole("button", { name: "Making link…" });
-    expect(making).toBeDisabled();
-    fireEvent.click(making);
-    await act(async () => resolve({ url: LINK }));
+    show(hostFixture("board"));
+    rerender(<HostRoute code="BCDFG" />);
+    await click("Big screen off");
+    for (const name of ["Open on this device", "Open on another device"]) {
+      expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true");
+      await click(name);
+    }
 
-    expect(dialog.getByRole("textbox", { name: "Display link" })).toHaveValue(LINK);
+    await act(async () => resolve({ url: LINK, linkNumber: 1 }));
+    await click("Open on another device");
+    expect(link()).toHaveValue(LINK);
     expect(mocks.createDisplayLink).toHaveBeenCalledTimes(1);
   });
 
   it("never writes the link to browser storage", async () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     await openRoute(hostFixture("lobby"));
-    await click("Get display link");
+    await click("Open on another device");
+    expect(link()).toHaveValue(LINK);
     expect(setItem).not.toHaveBeenCalled();
     setItem.mockRestore();
   });
@@ -174,5 +175,27 @@ describe("the pack list", () => {
 
     expect(mocks.listPacks).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("option", { name: /Renamed Pack/ })).toBeInTheDocument();
+  });
+
+  it("isn't put back by an older answer that comes in late", async () => {
+    const [early, late] = [0, 1].map(() => Promise.withResolvers<PackSummary[]>());
+    mocks.listPacks.mockReturnValueOnce(early.promise).mockReturnValueOnce(late.promise);
+    await openRoute(hostFixture("lobby"));
+    window.dispatchEvent(new Event("focus"));
+    const renamed = PACKS.map((pack) => ({ ...pack, title: `New ${pack.title}` }));
+    await act(async () => late.resolve(renamed));
+    await act(async () => early.resolve(PACKS));
+    expect(screen.getByRole("option", { name: /New Scarlet's/ })).toBeInTheDocument();
+  });
+
+  it("does with an older answer when the newer one fails", async () => {
+    const early = Promise.withResolvers<PackSummary[]>();
+    mocks.listPacks
+      .mockReturnValueOnce(early.promise)
+      .mockRejectedValueOnce(new ApiError(500, "internal", "The server hiccuped."));
+    await openRoute(hostFixture("lobby"));
+    await act(async () => void window.dispatchEvent(new Event("focus")));
+    await act(async () => early.resolve(PACKS));
+    expect(screen.getByRole("option", { name: /Scarlet's/ })).toBeInTheDocument();
   });
 });

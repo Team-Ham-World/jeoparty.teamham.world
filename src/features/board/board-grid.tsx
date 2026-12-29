@@ -31,6 +31,11 @@ export type BoardVariant = "stage" | "host" | "phone";
 
 const STATE_WORD = { available: "open", active: "now playing", completed: "done" } as const;
 
+/** Whether the round goes on after this clue, so somebody "picks next". */
+export function hasCluesLeft(board: BoardView | null): boolean {
+  return !!board?.categories.some(({ cells }) => cells.some((cell) => cell.state === "available"));
+}
+
 function isWagerCell(cell: BoardCellView): cell is HostBoardCellView {
   return "wager" in cell && (cell as HostBoardCellView).wager === true;
 }

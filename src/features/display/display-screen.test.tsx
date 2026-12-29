@@ -176,7 +176,8 @@ describe("who has the floor", () => {
     { id: "board", seat: "1", who: "the player picking" },
     { id: "wager", seat: "1", who: "the player wagering" },
     { id: "answering", seat: "2", who: "the player who buzzed in" },
-    { id: "revealed", seat: "2", who: "the player who got it right" },
+    { id: "judgedCorrect", seat: "2", who: "the player who got it right" },
+    { id: "revealed", seat: null, who: "nobody, because nobody got it" },
     { id: "finalJudging", seat: "1", who: "the player being judged" },
     { id: "lobby", seat: null, who: "nobody" },
     { id: "reading", seat: null, who: "nobody" },
@@ -289,6 +290,44 @@ describe("what happened before the TV was watching", () => {
 
   it("doesn't hold back the lobby, whenever the TV is turned on", () => {
     expect(isStill(render(screenFor(displayFixture("lobby"))).container)).toBe(false);
+  });
+});
+
+describe("an answer that is out", () => {
+  it("shows with the verdict as soon as somebody gets it right", () => {
+    const { container, rerender } = renderView(displayFixture("answering"));
+    const { answer, prompt } = displayFixture("judgedCorrect").clue!;
+    expect(container).not.toHaveTextContent(answer!);
+    const judged = displayFixture("judgedCorrect");
+    thenShow(rerender, judged, 90, judged.lastEvent!.event);
+    expect(screen.getByRole("heading", { name: answer! })).toBeVisible();
+    expect(container.querySelector(".tv-moment__note")).toHaveTextContent(
+      "Correct! Medchu picks next.",
+    );
+    expect(container.querySelector(".tv-moment__number")).toHaveTextContent("+600");
+    expect(container.querySelector(".tv-moment__recap")).toHaveTextContent(prompt!);
+  });
+
+  it("doesn't say who picks next when it was the last clue", () => {
+    const { board, ...view } = displayFixture("judgedCorrect");
+    const played = board!.categories.map((category) => ({
+      ...category,
+      cells: category.cells.map((cell) =>
+        cell.state === "available" ? { ...cell, state: "completed" as const } : cell,
+      ),
+    }));
+    const { container } = renderView({ ...view, board: { ...board!, categories: played } });
+    expect(container.querySelector(".tv-moment__note")).toHaveTextContent(
+      "Correct! Medchu got it.",
+    );
+  });
+
+  it("says so when nobody got it", () => {
+    const { container } = renderView(displayFixture("revealed"));
+    expect(container.querySelector(".tv-moment__note")).toHaveTextContent(
+      "Nobody got this one. Ivvy picks next.",
+    );
+    expect(container.querySelector(".tv-moment__number")).toBeNull();
   });
 });
 

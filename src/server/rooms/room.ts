@@ -1,3 +1,4 @@
+import type { QuestionPack } from "@/features/content";
 import {
   MAX_PLAYERS,
   type Actor,
@@ -144,9 +145,13 @@ export class Room {
       this.timer.unref?.();
     }
   }
-  private apply(actor: Actor, command: Command): ReturnType<EngineApi["apply"]> {
+  private apply(
+    actor: Actor,
+    command: Command,
+    state = this.state,
+  ): ReturnType<EngineApi["apply"]> {
     if (this.closed) throw new HttpError(404, "notFound", "Room closed.");
-    return this.deps.engine.apply(this.state, actor, command, this.deps.now());
+    return this.deps.engine.apply(state, actor, command, this.deps.now());
   }
   system(command: SystemCommand, touch = true): Promise<ReturnType<EngineApi["apply"]>> {
     return this.run(() => {
@@ -157,6 +162,38 @@ export class Room {
       }
       return result;
     });
+  }
+  /** The host saved a pack. If this lobby uses it, everyone sees the new version right away. */
+  packSaved(packId: string): Promise<void> {
+    return this.run(() => {
+      if (this.closed || this.packId(this.state) !== packId) return;
+      const state = this.withNewestPack(this.state);
+      if (state === this.state) return;
+      this.commit(state);
+      this.broadcast();
+    });
+  }
+  private packId(state: GameState): string | undefined {
+    return this.deps.engine.hostView(state, this.deps.now()).pack?.id;
+  }
+  /**
+   * The same lobby with the newest saved version of its pack. It comes back as it was if it has
+   * that already, if the pack was deleted or is unfinished, or if this is a game: that keeps the
+   * pack it began with.
+   */
+  private withNewestPack(state: GameState): GameState {
+    const packId = this.packId(state);
+    if (packId === undefined) return state;
+    let pack: QuestionPack;
+    try {
+      pack = this.deps.packs.resolve(packId, this.hostId);
+    } catch (error) {
+      if (error instanceof HttpError) return state;
+      throw error;
+    }
+    if (JSON.stringify(pack) === JSON.stringify(state.pack)) return state;
+    const result = this.apply({ kind: "host" }, { type: "setPack", pack }, state);
+    return result.ok ? result.state : state;
   }
   summary(identity: Identity): RoomSummary {
     const view = this.deps.engine.displayView(this.state, this.deps.now());
@@ -282,6 +319,7 @@ export class Room {
       if (c.role === "player") this.latencies.set(c, new Latency());
       this.probe();
       this.sendPings();
+      this.sendDisplays();
       this.broadcast();
     });
   }
@@ -291,7 +329,8 @@ export class Room {
       // Again here: an attach still queued when the socket closed adds the entry after the line above.
       this.latencies.delete(c);
       this.sendPings();
-      if (!this.connections.delete(c) || this.closed || c.role === "display") return;
+      if (!this.connections.delete(c) || this.closed) return;
+      if (c.role === "display") return this.sendDisplays();
       if (
         [...this.connections].some(
           (other) => other.role === c.role && other.publicId === c.publicId,
@@ -334,6 +373,22 @@ export class Room {
       }),
     );
     for (const c of this.connections) if (c.role === "host") c.send({ t: "pings", pings });
+  }
+  /** Tells the host which screens are on. A page of theirs with an older link than this stops showing it. */
+  sendDisplays(): void {
+    const connections = [...this.connections];
+    const count = connections.filter((c) => c.role === "display").length;
+    const { linkNumber } = this;
+    for (const c of connections)
+      if (c.role === "host") c.send({ t: "displays", count, linkNumber });
+  }
+  /** The number of the newest big screen link, the only one that works. 0 before the first. */
+  get linkNumber(): number {
+    const row = this.deps.db.get<{ display_generation: number }>(
+      "SELECT display_generation FROM rooms WHERE code = ?",
+      this.code,
+    );
+    return row?.display_generation ?? 0;
   }
   private eligibleLatencies(except?: string): Latency[] {
     const view = this.deps.engine.displayView(this.state, this.deps.now());
@@ -408,6 +463,7 @@ export class Room {
         };
       } else {
         let command: Command | undefined;
+        let packProblem = "Pack not found.";
         if (cmd.type === "choosePack") {
           try {
             command = {
@@ -416,6 +472,7 @@ export class Room {
             };
           } catch (error) {
             if (!(error instanceof HttpError)) throw error;
+            packProblem = error.message; // Missing, or not finished yet.
           }
         } else if (cmd.type === "openBuzzers") {
           const leadMs = Math.min(
@@ -432,15 +489,18 @@ export class Room {
             id,
             ok: false,
             error: "unknownPack",
-            message: "Pack not found.",
+            message: packProblem,
           };
         else {
           const result = this.apply(
             c.role === "host" ? { kind: "host" } : { kind: "player", playerId: c.publicId },
             command,
+            // The lobby hears of every save. This is for the rare one it couldn't take over.
+            cmd.type === "startGame" ? this.withNewestPack(state) : state,
           );
           if (result.ok) {
-            state = result.state;
+            // The pack may have been edited during the game.
+            state = cmd.type === "playAgain" ? this.withNewestPack(result.state) : result.state;
             ack = { t: "ack", id, ok: true, revision: state.revision };
           } else
             ack = {

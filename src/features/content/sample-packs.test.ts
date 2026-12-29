@@ -61,7 +61,7 @@ const invalidVariants: InvalidVariant[] = [
   {
     name: "duplicate clue and final IDs",
     change(pack) {
-      pack.categories[1].clues[1].id = pack.categories[0].finalClue.id;
+      pack.categories[1].clues[1].id = pack.categories[0].finalClue!.id;
     },
     error: {
       path: "categories[1].clues[1].id",
@@ -121,10 +121,12 @@ const invalidVariants: InvalidVariant[] = [
   {
     name: "missing final content",
     change(pack) {
-      const category: Record<string, unknown> = pack.categories[2];
-      delete category.finalClue;
+      for (const category of pack.categories) delete category.finalClue;
     },
-    error: { path: "categories[2].finalClue", message: "Expected an object." },
+    error: {
+      path: "categories[0].finalClue",
+      message: "Expected a final clue in at least one category.",
+    },
   },
 ];
 
@@ -141,8 +143,8 @@ describe("sample pack inventory", () => {
     expect(pack.categories.map((category) => category.finalClue)).toHaveLength(3);
     for (const category of pack.categories) {
       expect(category.clues.map((clue) => clue.tier)).toEqual([1, 2, 3]);
-      expect(category.finalClue.tier).toBe("final");
-      expect(category.finalClue.notes).toBe(
+      expect(category.finalClue!.tier).toBe("final");
+      expect(category.finalClue!.notes).toBe(
         "Final-round content; separate from the ordinary board.",
       );
     }
@@ -166,7 +168,7 @@ describe("sample pack inventory", () => {
         ...pack.categories.flatMap((category) => [
           category.id,
           ...category.clues.map((clue) => clue.id),
-          category.finalClue.id,
+          category.finalClue!.id,
         ]),
       ];
 

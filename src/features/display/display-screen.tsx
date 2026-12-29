@@ -9,7 +9,7 @@ import type {
   PublicPlayer,
 } from "@/features/engine/contract";
 import type { RoomConnection } from "@/features/network/connection";
-import { BoardGrid } from "@/features/board/board-grid";
+import { BoardGrid, hasCluesLeft } from "@/features/board/board-grid";
 import { SoundControls } from "@/features/sound/sound-controls";
 import { HotHam, Lockup } from "@/features/ui/brand";
 import { CluePicture } from "@/features/ui/clue-picture";
@@ -532,39 +532,28 @@ function DisplayClue({
   }
 
   if (clue.stage === "revealed" && clue.answer !== null) {
-    const isBoardLeft = view.board?.categories.some((category) =>
-      category.cells.some((cell) => cell.state === "available"),
-    );
+    const cluesLeft = hasCluesLeft(view.board);
     return (
       <Moment
         isAnswer
         words={clue.answer}
         note={
-          <>
-            {solver
-              ? `${nameOf(view.players, solver)} got it${isBoardLeft ? " and picks next" : ""}.`
-              : clue.kind === "wager" && !lastAttempt
+          solver ? (
+            <>
+              Correct! {nameOf(view.players, solver)} {cluesLeft ? "picks next" : "got it"}.
+            </>
+          ) : (
+            <>
+              {clue.kind === "wager" && !lastAttempt
                 ? "Skipped, no score change."
                 : "Nobody got this one."}
-            {!solver && isBoardLeft ? ` ${controller} picks next.` : null}
-          </>
+              {cluesLeft ? ` ${controller} picks next.` : null}
+            </>
+          )
         }
         recap={prompt}
         picture={picture}
         number={solver && lastAttempt?.delta != null ? formatDelta(lastAttempt.delta) : undefined}
-      />
-    );
-  }
-
-  if (solver && lastAttempt) {
-    return (
-      <Moment
-        className="tv-judged"
-        words="Correct!"
-        note={`${nameOf(view.players, solver)} got it.`}
-        recap={prompt}
-        picture={picture}
-        number={formatDelta(lastAttempt.delta ?? 0)}
       />
     );
   }
@@ -723,7 +712,7 @@ function tabFor(view: DisplayView, player: PublicPlayer, buzzersLit: boolean): T
     return { tag: "", isUp: response?.status === "judged", isOut: false };
   }
   // "Locked out" only matters while someone could still buzz.
-  if (clue?.lockedOutPlayerIds.includes(player.id) && clue.stage !== "revealed" && !solverOf(clue))
+  if (clue?.lockedOutPlayerIds.includes(player.id) && clue.stage !== "revealed")
     return { tag: "Locked out", isUp: false, isOut: true };
   if (!player.connected) return { tag: "Away", isUp: false, isOut: true };
   return { tag: "", isUp: clue?.stage === "open" && buzzersLit, isOut: false };

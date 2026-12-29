@@ -340,7 +340,10 @@ export async function createApp(config: Config, options: Options) {
           error: "authUnavailable",
           message: "HAM is unavailable. Start sign-in again shortly.",
         });
-      else redirect(res, `${result.returnTo}?auth_error=${result.error}`);
+      else {
+        const mark = result.returnTo.includes("?") ? "&" : "?";
+        redirect(res, `${result.returnTo}${mark}auth_error=${result.error}`);
+      }
       return;
     }
     if (route === "/api/auth/logout" && method === "POST") {
@@ -368,7 +371,7 @@ export async function createApp(config: Config, options: Options) {
           !row?.display_key_hash ||
           !timingSafeEqualText(sha256Hex(request.key), row.display_key_hash)
         )
-          throw new HttpError(403, "forbidden", "Invalid display link.");
+          throw new HttpError(403, "forbidden", "This link doesn’t work any more.");
         const grant = randomToken();
         db.run(
           "INSERT INTO display_grants(grant_hash, room_code, generation, expires_at) VALUES (?, ?, ?, ?)",
@@ -461,7 +464,7 @@ export async function createApp(config: Config, options: Options) {
       if (method === "POST" && action === "display-link") {
         host(room, user);
         const key = randomToken();
-        await room.run(() => {
+        const linkNumber = await room.run(() => {
           db.transaction(() => {
             db.run(
               "UPDATE rooms SET display_key_hash = ?, display_generation = display_generation + 1 WHERE code = ?",
@@ -471,9 +474,12 @@ export async function createApp(config: Config, options: Options) {
             db.run("DELETE FROM display_grants WHERE room_code = ?", code);
           });
           room.closeWhere((c) => c.role === "display", "displayRevoked");
+          room.sendDisplays();
+          return room.linkNumber;
         });
         sendJson(res, 200, {
           url: `${config.publicOrigin}/display/${code}#key=${key}`,
+          linkNumber,
         });
         return;
       }
@@ -498,11 +504,12 @@ export async function createApp(config: Config, options: Options) {
       }
       if ((!id && method === "POST") || (id && !duplicate && method === "PUT")) {
         const request = parse(saveSchema, rawBody);
-        sendJson(
-          res,
-          id ? 200 : 201,
-          packs.save(request.pack, owner, id, request.expectedUpdatedAt),
-        );
+        const saved = packs.save(request.pack, owner, id, request.expectedUpdatedAt);
+        // The pack is safe by now. Its lobby follows by itself, so a busy one doesn't hold this up
+        // and trouble in one isn't a failed save. Starting the game looks for the newest version too.
+        for (const room of rooms.values())
+          if (room.hostId === owner) void room.packSaved(saved.id).catch(() => undefined);
+        sendJson(res, id ? 200 : 201, saved);
         return;
       }
       if (id && !duplicate && method === "DELETE") {

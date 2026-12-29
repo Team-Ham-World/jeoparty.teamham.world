@@ -624,17 +624,21 @@ describe("player screen", () => {
     });
   });
 
-  it("says plainly that you left the room", () => {
+  it.each([
+    ["left", "You left this room"],
+    ["removed", "You were removed from this room"],
+  ] as const)("says plainly that you %s, with a way back in", (closeReason, title) => {
     render(
       <PlayerScreen
         code="BCDFG"
         connection={mockConnection(playerOf(SPECS.lobby, "p-ivvy"), {
           status: "closed",
-          closeReason: "left",
+          closeReason,
         })}
       />,
     );
-    expect(screen.getByRole("heading", { name: "You left this room" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: title })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Join again" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Go home" })).toHaveAttribute("href", "/");
   });
 
@@ -669,9 +673,9 @@ describe("player screen", () => {
         attempts: [{ ...view.clue!.attempts[0], result: "correct", delta: 1000 }],
       } as PlayerView["clue"];
       renderView({ ...view, clue, timer: null });
-      const moment = within(screen.getByRole("region", { name: "What is purple?" }));
+      const moment = within(screen.getByRole("region", { name: "Correct! +1,000" }));
       expect(moment.getByRole("img", { name: /^Four shapes/ })).toBeInTheDocument();
-      expect(moment.getByText("+1,000")).toBeVisible();
+      expect(moment.getByText("What is purple?")).toBeVisible();
     });
 
     it("keeps the final clue's picture while your answer is judged", () => {
@@ -694,6 +698,25 @@ describe("player screen", () => {
         "src",
         "/preview/picture.svg",
       );
+    });
+  });
+
+  describe("a right answer", () => {
+    it("shows the player who got it their verdict, the answer and that they pick next", () => {
+      renderView(playerOf(SPECS.judgedCorrect, "p-medchu"));
+      const moment = within(screen.getByRole("region", { name: "Correct! +600" }));
+      expect(moment.getByText("What is Lynx?")).toBeVisible();
+      expect(moment.getByText("You pick next.")).toBeVisible();
+    });
+
+    it("shows everyone else the answer and who got it", () => {
+      const { container } = renderView(playerOf(SPECS.judgedCorrect, "p-ivvy"));
+      const block = container.querySelector(".pl-block")!;
+      expect(block).toHaveAttribute("data-seat", "2");
+      expect(block).toHaveTextContent("Medchu got it");
+      expect(block).toHaveTextContent("+600");
+      expect(block.querySelector(".pl-block__words")).toHaveTextContent("What is Lynx?");
+      expect(block).toHaveTextContent("Medchu picks next.");
     });
   });
 

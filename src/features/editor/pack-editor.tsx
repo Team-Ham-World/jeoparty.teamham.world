@@ -3,57 +3,91 @@
 import Link from "next/link";
 import {
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
-  type ChangeEvent,
   type ClipboardEvent,
   type DragEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import {
-  parseQuestionPackJson,
-  validateQuestionPack,
-  type DifficultyTier,
+  copyTitle,
+  validatePackDraft,
+  type Category,
   type PictureId,
   type QuestionPack,
   type ValidationError,
 } from "@/features/content";
 import { ConfirmDialog, Dialog } from "@/features/ui/dialog";
-import { formatScore, plural } from "@/features/ui/format";
+import { plural } from "@/features/ui/format";
 import { Icon } from "@/features/ui/icons";
 import { useToast } from "@/features/ui/toasts";
-import { clearStoredDraft, readStoredDraft, writeStoredDraft } from "./pack-autosave";
+import { ANSWER_ID, CluePanel, PANEL_ID, PROMPT_ID } from "./clue-panel";
+import { GrowingField } from "./growing-field";
 import {
-  TIERS,
-  blankCategory,
-  blankClue,
-  blankRound,
-  describePath,
-  errorsByPath,
-  exportFileName,
-  fieldId,
-  friendlyMessage,
-  move,
+  clearStoredDraft,
+  isSaveMissing,
+  readStoredDraft,
+  writeStoredDraft,
+} from "./pack-autosave";
+import { PackBoard, cellId, isTurned, phoneOrder, titleId } from "./pack-board";
+import {
+  BOARD_COLUMNS,
+  addSecondBoard,
+  categoryName,
+  contentOf,
+  describeSpot,
+  findClue,
+  gapsIn,
+  isBlankCategory,
+  isSecondBoardWritten,
+  moveCategory,
+  nextClueId,
+  openPack,
   packForSave,
-  removeAt,
-  replaceAt,
+  removeCategory,
+  removeSecondBoard,
+  retitled,
+  spotAt,
+  swapClues,
   updateCategory,
   updateClue,
-  updateFinal,
-  withPicture,
+  type Spot,
 } from "./pack-draft";
-import { FINAL_CLUE_FIELD, finalClueOf, finalCluePath } from "./pack-fields";
-import { PictureField, firstImageFile, storePicture } from "./picture-field";
+import { friendlyMessage } from "./pack-file";
+import { firstImageFile, storePicture } from "./picture-field";
+import { useUnsavedGuard } from "./use-unsaved-guard";
+
+const PACK_TITLE_ID = "ed-title";
+/** Everything that keeps the pack from being saved, above the board. */
+const TROUBLE_ID = "ed-trouble";
+/** Then there is nothing left to save to. */
+const DELETED = "This pack has been deleted.";
+/** Where "Add round 2" is, and then what is about round 2, right above its board. */
+const ROUND_2_ID = "ed-round-2";
 
 export interface PackEditorProps {
   initial: QuestionPack;
-  isNew: boolean;
+  /** The pack's id on the server; null until it's saved for the first time. */
+  storedId: string | null;
   /** Revision of the last loaded or saved pack, when editing a server pack. */
   savedUpdatedAt?: string | null;
-  /** Saves via the API. Throw an ApiError-like `{ validationErrors }` to show field errors. */
-  onSave: (pack: QuestionPack) => Promise<void>;
+  /**
+   * Saves the pack, finished or not, and returns its id. A `newTitle` makes a second
+   * pack with that title, and the editor goes on with that one. Throw an ApiError-like
+   * `{ validationErrors }` to point at clues.
+   */
+  onSave: (pack: QuestionPack, newTitle?: string) => Promise<string>;
+  /** Starts a game with the saved pack. Only offered when nothing is missing. */
+  onHost: (id: string) => Promise<void>;
+  /**
+   * Opened from a lobby: `onHost` goes back there instead of starting another game. That is always
+   * offered, because the lobby still has the last version of the pack that was finished.
+   */
+  isForLobby?: boolean;
   onUploadPicture: (jpeg: Blob) => Promise<PictureId>;
-  /** Navigate in-app (used after "Leave without saving?"). */
+  /** Navigate in-app (used after "Save before you leave?"). */
   onNavigate: (href: string) => void;
   /** Show these errors on first render (previews and tests). */
   initialErrors?: ValidationError[];
@@ -61,115 +95,269 @@ export interface PackEditorProps {
   draftKey?: string;
 }
 
+interface Problem {
+  spot: Spot;
+  message: string;
+}
+
+/** What `onSave` can throw, an ApiError for example. */
+interface SaveError {
+  code?: string;
+  validationErrors?: ValidationError[];
+}
+
 /**
- * Pack editor: details, scoring rounds, categories with clues and a final
- * clue each. Validates locally with the shared content validator before
- * saving, then shows any server errors on the same fields by their `path`.
+ * The pack editor: the pack as the board it will be, and the open clue beside
+ * it. A pack can be saved at any time. "4 to go" counts what it still needs
+ * before it can be played, and pressing it goes there.
  */
 export function PackEditor({
   initial,
-  isNew,
+  storedId,
   savedUpdatedAt = null,
   onSave,
+  onHost,
+  isForLobby = false,
   onUploadPicture,
   onNavigate,
   initialErrors = [],
   draftKey,
 }: PackEditorProps) {
   const toast = useToast();
-  const [pack, setPack] = useState<QuestionPack>(initial);
-  const [saved, setSaved] = useState<string>(() => JSON.stringify(packForSave(initial)));
-  const [errors, setErrors] = useState<ValidationError[]>(initialErrors);
+  const [sheet, setSheet] = useState(() => openPack(initial));
+  const [atStart] = useState(() => compareWithDraft(sheet, savedUpdatedAt, draftKey));
+  // What the server has. Null while that isn't certain: a save that failed, or whose page was left,
+  // may get there all the same. Then the pack counts as unsaved until the next save goes through.
+  const [saved, setSaved] = useState(atStart.saved);
+  const gaps = useMemo(() => gapsIn(sheet), [sheet]);
+  const [selectedId, setSelectedId] = useState(() => startingClue(sheet));
+  const [problems, setProblems] = useState<Problem[]>(() => locate(initialErrors, sheet));
   const [saving, setSaving] = useState(false);
-  // A new pack exists on the server once this is true. Saving again would make a
-  // second copy, so Save stays off until the redirect to the pack's own page lands.
-  const [created, setCreated] = useState(false);
-  const [removingCategory, setRemovingCategory] = useState<number | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [removing, setRemoving] = useState<Category | "round 2" | null>(null);
   const [saveConflict, setSaveConflict] = useState<string | null>(null);
   const [draftConflict, setDraftConflict] = useState<{ baseUpdatedAt: string | null } | null>(null);
   const [discardingDraft, setDiscardingDraft] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [pendingImport, setPendingImport] = useState<{
-    pack: QuestionPack;
-    fileName: string;
-  } | null>(null);
   // Unsaved work from an earlier visit, waiting for the author to restore or discard it.
-  const [storedDraft, setStoredDraft] = useState(() => {
-    const draft = draftKey ? readStoredDraft(draftKey) : null;
-    const differs =
-      draft && JSON.stringify(packForSave(draft.pack)) !== JSON.stringify(packForSave(initial));
-    return differs ? draft : null;
-  });
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [storedDraft, setStoredDraft] = useState(atStart.storedDraft);
+  const lastGap = useRef<string | null>(null);
+  // Where the author is by now, for when the server answers.
+  const latest = useRef({ sheet, selectedId });
+  useEffect(() => {
+    latest.current = { sheet, selectedId };
+  }, [sheet, selectedId]);
   const pictureActionCount = useRef(0);
   const latestPictureAction = useRef(new Map<string, number>());
   const [uploading, setUploading] = useState<ReadonlySet<string>>(() => new Set());
-  const dirty = JSON.stringify(packForSave(pack)) !== saved;
-  const editsLocked = isNew && (saving || created);
+
+  const dirty = contentOf(sheet) !== saved;
+  // The clue can be gone by now, with its category.
+  const isUploading = [...uploading].some((clueId) => findClue(sheet, clueId));
+  const open = findClue(sheet, selectedId)!; // Whatever replaces or removes it selects another one.
+  /** Round 1 plays the first six categories, so round 2 begins with the seventh. */
+  const hasRound2 = sheet.categories.length > BOARD_COLUMNS;
+  const started = sheet.categories.filter((category) => !isBlankCategory(category)).length;
+  const missing = (hasRound2 ? 2 : 1) * BOARD_COLUMNS - started;
   const baseUpdatedAt = draftConflict ? draftConflict.baseUpdatedAt : savedUpdatedAt;
   const conflictMessage = draftConflict
     ? draftConflict.baseUpdatedAt === null
       ? "The saved version for this draft is unknown."
       : "This pack changed elsewhere after you started this draft."
     : saveConflict;
-  const canSave =
-    !saving &&
-    !created &&
-    !draftConflict &&
-    !storedDraft &&
-    !importing &&
-    !pendingImport &&
-    uploading.size === 0 &&
-    (dirty || isNew || errors.length > 0);
-  const guard = useUnsavedGuard(dirty && !saving);
-  const fieldErrors = useMemo(() => errorsByPath(errors), [errors]);
-  const err = (path: string) => fieldErrors.get(path);
+  const isReady = !saving && !storedDraft && !isUploading;
+  const canSave = dirty && isReady && !conflictMessage;
+  const canHost = isReady && !starting && (dirty ? canSave : storedId !== null);
+  // During a save the server is getting another version, even if this one is the last saved one again.
+  const isUnsaved = dirty || saving || isUploading;
+  const guard = useUnsavedGuard(isUnsaved);
 
   // Browser Back and Sign out leave this page with no warning, so keep every change.
   // `saved` is a dependency so edits typed during a save are stored again afterwards.
   useEffect(() => {
     if (!draftKey || storedDraft) return; // Don't overwrite a draft still awaiting a decision.
-    if (dirty) writeStoredDraft(draftKey, pack, baseUpdatedAt);
+    if (dirty || saving) writeStoredDraft(draftKey, packForSave(sheet), baseUpdatedAt);
     else clearStoredDraft(draftKey);
-  }, [draftKey, storedDraft, dirty, pack, saved, baseUpdatedAt]);
+  }, [draftKey, storedDraft, dirty, saving, sheet, saved, baseUpdatedAt]);
 
-  async function save() {
-    if (!canSave) return;
-    const candidate = packForSave(pack);
-    const local = validateQuestionPack(candidate);
-    if (!local.ok) {
-      setErrors(local.errors);
-      toast(`Fix ${plural(local.errors.length, "problem")} before saving.`);
+  // The cursor starts in the first thing that is missing, once the question about an earlier draft
+  // is answered. Not on a touch screen, where that would bring up the keyboard.
+  const onOpened = useEffectEvent(() => {
+    if (conflictMessage) return showTrouble();
+    if (gaps.length === 0 || storedDraft || isTouchScreen()) return;
+    const [{ categoryId, clueId }] = gaps;
+    if (clueId) focusEnd(open.clue.prompt.trim() ? ANSWER_ID : PROMPT_ID);
+    else focusEnd(categoryId ? titleId(categoryId) : PACK_TITLE_ID);
+  });
+  useEffect(() => onOpened(), [storedDraft]);
+
+  // A link pressed during a save waits for it, and is followed if that saved everything.
+  const onSaved = useEffectEvent(() => {
+    if (guard.pendingHref && !isUnsaved) onNavigate(guard.pendingHref);
+  });
+  useEffect(() => onSaved(), [saved, saving]);
+
+  /** Goes on with another version of the pack: the draft, or what the server has. */
+  function replaceWith(pack: QuestionPack): QuestionPack {
+    const next = openPack(pack);
+    dropUploads();
+    setSheet(next);
+    setSelectedId(startingClue(next));
+    setProblems([]);
+    return next;
+  }
+
+  // ------------------------------------------------------------- moving around
+
+  function openClue(clueId: string, focus: "field" | "cell" = "field") {
+    const clue = findClue(sheet, clueId)?.clue;
+    if (!clue) return;
+    // Right away, because the cursor goes into the panel below.
+    flushSync(() => setSelectedId(clueId));
+    const panel = document.getElementById(PANEL_ID);
+    if (panel) panel.scrollTop = 0; // In a small window it scrolls.
+    const cell = document.getElementById(cellId(clueId));
+    if (focus === "cell") {
+      cell?.focus();
       return;
     }
+    // On a phone the panel is now below this category, and what was above it has moved.
+    if (cell && isTurned(cell)) cell.parentElement?.scrollIntoView({ block: "start" });
+    if (!clue.prompt.trim()) focusEnd(PROMPT_ID);
+    else if (!clue.answer.trim()) focusEnd(ANSWER_ID);
+    else if (!isTouchScreen()) focusEnd(PROMPT_ID);
+    else {
+      // Nothing left to write, so the keyboard doesn't have to cover half of the screen.
+      if (!panel?.contains(document.activeElement)) panel?.focus({ preventScroll: true });
+      panel?.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function openCategory({ id, title, clues }: Category) {
+    openClue(clues[0].id);
+    if (!title.trim()) focusEnd(titleId(id));
+  }
+
+  function show({ categoryId, clueId }: Spot) {
+    const firstClueId = sheet.categories.find(({ id }) => id === categoryId)?.clues[0].id;
+    if (firstClueId) openClue(clueId ?? firstClueId);
+    if (!clueId) focusEnd(categoryId ? titleId(categoryId) : PACK_TITLE_ID);
+  }
+
+  /** Pressing it again without writing anything moves on to the next gap. */
+  function showNextGap() {
+    const keyOf = ({ categoryId, clueId }: Spot) => clueId ?? categoryId ?? "title";
+    const next = gaps[(gaps.findIndex((gap) => keyOf(gap) === lastGap.current) + 1) % gaps.length];
+    lastGap.current = keyOf(next);
+    show(next);
+  }
+
+  const nextId = nextClueId(sheet, open.clue.id);
+  function showNextClue() {
+    const next = nextId ? findClue(sheet, nextId) : null;
+    if (next?.row === 0) openCategory(next.category);
+    else if (next) openClue(next.clue.id);
+  }
+
+  // ------------------------------------------------------------ saving, hosting
+
+  /** Resolves to the pack's id, or to null when it couldn't be saved. See `onSave` for `newTitle`. */
+  async function store(newTitle?: string): Promise<string | null> {
+    const pack = sheet;
+    const isCopy = newTitle !== undefined;
+    const field = currentField();
+
+    /** Stays on the page, and goes to where it says what is in the way. */
+    function stop(say: () => void) {
+      flushSync(() => {
+        guard.cancel();
+        say();
+      });
+      // An author who has gone on, or is about to in another field, keeps the cursor. Pressing Save
+      // again leads there.
+      const now = currentField();
+      const isElsewhere =
+        latest.current.selectedId !== selectedId || (now !== null && now !== field);
+      if (latest.current.sheet === pack && !isElsewhere) showTrouble();
+    }
+
+    const candidate = packForSave(pack);
+    const local = validatePackDraft(candidate);
+    if (!local.ok) {
+      stop(() => setProblems(locate(local.errors, pack)));
+      return null;
+    }
     setSaving(true);
-    setErrors([]);
-    setSaveConflict(null);
+    setProblems([]);
     try {
-      await onSave(candidate);
-      // A new pack navigates away. Existing pack drafts are updated by the effect.
-      if (isNew && draftKey) clearStoredDraft(draftKey);
-      setSaved(JSON.stringify(candidate));
-      if (isNew) setCreated(true);
-      toast("Pack saved.", "info");
+      const id = await onSave(candidate, newTitle);
+      // Right away: "Back to the lobby" closes the tab next, and the browser would ask about changes
+      // for as long as the page says there are some.
+      flushSync(() => {
+        if (isCopy) setSheet((current) => retitled(current, pack.title, newTitle));
+        setSaved(contentOf(isCopy ? { ...pack, title: newTitle } : pack));
+        setSaveConflict(null);
+        setDraftConflict(null);
+        setSaving(false);
+      });
+      return id;
     } catch (error) {
-      const validation = (error as { validationErrors?: ValidationError[] }).validationErrors;
-      if (validation && validation.length > 0) {
-        setErrors(validation);
-        toast(`The server found ${plural(validation.length, "problem")}.`);
-      } else if ((error as { code?: string }).code === "conflict") {
-        setSaveConflict(error instanceof Error ? error.message : "This pack changed elsewhere.");
-      } else {
-        toast(error instanceof Error ? error.message : "Couldn’t save. Try again.");
+      setSaved(null);
+      const message = error instanceof Error ? error.message : "Couldn’t save. Try again.";
+      const { code, validationErrors } = error as SaveError;
+      if (validationErrors && validationErrors.length > 0)
+        stop(() => setProblems(locate(validationErrors, pack)));
+      else if (code === "conflict" && storedId && !isCopy) stop(() => setSaveConflict(message));
+      else if (code === "notFound" && storedId && !isCopy) stop(() => setSaveConflict(DELETED));
+      else {
+        guard.cancel();
+        toast(message);
       }
+      return null;
     } finally {
       setSaving(false);
     }
   }
 
+  async function save(): Promise<string | null> {
+    // It would only fail again. The way out is above the board, which can be far up.
+    if (conflictMessage) showTrouble();
+    return canSave ? store() : null;
+  }
+
+  // Ctrl+S, or Cmd+S on a Mac. Wherever the cursor is: the browser's own "Save page" is no use here.
+  const onSaveKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (event.key.toLowerCase() !== "s" || !(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    void save();
+  });
+  useEffect(() => {
+    const listen = (event: globalThis.KeyboardEvent) => onSaveKey(event);
+    document.addEventListener("keydown", listen);
+    return () => document.removeEventListener("keydown", listen);
+  }, []);
+
+  /** The way out when the saved pack has changed since, or is gone: keep both, or what there is. */
+  const saveAsNew = () => store(saveConflict === DELETED ? sheet.title : copyTitle(sheet.title));
+
+  /** From here on nothing more can be written: it would miss the save, and go with the page. */
+  async function host() {
+    setStarting(true);
+    try {
+      const id = dirty ? await save() : storedId;
+      // It stays that way after this, because the lobby is about to open.
+      if (id) return await onHost(id);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Couldn’t start a game. Try again.");
+    }
+    setStarting(false);
+  }
+
+  // ------------------------------------------------------------------ pictures
+
   function startPictureAction(clueId: string): () => boolean {
     const action = ++pictureActionCount.current;
     latestPictureAction.current.set(clueId, action);
+    setProblems((list) => list.filter(({ spot }) => spot.clueId !== clueId));
     return () => latestPictureAction.current.get(clueId) === action;
   }
 
@@ -182,14 +370,23 @@ export function PackEditor({
     });
   }
 
+  /** For when this version of the pack goes: its uploads go too, even where a clue id matches. */
+  function dropUploads() {
+    latestPictureAction.current.clear();
+    setUploading(new Set());
+  }
+
   async function attachPicture(clueId: string, file: File) {
-    if (editsLocked) return;
     const isLatest = startPictureAction(clueId);
     markUploading(clueId, true);
     try {
       const id = await storePicture(file, onUploadPicture);
       if (isLatest())
-        setPack((current) => withPicture(current, clueId, (old) => ({ id, alt: old?.alt ?? "" })));
+        setSheet((current) =>
+          updateClue(current, clueId, ({ picture }) => ({
+            picture: { id, alt: picture?.alt ?? "" },
+          })),
+        );
     } catch (error) {
       if (isLatest())
         toast(error instanceof Error ? error.message : "Couldn’t add the picture. Try again.");
@@ -201,7 +398,7 @@ export function PackEditor({
   function removePicture(clueId: string) {
     startPictureAction(clueId);
     markUploading(clueId, false);
-    setPack((current) => withPicture(current, clueId, () => undefined));
+    setSheet((current) => updateClue(current, clueId, () => ({ picture: undefined })));
   }
 
   function pictureTarget(clueId: string) {
@@ -219,714 +416,345 @@ export function PackEditor({
         const file = firstImageFile(event.dataTransfer.files);
         if (!file) return;
         event.preventDefault();
+        openClue(clueId, "cell");
         void attachPicture(clueId, file);
       },
     };
   }
 
-  async function importFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || editsLocked || importing) return;
-    setImporting(true);
-    let result;
-    try {
-      result = parseQuestionPackJson(await file.text());
-    } catch {
-      toast(`Couldn’t read ${file.name}. Try again.`);
-      return;
-    } finally {
-      setImporting(false);
-    }
-    if (!result.ok) {
-      setErrors([]);
-      const first = result.errors[0];
-      // Paths point into the file, not this draft, so describe them without this pack's titles.
-      const where = first
-        ? describePath(first.path, { ...pack, categories: [] }, FINAL_CLUE_FIELD)
-        : null;
-      const what = first
-        ? `${where}: ${friendlyMessage(first.message)}`
-        : "it isn’t a HAM Quiz pack";
-      const more =
-        result.errors.length > 1
-          ? ` (and ${plural(result.errors.length - 1, "more problem")})`
-          : "";
-      toast(`Couldn’t import ${file.name}. ${what}${more} Nothing was changed.`);
-      return;
-    }
-    if (dirty) {
-      setPendingImport({ pack: result.data, fileName: file.name });
-      return;
-    }
-    applyImport(result.data, file.name);
+  // ------------------------------------------------------ categories and rounds
+
+  /** Asks first if that throws away more than the title of a category. */
+  function askToRemove(what: Category | "round 2") {
+    const isWritten =
+      what === "round 2" ? isSecondBoardWritten(sheet) : !isBlankCategory({ ...what, title: "" });
+    if (isWritten) setRemoving(what);
+    else remove(what);
   }
 
-  function applyImport(imported: QuestionPack, fileName: string) {
-    // Uploads still running belong to the draft being replaced, even where a clue id matches.
-    latestPictureAction.current.clear();
-    setUploading(new Set());
-    // Keep this pack's id so saving updates it instead of creating a twin.
-    setPack({ ...imported, id: pack.id });
-    setErrors([]);
-    toast(`Imported ${fileName}. Review it, then save.`, "info");
+  function remove(what: Category | "round 2") {
+    if (what === "round 2") removeRound();
+    else removeColumn(what);
   }
 
-  function exportFile() {
-    const blob = new Blob([JSON.stringify(packForSave(pack), null, 2)], {
-      type: "application/json",
+  function removeColumn({ id }: Category) {
+    const column = sheet.categories.findIndex((category) => category.id === id);
+    const next = removeCategory(sheet, id);
+    // The category that moved up into its place. In a draft that is too long there may be none.
+    const { clues } = next.categories[column] ?? next.categories[column - 1];
+    const clueId = clues[0].id;
+    flushSync(() => {
+      setSheet(next);
+      setSelectedId(clueId);
+      setRemoving(null);
     });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = exportFileName(pack.title);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    document.getElementById(cellId(clueId))?.focus();
   }
 
-  const cluesPerCategory = pack.categories[0]?.clues.length ?? 0;
-  const uneven = pack.categories.some((c) => c.clues.length !== cluesPerCategory);
-  const defaultRound =
-    pack.scoring.rounds.find((r) => r.id === pack.scoring.defaultRoundId) ?? pack.scoring.rounds[0];
+  function addRound() {
+    const next = addSecondBoard(sheet);
+    const first = next.categories[BOARD_COLUMNS];
+    flushSync(() => {
+      setSheet(next);
+      setSelectedId(first.clues[0].id);
+    });
+    focusEnd(titleId(first.id));
+    // The new board is below the first one. (jsdom can't scroll.)
+    document.getElementById(ROUND_2_ID)?.scrollIntoView?.({ block: "start" });
+  }
+
+  function removeRound() {
+    const next = removeSecondBoard(sheet);
+    flushSync(() => {
+      setSheet(next);
+      if (!findClue(next, selectedId)) setSelectedId(startingClue(next));
+      setRemoving(null);
+    });
+    document.querySelector<HTMLElement>(`#${ROUND_2_ID} button`)?.focus();
+  }
+
+  const needed = new Set(gaps.map(({ categoryId, clueId }) => clueId ?? categoryId ?? "title"));
+  const goingName =
+    removing === null || removing === "round 2" ? "round 2" : categoryName(sheet, removing.id);
+
+  const board = (roundIndex: 0 | 1) => (
+    <PackBoard
+      key={roundIndex}
+      sheet={sheet}
+      roundIndex={roundIndex}
+      selectedId={open.clue.id}
+      needed={needed}
+      onChange={setSheet}
+      onOpen={openClue}
+      onTitle={(id, title) =>
+        setSheet(updateCategory(sheet, id, (category) => ({ ...category, title })))
+      }
+      onTitleDone={({ clues }) =>
+        openClue(
+          (clues.find(({ prompt, answer }) => !prompt.trim() || !answer.trim()) ?? clues[0]).id,
+        )
+      }
+      pictureTarget={pictureTarget}
+    />
+  );
 
   return (
     <div className="ed">
-      {/* Sticky: only what you need while scrolling a long pack. */}
-      <div className="ed-bar">
-        <Link className="btn btn--quiet btn--small" href="/packs" aria-label="Back to my packs">
-          <Icon name="back" /> My packs
-        </Link>
-        <div className="ed-bar__status" role="status">
-          {saving ? (
-            <span className="tag">Saving…</span>
-          ) : uploading.size > 0 ? (
-            <span className="tag">Uploading picture…</span>
-          ) : dirty ? (
-            <span className="tag">Unsaved changes</span>
-          ) : errors.length > 0 ? (
-            <span className="tag tag--bad">Needs fixes</span>
-          ) : isNew && !created ? (
-            <span className="tag">Not saved yet</span>
+      <div className="ed-main">
+        {/* Sticky: only what you need while writing. */}
+        <div className="ed-bar">
+          {isForLobby ? (
+            <button
+              type="button"
+              className={`btn ${canHost && !dirty && gaps.length === 0 ? "btn--primary" : ""}`}
+              aria-label="Back to the lobby"
+              disabled={!canHost}
+              aria-busy={starting || undefined}
+              onClick={host}
+            >
+              <Icon name="back" /> <span className="ed-bar__more">Back to the lobby</span>
+            </button>
           ) : (
-            <span className="tag">
-              <Icon name="check" /> Saved
-            </span>
+            <Link className="btn btn--quiet btn--small" href="/packs" aria-label="Back to my packs">
+              <Icon name="back" /> <span className="ed-bar__more">My packs</span>
+            </Link>
           )}
-        </div>
-        <button
-          type="button"
-          className="btn btn--primary"
-          onClick={save}
-          disabled={!canSave}
-          aria-busy={saving || undefined}
-        >
-          {isNew ? "Save pack" : "Save changes"}
-        </button>
-      </div>
-
-      <div className="ed-head">
-        <h1 className="ed-title">{isNew ? "New pack" : pack.title.trim() || "Untitled pack"}</h1>
-        <div className="row ed-file">
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json"
-            className="sr-only"
-            tabIndex={-1}
-            onChange={importFile}
-            aria-hidden="true"
-            disabled={editsLocked || importing}
-          />
+          <div className="ed-bar__status" role="status">
+            {saving ? (
+              <span className="tag">Saving…</span>
+            ) : isUploading ? (
+              <span className="tag">Uploading picture…</span>
+            ) : dirty ? (
+              <span className="tag">
+                Unsaved <span className="ed-bar__more">changes</span>
+              </span>
+            ) : storedId !== null ? (
+              <span className="tag">
+                <Icon name="check" /> Saved
+              </span>
+            ) : null}
+          </div>
+          {gaps.length > 0 ? (
+            <button
+              type="button"
+              className="btn num"
+              aria-label={`${gaps.length} to go, show the next one`}
+              onClick={showNextGap}
+            >
+              {gaps.length} to go
+            </button>
+          ) : isForLobby ? null : (
+            <button
+              type="button"
+              className={`btn ${canHost && !dirty ? "btn--primary" : ""}`}
+              aria-label="Host a game"
+              disabled={!canHost}
+              aria-busy={starting || undefined}
+              onClick={host}
+            >
+              <span>
+                Host<span className="ed-bar__most"> a game</span>
+              </span>
+            </button>
+          )}
           <button
             type="button"
-            className="btn btn--small"
-            onClick={() => fileInput.current?.click()}
-            disabled={editsLocked || importing}
+            className={`btn ${canSave ? "btn--primary" : ""}`}
+            disabled={!canSave && !conflictMessage}
+            aria-busy={saving || undefined}
+            onClick={save}
           >
-            Import JSON
-          </button>
-          <button type="button" className="btn btn--small" onClick={exportFile}>
-            Export JSON
+            Save
           </button>
         </div>
-      </div>
 
-      <PackIndex pack={pack} errors={errors} />
-
-      {conflictMessage ? (
-        <div className="banner ed-conflict" role="alert">
-          <p>
-            <strong>{conflictMessage}</strong> Your edits are still on this page. Export them so you
-            don’t lose them.
-          </p>
-          <button type="button" className="btn btn--small" onClick={exportFile}>
-            Export JSON
-          </button>
-          {draftConflict ? (
-            <button
-              type="button"
-              className="btn btn--small"
-              onClick={() => setDiscardingDraft(true)}
-            >
-              Discard draft
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {errors.length > 0 ? (
-        <section
-          className="banner banner--bad ed-errors"
-          aria-labelledby="ed-errors-title"
-          tabIndex={-1}
-        >
-          <h2 id="ed-errors-title">{plural(errors.length, "problem")} to fix</h2>
-          <ul>
-            {errors.slice(0, 12).map((e, i) => (
-              <li key={`${e.path}-${i}`}>
-                <a
-                  href={`#${fieldId(e.path)}`}
-                  onClick={(event) => {
-                    const target = document.getElementById(fieldId(e.path));
-                    if (target) {
-                      event.preventDefault();
-                      target.focus();
-                      target.scrollIntoView({ block: "center" });
-                    }
-                  }}
-                >
-                  {describePath(e.path, pack, FINAL_CLUE_FIELD)}
-                </a>
-                : {friendlyMessage(e.message)}
-              </li>
-            ))}
-            {errors.length > 12 ? <li>…and {errors.length - 12} more.</li> : null}
-          </ul>
-        </section>
-      ) : null}
-
-      <fieldset className="ed-fields" disabled={editsLocked}>
-        <section className="panel ed-section" aria-labelledby="ed-details">
-          <h2 id="ed-details" className="panel__title">
-            Details
-          </h2>
-          <div className="ed-grid">
-            <TextField
-              label="Title"
-              path="title"
-              value={pack.title}
-              error={err("title")}
-              onChange={(title) => setPack({ ...pack, title })}
-              placeholder="Friday Night Brain Melt"
-            />
-            <TextField
-              label="Description (optional)"
-              path="description"
-              value={pack.description ?? ""}
-              error={err("description")}
-              onChange={(description) => setPack({ ...pack, description })}
-              placeholder="What’s this pack about?"
-            />
-          </div>
-        </section>
-
-        <section className="panel ed-section" aria-labelledby="ed-scoring">
-          <div className="panel__title">
-            <h2 id="ed-scoring">Scoring</h2>
-            <button
-              type="button"
-              className="btn btn--small"
-              onClick={() =>
-                setPack({
-                  ...pack,
-                  scoring: {
-                    ...pack.scoring,
-                    rounds: [
-                      ...pack.scoring.rounds,
-                      blankRound(`Round ${pack.scoring.rounds.length + 1}`, 2),
-                    ],
-                  },
-                })
-              }
-            >
-              Add scoring round
-            </button>
-          </div>
-          <p className="muted ed-help">
-            Points per difficulty tier. The default round scores round 1; round 2 uses the next one
-            (or doubles the default).
-          </p>
-          <div className="ed-table-wrap">
-            <table className="ed-table">
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Default</th>
-                  {TIERS.map((t) => (
-                    <th key={t} scope="col">
-                      Tier {t}
-                    </th>
-                  ))}
-                  <th scope="col">
-                    <span className="sr-only">Remove</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {pack.scoring.rounds.map((round, r) => (
-                  <tr key={round.id}>
-                    <td>
-                      <input
-                        id={fieldId(`scoring.rounds[${r}].title`)}
-                        className="input"
-                        aria-label={`Scoring round ${r + 1} name`}
-                        value={round.title}
-                        aria-invalid={err(`scoring.rounds[${r}].title`) ? true : undefined}
-                        onChange={(e) =>
-                          setPack({
-                            ...pack,
-                            scoring: {
-                              ...pack.scoring,
-                              rounds: replaceAt(pack.scoring.rounds, r, {
-                                ...round,
-                                title: e.target.value,
-                              }),
-                            },
-                          })
-                        }
-                      />
-                    </td>
-                    <td className="ed-center">
-                      <label>
-                        <input
-                          type="radio"
-                          name="default-round"
-                          aria-label={`Use ${round.title || `round ${r + 1}`} as the default`}
-                          checked={pack.scoring.defaultRoundId === round.id}
-                          onChange={() =>
-                            setPack({
-                              ...pack,
-                              scoring: { ...pack.scoring, defaultRoundId: round.id },
-                            })
-                          }
-                        />
-                      </label>
-                    </td>
-                    {TIERS.map((t) => {
-                      const path = `scoring.rounds[${r}].pointsByTier.${t}`;
-                      return (
-                        <td key={t}>
-                          <input
-                            id={fieldId(path)}
-                            className="input num ed-points"
-                            inputMode="numeric"
-                            aria-label={`${round.title || `Round ${r + 1}`}, tier ${t} points`}
-                            aria-invalid={err(path) ? true : undefined}
-                            value={String(round.pointsByTier[t] ?? "")}
-                            onChange={(e) => {
-                              const n = Number(e.target.value.replace(/[^0-9]/g, ""));
-                              setPack({
-                                ...pack,
-                                scoring: {
-                                  ...pack.scoring,
-                                  rounds: replaceAt(pack.scoring.rounds, r, {
-                                    ...round,
-                                    pointsByTier: { ...round.pointsByTier, [t]: n },
-                                  }),
-                                },
-                              });
-                            }}
-                          />
-                        </td>
-                      );
-                    })}
-                    <td>
-                      <button
-                        type="button"
-                        className="btn btn--small btn--quiet"
-                        disabled={pack.scoring.rounds.length <= 1}
-                        aria-label={`Remove scoring round ${round.title || r + 1}`}
-                        onClick={() => {
-                          const rounds = removeAt(pack.scoring.rounds, r);
-                          const defaultRoundId =
-                            pack.scoring.defaultRoundId === round.id
-                              ? rounds[0].id
-                              : pack.scoring.defaultRoundId;
-                          setPack({
-                            ...pack,
-                            scoring: { ...pack.scoring, rounds, defaultRoundId },
-                          });
-                        }}
-                      >
-                        Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className="ed-cats" aria-labelledby="ed-categories">
-          <div className="panel__title">
-            <h2 id="ed-categories">Categories ({pack.categories.length})</h2>
-            <span className="muted">
-              {pack.categories.length} × {cluesPerCategory} board
-            </span>
-          </div>
-          <p className="muted ed-help">
-            A game uses up to 6 categories per round. Give every category the same number of clues
-            {uneven ? <strong className="ed-warn"> (they differ right now)</strong> : null}. Each
-            category also needs a final-round clue.
-          </p>
-
-          {pack.categories.map((category, c) => {
-            const name = category.title.trim() || `Category ${c + 1}`;
-            const final = finalClueOf(category);
-            return (
-              <article
-                key={category.id}
-                className="panel ed-cat"
-                aria-labelledby={`cat-${category.id}`}
-              >
-                <header className="ed-cat__head">
-                  <h3 id={`cat-${category.id}`} className="ed-cat__num">
-                    <span className="sr-only">{name}, </span>Category {c + 1}
-                  </h3>
-                  <div className="ed-cat__title">
-                    <TextField
-                      label="Category title"
-                      path={`categories[${c}].title`}
-                      value={category.title}
-                      error={err(`categories[${c}].title`)}
-                      onChange={(title) =>
-                        setPack(updateCategory(pack, c, (cat) => ({ ...cat, title })))
-                      }
-                      placeholder="Internet Lore"
-                    />
-                  </div>
-                  <div className="row ed-cat__tools">
-                    <button
-                      type="button"
-                      className="btn btn--small ed-tool"
-                      disabled={c === 0}
-                      aria-label={`Move ${name} up`}
-                      onClick={() =>
-                        setPack({ ...pack, categories: move(pack.categories, c, c - 1) })
-                      }
-                    >
-                      <Icon name="up" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn--small ed-tool"
-                      disabled={c === pack.categories.length - 1}
-                      aria-label={`Move ${name} down`}
-                      onClick={() =>
-                        setPack({ ...pack, categories: move(pack.categories, c, c + 1) })
-                      }
-                    >
-                      <Icon name="down" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn--small"
-                      disabled={pack.categories.length <= 1}
-                      aria-label={`Remove ${name}`}
-                      onClick={() => setRemovingCategory(c)}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                </header>
-
-                {err(`categories[${c}].clues`) ? (
-                  <p id={fieldId(`categories[${c}].clues`)} className="field__error" tabIndex={-1}>
-                    {err(`categories[${c}].clues`)}
-                  </p>
-                ) : null}
-
-                <ol className="ed-clues">
-                  {category.clues.map((clue, k) => {
-                    const base = `categories[${c}].clues[${k}]`;
-                    const value = defaultRound?.pointsByTier[clue.tier];
-                    return (
-                      <li key={clue.id} className="ed-clue" {...pictureTarget(clue.id)}>
-                        <div className="field ed-clue__tier">
-                          <label className="field__label" htmlFor={fieldId(`${base}.tier`)}>
-                            Tier
-                          </label>
-                          <select
-                            id={fieldId(`${base}.tier`)}
-                            className="input"
-                            value={clue.tier}
-                            aria-invalid={err(`${base}.tier`) ? true : undefined}
-                            onChange={(e) =>
-                              setPack(
-                                updateClue(pack, c, k, {
-                                  tier: Number(e.target.value) as DifficultyTier,
-                                }),
-                              )
-                            }
-                          >
-                            {TIERS.map((t) => (
-                              <option key={t} value={t}>
-                                {t}
-                              </option>
-                            ))}
-                          </select>
-                          <span className="field__hint num">
-                            {value ? `${formatScore(value)} pts` : ""}
-                          </span>
-                        </div>
-                        <TextField
-                          multiline
-                          label={`Clue ${k + 1}`}
-                          path={`${base}.prompt`}
-                          value={clue.prompt}
-                          error={err(`${base}.prompt`)}
-                          onChange={(prompt) => setPack(updateClue(pack, c, k, { prompt }))}
-                          placeholder="The clue the host reads out"
-                        />
-                        <TextField
-                          label="Answer"
-                          path={`${base}.answer`}
-                          value={clue.answer}
-                          error={err(`${base}.answer`)}
-                          onChange={(answer) => setPack(updateClue(pack, c, k, { answer }))}
-                          placeholder="What is…?"
-                        />
-                        <div
-                          className="ed-clue__tools"
-                          role="group"
-                          aria-label={`Clue ${k + 1} tools`}
-                        >
-                          <button
-                            type="button"
-                            className="btn btn--small ed-tool"
-                            disabled={k === 0}
-                            aria-label={`Move clue ${k + 1} up`}
-                            onClick={() =>
-                              setPack(
-                                updateCategory(pack, c, (cat) => ({
-                                  ...cat,
-                                  clues: move(cat.clues, k, k - 1),
-                                })),
-                              )
-                            }
-                          >
-                            <Icon name="up" />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn--small ed-tool"
-                            disabled={k === category.clues.length - 1}
-                            aria-label={`Move clue ${k + 1} down`}
-                            onClick={() =>
-                              setPack(
-                                updateCategory(pack, c, (cat) => ({
-                                  ...cat,
-                                  clues: move(cat.clues, k, k + 1),
-                                })),
-                              )
-                            }
-                          >
-                            <Icon name="down" />
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn--small ed-tool"
-                            disabled={category.clues.length <= 1}
-                            aria-label={`Remove clue ${k + 1}`}
-                            onClick={() =>
-                              setPack(
-                                updateCategory(pack, c, (cat) => ({
-                                  ...cat,
-                                  clues: removeAt(cat.clues, k),
-                                })),
-                              )
-                            }
-                          >
-                            <Icon name="cross" />
-                          </button>
-                        </div>
-                        <PictureField
-                          cluePath={base}
-                          clueName={`clue ${k + 1}`}
-                          picture={clue.picture}
-                          uploading={uploading.has(clue.id)}
-                          error={err(`${base}.picture`)}
-                          onFile={(file) => void attachPicture(clue.id, file)}
-                          onRemove={() => removePicture(clue.id)}
-                          description={
-                            clue.picture ? (
-                              <TextField
-                                label="Picture description"
-                                path={`${base}.picture.alt`}
-                                value={clue.picture.alt}
-                                error={err(`${base}.picture.alt`)}
-                                onChange={(alt) =>
-                                  setPack(
-                                    withPicture(pack, clue.id, (old) => old && { ...old, alt }),
-                                  )
-                                }
-                                placeholder="What’s in it, without giving away the answer"
-                              />
-                            ) : null
-                          }
-                        />
-                      </li>
-                    );
-                  })}
-                </ol>
+        {conflictMessage || problems.length > 0 ? (
+          <div id={TROUBLE_ID} className="ed-trouble" tabIndex={-1}>
+            {conflictMessage ? (
+              <div className="banner ed-conflict" role="alert">
+                <p>
+                  <strong>{conflictMessage}</strong> Your edits are still here.
+                </p>
                 <button
                   type="button"
-                  className="btn btn--small ed-add"
-                  onClick={() =>
-                    setPack(
-                      updateCategory(pack, c, (cat) => ({
-                        ...cat,
-                        clues: [...cat.clues, blankClue(TIERS[Math.min(cat.clues.length, 4)])],
-                      })),
-                    )
-                  }
+                  className="btn btn--small"
+                  disabled={!isReady}
+                  onClick={() => void saveAsNew()}
                 >
-                  <Icon name="plus" /> Add clue
+                  Save as a new pack
                 </button>
+                {draftConflict ? (
+                  <button
+                    type="button"
+                    className="btn btn--small"
+                    disabled={saving}
+                    onClick={() => setDiscardingDraft(true)}
+                  >
+                    Discard draft
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            {problems.length > 0 ? (
+              <section className="banner banner--bad ed-problems" role="alert">
+                <h2>{plural(problems.length, "problem")} to fix</h2>
+                <ul>
+                  {problems.slice(0, 12).map(({ spot, message }, i) => (
+                    <li key={i}>
+                      <button type="button" onClick={() => show(spot)}>
+                        {describeSpot(spot, sheet)}
+                      </button>
+                      : {message}
+                    </li>
+                  ))}
+                  {problems.length > 12 ? <li>…and {problems.length - 12} more.</li> : null}
+                </ul>
+              </section>
+            ) : null}
+          </div>
+        ) : null}
 
-                <div className="ed-final" {...pictureTarget(final.id)}>
-                  <h4>Final-round clue</h4>
-                  <div className="ed-grid">
-                    <TextField
-                      multiline
-                      label="Final clue"
-                      path={`${finalCluePath(c)}.prompt`}
-                      value={final.prompt}
-                      error={err(`${finalCluePath(c)}.prompt`)}
-                      onChange={(prompt) => setPack(updateFinal(pack, c, { prompt }))}
-                      placeholder="Used if this category’s final clue is picked"
-                    />
-                    <TextField
-                      label="Final answer"
-                      path={`${finalCluePath(c)}.answer`}
-                      value={final.answer}
-                      error={err(`${finalCluePath(c)}.answer`)}
-                      onChange={(answer) => setPack(updateFinal(pack, c, { answer }))}
-                      placeholder="What is…?"
-                    />
-                    <PictureField
-                      cluePath={finalCluePath(c)}
-                      clueName="the final clue"
-                      picture={final.picture}
-                      uploading={uploading.has(final.id)}
-                      error={err(`${finalCluePath(c)}.picture`)}
-                      onFile={(file) => void attachPicture(final.id, file)}
-                      onRemove={() => removePicture(final.id)}
-                      description={
-                        final.picture ? (
-                          <TextField
-                            label="Picture description"
-                            path={`${finalCluePath(c)}.picture.alt`}
-                            value={final.picture.alt}
-                            error={err(`${finalCluePath(c)}.picture.alt`)}
-                            onChange={(alt) =>
-                              setPack(withPicture(pack, final.id, (old) => old && { ...old, alt }))
-                            }
-                            placeholder="What’s in it, without giving away the answer"
-                          />
-                        ) : null
-                      }
-                    />
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+        <div className="ed-pack" inert={starting}>
+          <div className="ed-head">
+            <h1 className="sr-only">{storedId === null ? "New pack" : "Edit pack"}</h1>
+            <GrowingField
+              oneLine
+              id={PACK_TITLE_ID}
+              className="ed-inline ed-title"
+              data-needed={needed.has("title") || undefined}
+              aria-label="Pack title"
+              placeholder="Pack title"
+              maxLength={120}
+              value={sheet.title}
+              onValue={(title) => setSheet({ ...sheet, title })}
+              onDone={() => openCategory(sheet.categories[0])}
+            />
+            <GrowingField
+              oneLine
+              className="ed-inline ed-description"
+              aria-label="Description"
+              placeholder="Description (optional)"
+              maxLength={1000}
+              value={sheet.description ?? ""}
+              onValue={(description) => setSheet({ ...sheet, description })}
+              onDone={() => openCategory(sheet.categories[0])}
+            />
+          </div>
 
-          <button
-            type="button"
-            className="btn btn--big ed-add-cat"
-            onClick={() =>
-              setPack({
-                ...pack,
-                categories: [...pack.categories, blankCategory(cluesPerCategory || 5)],
-              })
-            }
-          >
-            <Icon name="plus" /> Add category
-          </button>
-        </section>
-      </fieldset>
-
-      <div className="ed-foot">
-        <button
-          type="button"
-          className="btn btn--primary btn--big"
-          onClick={save}
-          disabled={!canSave}
-          aria-busy={saving || undefined}
-        >
-          {isNew ? "Save pack" : "Save changes"}
-        </button>
+          {board(0)}
+          {hasRound2 || started > 0 ? (
+            <div id={ROUND_2_ID} className="row ed-round-2" style={phoneOrder(BOARD_COLUMNS - 0.4)}>
+              {hasRound2 ? (
+                <>
+                  {missing > 0 ? (
+                    <span>Round 2 needs {plural(missing, "more category", "more categories")}</span>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn btn--small btn--quiet"
+                    onClick={() => askToRemove("round 2")}
+                  >
+                    Remove round 2
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="btn" disabled={missing > 0} onClick={addRound}>
+                    <Icon name="plus" /> Add round 2
+                  </button>
+                  {missing > 0 ? (
+                    <span>{plural(missing, "more category", "more categories")} first</span>
+                  ) : null}
+                </>
+              )}
+            </div>
+          ) : null}
+          {hasRound2 ? board(1) : null}
+        </div>
       </div>
+
+      <CluePanel
+        sheet={sheet}
+        open={open}
+        problem={problems.find(({ spot }) => spot.clueId === open.clue.id)?.message}
+        uploading={uploading.has(open.clue.id)}
+        locked={starting}
+        onText={({ alt, ...text }) =>
+          setSheet(
+            updateClue(sheet, open.clue.id, ({ picture }) =>
+              alt !== undefined && picture ? { picture: { ...picture, alt } } : text,
+            ),
+          )
+        }
+        onMoveClue={(to) => setSheet(swapClues(sheet, open.category.id, open.row, to))}
+        onNext={nextId ? showNextClue : null}
+        onEscape={() => openClue(open.clue.id, "cell")}
+        onPicture={(file) => void attachPicture(open.clue.id, file)}
+        onRemovePicture={() => removePicture(open.clue.id)}
+        onMoveCategory={(to) => setSheet(moveCategory(sheet, open.column, to))}
+        onRemoveCategory={() => askToRemove(open.category)}
+        pictureTarget={pictureTarget(open.clue.id)}
+      />
 
       <ConfirmDialog
         open={discardingDraft}
         title="Discard your unsaved draft?"
-        description="This will remove your edits and reopen the saved pack."
+        description="The saved pack opens instead."
         confirmLabel="Discard draft"
         cancelLabel="Keep editing"
         onCancel={() => setDiscardingDraft(false)}
         onConfirm={() => {
-          latestPictureAction.current.clear();
-          setUploading(new Set());
-          setPack(initial);
-          setErrors([]);
+          replaceWith(initial);
+          setSaved(atStart.saved);
           setDraftConflict(null);
           setDiscardingDraft(false);
         }}
       />
       <ConfirmDialog
-        open={removingCategory !== null}
-        title={`Remove ${removingCategory !== null ? pack.categories[removingCategory]?.title.trim() || `category ${removingCategory + 1}` : "category"}?`}
-        description="Its clues and final clue go too. You can still leave without saving to undo."
-        confirmLabel="Remove category"
+        open={removing !== null}
+        title={`Remove ${goingName}?`}
+        description={
+          removing === "round 2" ? "Its categories and clues go too." : "Its clues go too."
+        }
+        confirmLabel={removing === "round 2" ? "Remove round 2" : "Remove category"}
         cancelLabel="Keep it"
-        onCancel={() => setRemovingCategory(null)}
+        onCancel={() => setRemoving(null)}
         onConfirm={() => {
-          if (removingCategory !== null)
-            setPack({ ...pack, categories: removeAt(pack.categories, removingCategory) });
-          setRemovingCategory(null);
+          if (removing) remove(removing);
         }}
       />
-      <ConfirmDialog
-        open={guard.pendingHref !== null}
-        title="Leave without saving?"
-        description="Your changes to this pack will be lost."
-        confirmLabel="Leave"
-        cancelLabel="Stay and save"
-        onCancel={guard.cancel}
-        onConfirm={() => {
-          const href = guard.pendingHref;
-          guard.cancel();
-          if (draftKey) clearStoredDraft(draftKey);
-          if (href) onNavigate(href);
-        }}
-      />
-      <ConfirmDialog
-        open={pendingImport !== null}
-        title="Replace your unsaved changes?"
-        description={`Importing ${pendingImport?.fileName ?? "this file"} replaces everything in this editor.`}
-        confirmLabel="Import and replace"
-        cancelLabel="Keep editing"
-        onCancel={() => setPendingImport(null)}
-        onConfirm={() => {
-          if (pendingImport) applyImport(pendingImport.pack, pendingImport.fileName);
-          setPendingImport(null);
-        }}
+      <Dialog
+        open={guard.pendingHref !== null && !saving}
+        onClose={guard.cancel}
+        title="Save before you leave?"
+        footer={
+          <>
+            {/* The browser puts the focus on the first button, so that is one that loses nothing.
+                Not `autoFocus`: this one can also come in later, when a picture is uploaded. */}
+            {canSave ? (
+              <button type="button" className="btn btn--primary" onClick={save}>
+                Save and leave
+              </button>
+            ) : null}
+            <button type="button" className="btn" onClick={guard.cancel}>
+              Stay
+            </button>
+            <button
+              type="button"
+              className="btn btn--bad"
+              onClick={() => {
+                const href = guard.pendingHref;
+                guard.cancel();
+                // The next page can take a moment. An upload that ends before it would be a new draft.
+                dropUploads();
+                if (draftKey) clearStoredDraft(draftKey);
+                if (href) onNavigate(href);
+              }}
+            >
+              Leave without saving
+            </button>
+          </>
+        }
       />
       {/* No way to dismiss it: Escape or a stray click shouldn't decide the fate of someone's work. */}
       <Dialog
@@ -943,7 +771,7 @@ export function PackEditor({
               autoFocus
               onClick={() => {
                 if (!storedDraft) return;
-                setPack(storedDraft.pack);
+                replaceWith(storedDraft.pack);
                 if (savedUpdatedAt !== null && storedDraft.baseUpdatedAt !== savedUpdatedAt) {
                   setDraftConflict({ baseUpdatedAt: storedDraft.baseUpdatedAt });
                 }
@@ -969,120 +797,48 @@ export function PackEditor({
   );
 }
 
-/** Jumps to a part of a long pack, and shows which ones have problems. Hidden where it doesn't fit. */
-function PackIndex({ pack, errors }: { pack: QuestionPack; errors: ValidationError[] }) {
-  return (
-    <nav className="ed-index" aria-label="Parts of this pack">
-      <a href="#ed-details">Details</a>
-      <a href="#ed-scoring">Scoring</a>
-      <ol>
-        {pack.categories.map((category, c) => {
-          const count = errors.filter((e) => e.path.startsWith(`categories[${c}]`)).length;
-          return (
-            <li key={category.id}>
-              <a href={`#cat-${category.id}`}>
-                <span className="ed-index__name">
-                  {category.title.trim() || `Category ${c + 1}`}
-                </span>
-                {count > 0 ? (
-                  <span className="tag tag--bad">
-                    {count}
-                    <span className="sr-only"> to fix</span>
-                  </span>
-                ) : null}
-              </a>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
-
-function TextField({
-  label,
-  path,
-  value,
-  error,
-  onChange,
-  placeholder,
-  multiline = false,
-}: {
-  label: string;
-  path: string;
-  value: string;
-  error?: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  multiline?: boolean;
-}) {
-  const id = fieldId(path);
-  const errorId = `${id}-error`;
-  const common = {
-    id,
-    className: "input",
-    value,
-    placeholder,
-    "aria-invalid": error ? true : undefined,
-    "aria-describedby": error ? errorId : undefined,
+/** What the server has, or null while that isn't certain. And what this tab kept that is different. */
+function compareWithDraft(sheet: QuestionPack, updatedAt: string | null, draftKey?: string) {
+  const content = contentOf(sheet);
+  const draft = draftKey ? readStoredDraft(draftKey) : null;
+  const isCertain = !draftKey || updatedAt === null || !isSaveMissing(draftKey, updatedAt);
+  return {
+    saved: isCertain ? content : null,
+    storedDraft: draft && contentOf(openPack(draft.pack)) !== content ? draft : null,
   };
-  return (
-    <div className="field">
-      <label className="field__label" htmlFor={id}>
-        {label}
-      </label>
-      {multiline ? (
-        <textarea {...common} rows={2} onChange={(e) => onChange(e.target.value)} />
-      ) : (
-        <input {...common} onChange={(e) => onChange(e.target.value)} />
-      )}
-      {error ? (
-        <span id={errorId} className="field__error">
-          {error}
-        </span>
-      ) : null}
-    </div>
-  );
 }
 
-/** Warn before leaving with unsaved changes: tab close/reload and in-app links. */
-function useUnsavedGuard(active: boolean) {
-  const [pendingHref, setPendingHref] = useState<string | null>(null);
+/** An unfinished pack opens where its author stopped. */
+function startingClue(sheet: QuestionPack): string {
+  const gap = gapsIn(sheet).find(({ categoryId }) => categoryId);
+  const category = sheet.categories.find(({ id }) => id === gap?.categoryId) ?? sheet.categories[0];
+  return gap?.clueId ?? category.clues[0].id;
+}
 
-  useEffect(() => {
-    if (!active) return;
-    function onBeforeUnload(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    function onClick(event: MouseEvent) {
-      if (
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey
-      )
-        return;
-      const anchor = (event.target as Element | null)?.closest?.(
-        "a[href]",
-      ) as HTMLAnchorElement | null;
-      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
-      const url = new URL(anchor.href, window.location.href);
-      if (url.origin !== window.location.origin) return;
-      if (url.pathname === window.location.pathname) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setPendingHref(url.pathname + url.search + url.hash);
-    }
-    window.addEventListener("beforeunload", onBeforeUnload);
-    document.addEventListener("click", onClick, true);
-    return () => {
-      window.removeEventListener("beforeunload", onBeforeUnload);
-      document.removeEventListener("click", onClick, true);
-    };
-  }, [active]);
+const isTouchScreen = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
-  return { pendingHref, cancel: () => setPendingHref(null) };
+/** Wherever on the board somebody is, they see what is in the way. (jsdom can't scroll.) */
+function showTrouble() {
+  const trouble = document.getElementById(TROUBLE_ID);
+  trouble?.focus({ preventScroll: true });
+  trouble?.scrollIntoView?.({ block: "start" });
+}
+
+/** The text field that has the cursor. */
+const currentField = () => document.activeElement?.closest("input, textarea") ?? null;
+
+/** Puts the cursor behind what is already written. */
+function focusEnd(id: string) {
+  const field = document.getElementById(id);
+  if (!(field instanceof HTMLTextAreaElement)) return;
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+}
+
+function locate(errors: readonly ValidationError[], sheet: QuestionPack): Problem[] {
+  const saved = packForSave(sheet);
+  return errors.map(({ path, message }) => ({
+    spot: spotAt(path, saved, sheet),
+    message: friendlyMessage(message),
+  }));
 }

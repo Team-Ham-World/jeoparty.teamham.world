@@ -1,23 +1,26 @@
 /**
- * Host tools and recovery on the starter pack: removing a lobby player,
- * rotating the TV link, pause/resume, a phone refresh mid-clue, a phone going
- * offline, the host's tab closing (auto-pause), score correction, a second
- * round, ending the game and signing out.
+ * Host tools and recovery on the starter pack: the big screen in a window of
+ * the host's own browser, removing a lobby player, replacing the big screen
+ * link in either of the host's tabs, pause/resume, a phone refresh mid-clue, a
+ * phone going offline, the host's tab closing (auto-pause), score correction,
+ * closing the buzzers early, a second round, ending the game and signing out.
  */
 import { expect, test } from "@playwright/test";
 import {
   LAPTOP,
   SMALL_PHONE,
+  backToBoard,
   boardCells,
   createGame,
   device,
   displayLink,
   joinAsPlayer,
+  judgeCorrect,
   openDisplay,
+  openSettings,
   phoneScore,
   pickClue,
   revealAndReturn,
-  saveSettings,
   setTimers,
   yourTurn,
 } from "./helpers";
@@ -34,8 +37,19 @@ test("lobby tools, pause, reconnects, host leaving, score correction, round 2 an
   const H = host.page;
 
   const code = await createGame(H, host.name, "HAM Starter Pack");
+
+  // --- The big screen: in a window here, and with the same link on a TV ----
+  const [here] = await Promise.all([
+    host.context.waitForEvent("page"),
+    H.getByRole("button", { name: "Open on this device" }).click(),
+  ]);
+  await expect(here.locator(".tv-head")).toBeVisible();
   const firstLink = await displayLink(H);
   await openDisplay(tv.page, firstLink);
+  await expect(H.getByText("2 connected", { exact: true })).toBeVisible();
+  await here.close();
+  await expect(H.getByText("Connected", { exact: true })).toBeVisible();
+
   for (const player of [alice, bea, carlo, dani]) await joinAsPlayer(player, code);
 
   // --- Remove a lobby player ----------------------------------------------
@@ -46,32 +60,43 @@ test("lobby tools, pause, reconnects, host leaving, score correction, round 2 an
   ).toBeVisible();
   await expect(H.locator(".host-roster li")).toHaveCount(3);
   await expect(tv.page.locator(".tv-seats")).not.toContainText("r-dani");
+  // Not for good: the way back in is right there.
+  await dani.page.getByRole("button", { name: "Join again" }).click();
+  await expect(dani.page.getByRole("button", { name: "Join game" })).toBeVisible();
 
-  // --- Rotate the TV link: the old screen is revoked, the old key is dead --
+  // --- A new link: the old screen is revoked, the old key is dead ----------
+  await H.getByRole("button", { name: "Replace link" }).click();
   await H.getByRole("button", { name: "Make a new link" }).click();
   await expect(
     tv.page.getByRole("heading", { name: "This screen was disconnected" }),
   ).toBeVisible();
-  const newLink = await displayLink(H);
-  expect(newLink).not.toBe(firstLink);
+  await expect(H.getByText("Connected", { exact: true })).toHaveCount(0);
+  expect(await displayLink(H)).not.toBe(firstLink);
+
+  // --- The host's other tab makes the next one: this one drops its own ------
+  const otherTab = await host.context.newPage();
+  await otherTab.goto(`/host/${code}`);
+  await expect(otherTab.getByRole("heading", { name: "Set up the game" })).toBeVisible();
+  const newLink = await displayLink(otherTab);
+  await expect(H.getByRole("textbox", { name: "Big screen link" })).toHaveCount(0);
+  await otherTab.close();
   const tv2 = await device(browser, "tv2", LAPTOP);
   await openDisplay(tv2.page, newLink);
   await expect(tv2.page.getByLabel("3 players in")).toBeVisible();
   const stale = await device(browser, "old-tv", LAPTOP);
   await stale.page.goto(firstLink);
   await expect(
-    stale.page.getByRole("heading", { name: "Ask the host for a new display link" }),
+    stale.page.getByRole("heading", { name: "Ask the host for a new link" }),
   ).toBeVisible();
   expect(new URL(stale.page.url()).hash).toBe(""); // The key never stays in the address bar.
 
   // --- Two short rounds: one category each, no wager clues -----------------
-  await saveSettings(H, async (page) => {
-    await page.getByRole("button", { name: "2 rounds" }).click();
-    await page.getByLabel("Categories per round").selectOption("1");
-    await page.getByLabel("Wager clues, round 1").selectOption("0");
-    await page.getByLabel("Wager clues, round 2").selectOption("0");
-    await setTimers(page, { buzz: 60, answer: 60 });
-  });
+  await openSettings(H);
+  await H.getByRole("group", { name: "Rounds" }).getByRole("button", { name: "2" }).click();
+  await H.getByLabel("Categories per round").selectOption("1");
+  await H.getByLabel("Wager clues, round 1").selectOption("0");
+  await H.getByLabel("Wager clues, round 2").selectOption("0");
+  await setTimers(H, { buzz: 60, answer: 60 });
   await H.getByRole("button", { name: "Start game" }).click();
   await H.getByRole("button", { name: "Show the board" }).click();
   await pickClue(H, "standard");
@@ -92,11 +117,11 @@ test("lobby tools, pause, reconnects, host leaving, score correction, round 2 an
   await expect(bea.page.locator(".pl-me .name")).toHaveText("r-bea");
   await bea.page.getByRole("button", { name: "Buzz!" }).click();
   await expect(yourTurn(bea.page)).toBeVisible();
-  await H.getByRole("button", { name: /^Correct/ }).click();
+  await judgeCorrect(H);
   await expect(phoneScore(bea.page)).toHaveText("100");
   await bea.page.reload();
   await expect(phoneScore(bea.page)).toHaveText("100");
-  await revealAndReturn(H);
+  await backToBoard(H);
 
   // --- A phone goes offline: stale banner, buzzing off, then recovery -----
   await pickClue(H, "standard");
@@ -140,8 +165,19 @@ test("lobby tools, pause, reconnects, host leaving, score correction, round 2 an
   await expect(H2.locator(".host-log")).toContainText("Adjusted: Accepted a misspelling");
   await expect(phoneScore(alice.page)).toHaveText("50");
 
+  // --- The buzzers close early, and the answer stays with the host ---------
+  const answer = await H2.locator(".host-answer p").innerText();
+  await H2.getByRole("button", { name: /^Reopen buzzers/ }).click();
+  await expect(alice.page.getByRole("button", { name: "Buzz!" })).toBeEnabled();
+  await H2.keyboard.press("e");
+  await expect(H2.getByText("No more attempts on this clue.")).toBeVisible();
+  await expect(alice.page.getByRole("button", { name: "Buzz!" })).toHaveCount(0);
+  await expect(tv2.page.getByText(answer)).toHaveCount(0);
+
   // --- Finish round 1, then round 2 ---------------------------------------
-  await revealAndReturn(H2);
+  await H2.getByRole("button", { name: /^Reveal answer/ }).click();
+  await expect(tv2.page.getByText(answer)).toBeVisible();
+  await backToBoard(H2);
   const playOutRound = async () => {
     // Wait for the playable board. The round intro shows a read-only preview with
     // the same values but no buttons, which would end this loop immediately.

@@ -2,24 +2,23 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HostView } from "@/features/engine/contract";
-import type { ClientCommand, PackSummary } from "@/features/network/protocol";
+import type { ClientCommand } from "@/features/network/protocol";
 import { FIXTURE_NOW, PACKS, PINGS_MIXED, hostFixture } from "@/features/preview/fixtures";
 import { mockConnection } from "@/features/preview/mock-connection";
 import { HostScreen } from "./host-screen";
 
-function renderView(
-  view: HostView,
-  pings: Record<string, number | null> = {},
-  packs: PackSummary[] = PACKS,
-) {
+function renderView(view: HostView, pings: Record<string, number | null> = {}) {
   const onSend = vi.fn<(cmd: ClientCommand) => void>();
   render(
     <HostScreen
       code="BCDFG"
       connection={mockConnection(view, { onSend, pings })}
-      packs={packs}
+      packs={PACKS}
       joinUrl="https://quiz.example/r/BCDFG"
-      onCreateDisplayLink={async () => "https://quiz.example/display/BCDFG#key=k"}
+      onCreateDisplayLink={async () => ({
+        url: "https://quiz.example/display/BCDFG#key=k",
+        linkNumber: 1,
+      })}
     />,
   );
   return onSend;
@@ -33,282 +32,6 @@ async function press(key: string) {
   });
 }
 
-describe("host lobby settings", () => {
-  it("blocks Start while settings have unsaved changes", () => {
-    renderHost("lobby");
-    const start = screen.getByRole("button", { name: "Start game" });
-    expect(start).toBeEnabled();
-
-    fireEvent.change(screen.getByLabelText("Buzz window (s)"), { target: { value: "20" } });
-
-    expect(start).toBeDisabled();
-    const blockers = screen.getByRole("list", { name: "Before you can start" });
-    expect(blockers).toHaveTextContent("Save or undo your settings changes first.");
-    // Only one control is named "Save settings", so it stays unambiguous.
-    expect(screen.getAllByRole("button", { name: /save settings/i })).toHaveLength(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "Undo changes" }));
-    expect(start).toBeEnabled();
-    expect(screen.queryByRole("list", { name: "Before you can start" })).toBeNull();
-  });
-
-  it("saves the draft from the start bar", async () => {
-    const onSend = renderHost("lobby");
-    fireEvent.change(screen.getByLabelText("Buzz window (s)"), { target: { value: "20" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    });
-    expect(onSend).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "updateSettings",
-        patch: expect.objectContaining({
-          timers: expect.objectContaining({ enabled: true, buzzWindowMs: 20_000 }),
-        }),
-      }),
-    );
-  });
-
-  it("moves focus to an invalid field instead of saving", async () => {
-    const onSend = renderHost("lobby");
-    const answer = screen.getByLabelText("Answer time (s)");
-    fireEvent.change(answer, { target: { value: "1" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    });
-    expect(onSend).not.toHaveBeenCalled();
-    expect(answer).toHaveFocus();
-    expect(answer).toHaveAttribute("aria-invalid", "true");
-  });
-
-  it("doesn't let hidden timer fields block a save", async () => {
-    const onSend = renderHost("lobby");
-    fireEvent.change(screen.getByLabelText("Answer time (s)"), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Timers" }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
-    });
-    expect(onSend).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "updateSettings",
-        patch: expect.objectContaining({
-          timers: expect.objectContaining({ enabled: false, answerWindowMs: 10_000 }),
-        }),
-      }),
-    );
-  });
-
-  it("starts the pack picker on a placeholder when no pack is chosen", async () => {
-    const onSend = renderHost("lobbyAlone");
-    const select = screen.getByLabelText("Question pack");
-    expect(select).toHaveValue("");
-    expect(screen.getByRole("option", { name: "Choose a pack…" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: /^Use / })).toBeNull();
-
-    fireEvent.change(select, { target: { value: PACKS[0].id } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: `Use “${PACKS[0].title}”` }));
-    });
-    expect(onSend).toHaveBeenCalledWith({ type: "choosePack", packId: PACKS[0].id });
-  });
-});
-
-describe("host lobby board shape", () => {
-  function lobbyOn(pack: PackSummary, settings: Partial<HostView["settings"]>, library = [pack]) {
-    const view = hostFixture("lobby");
-    return renderView(
-      {
-        ...view,
-        pack: {
-          id: pack.id,
-          title: pack.title,
-          dimensions: { categories: pack.categories, cluesPerCategory: pack.cluesPerCategory },
-        },
-        settings: { ...view.settings, ...settings },
-      },
-      {},
-      library,
-    );
-  }
-  const optionValues = (label: string) =>
-    within(screen.getByLabelText(label))
-      .getAllByRole("option")
-      .map((option) => Number(option.getAttribute("value")));
-
-  async function saved() {
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
-    });
-  }
-
-  it("keeps the room's board choices after the library copy shrinks", async () => {
-    const pack = PACKS[2];
-    const onSend = lobbyOn(pack, { rounds: 1, categoriesPerRound: 3 }, [
-      { ...pack, categories: 1 },
-    ]);
-    fireEvent.click(screen.getByRole("button", { name: "2 rounds" }));
-    expect(optionValues("Categories per round")).toEqual([1, 2, 3]);
-    await saved();
-    expect(onSend).toHaveBeenCalledWith({
-      type: "updateSettings",
-      patch: expect.objectContaining({ rounds: 2, categoriesPerRound: 3 }),
-    });
-  });
-
-  it("shrinks the category count when a second round no longer fits it", async () => {
-    const onSend = lobbyOn(PACKS[2], { rounds: 1, categoriesPerRound: 6 }); // 6 categories in all
-    expect(optionValues("Categories per round")).toEqual([1, 2, 3, 4, 5, 6]);
-
-    fireEvent.click(screen.getByRole("button", { name: "2 rounds" }));
-
-    expect(screen.getByLabelText("Categories per round")).toHaveValue("3");
-    expect(optionValues("Categories per round")).toEqual([1, 2, 3]);
-    await saved();
-    expect(onSend).toHaveBeenCalledWith({
-      type: "updateSettings",
-      patch: expect.objectContaining({ rounds: 2, categoriesPerRound: 3 }),
-    });
-  });
-
-  it("shrinks wager clues to the cells a smaller board has", async () => {
-    const onSend = lobbyOn(
-      { ...PACKS[2], cluesPerCategory: 1 },
-      { rounds: 1, categoriesPerRound: 3, wagerClues: [3, 2] },
-    );
-
-    fireEvent.change(screen.getByLabelText("Categories per round"), { target: { value: "1" } });
-
-    expect(screen.getByLabelText("Wager clues, round 1")).toHaveValue("1");
-    expect(optionValues("Wager clues, round 1")).toEqual([0, 1]);
-    await saved();
-    expect(onSend).toHaveBeenCalledWith({
-      type: "updateSettings",
-      patch: expect.objectContaining({ categoriesPerRound: 1, wagerClues: [1, 1] }),
-    });
-  });
-
-  it("doesn't offer two rounds when the pack has a single category", () => {
-    lobbyOn(
-      { ...PACKS[2], categories: 1 },
-      { rounds: 1, categoriesPerRound: 1, wagerClues: [1, 1] },
-    );
-    expect(screen.getByRole("button", { name: "2 rounds" })).toBeDisabled();
-  });
-});
-
-describe("reloading the pack in use", () => {
-  const lobbyUsing = (pack: PackSummary) =>
-    renderView({
-      ...hostFixture("lobby"),
-      pack: {
-        id: pack.id,
-        title: pack.title,
-        dimensions: { categories: pack.categories, cluesPerCategory: pack.cluesPerCategory },
-      },
-    });
-
-  it("re-sends the saved pack and says the settings reset", async () => {
-    const onSend = lobbyUsing(PACKS[2]);
-    const reload = screen.getByRole("button", { name: "Reload this pack" });
-    expect(reload).toHaveAccessibleDescription(/resets the settings/);
-
-    await act(async () => {
-      fireEvent.click(reload);
-    });
-
-    expect(onSend).toHaveBeenCalledWith({ type: "choosePack", packId: PACKS[2].id });
-  });
-
-  it("isn't offered for a built-in pack", () => {
-    lobbyUsing(PACKS[0]);
-    expect(screen.queryByRole("button", { name: "Reload this pack" })).toBeNull();
-  });
-
-  it("gives way while another pack is picked", () => {
-    lobbyUsing(PACKS[2]);
-    fireEvent.change(screen.getByLabelText("Question pack"), { target: { value: PACKS[0].id } });
-    expect(screen.queryByRole("button", { name: "Reload this pack" })).toBeNull();
-  });
-});
-
-describe("the display link panel", () => {
-  it("warns before the first link is made in the lobby", () => {
-    renderHost("lobby");
-    const warning = screen.getByText(/disconnects any screen using the old one/);
-    const button = screen.getByRole("button", { name: "Get display link" });
-    expect(warning.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("makes the lobby link in one click", async () => {
-    renderHost("lobby");
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Get display link" }));
-    });
-    expect(screen.getByRole("textbox", { name: "Display link" })).toBeInTheDocument();
-  });
-
-  const LINK = "https://quiz.example/display/BCDFG#key=k";
-
-  function openInGame(onCreate: () => Promise<string>) {
-    render(
-      <HostScreen
-        code="BCDFG"
-        connection={mockConnection(hostFixture("board"))}
-        packs={PACKS}
-        joinUrl="https://quiz.example/r/BCDFG"
-        onCreateDisplayLink={onCreate}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "TV link" }));
-  }
-
-  const confirm = () =>
-    act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Yes, make a new link" }));
-    });
-
-  it("asks again before replacing a link during a game", async () => {
-    const onCreate = vi.fn(async () => LINK);
-    openInGame(onCreate);
-
-    fireEvent.click(screen.getByRole("button", { name: "Get display link" }));
-    expect(onCreate).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent("Replace the TV link now?");
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
-
-    await confirm();
-    expect(onCreate).toHaveBeenCalledTimes(1);
-  });
-
-  it("leaves the link alone when the host cancels", async () => {
-    const onCreate = vi.fn(async () => LINK);
-    openInGame(onCreate);
-    fireEvent.click(screen.getByRole("button", { name: "Get display link" }));
-    await confirm();
-
-    const trigger = screen.getByRole("button", { name: "Make a new link" });
-    fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-
-    expect(onCreate).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(trigger).toHaveFocus();
-    expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(LINK);
-  });
-
-  it("shows the failure and keeps the known link", async () => {
-    const onCreate = vi.fn(async () => LINK);
-    openInGame(onCreate);
-    fireEvent.click(screen.getByRole("button", { name: "Get display link" }));
-    await confirm();
-
-    onCreate.mockRejectedValue(new Error("No luck."));
-    fireEvent.click(screen.getByRole("button", { name: "Make a new link" }));
-    await confirm();
-    expect(screen.getByRole("alert")).toHaveTextContent("No luck.");
-    expect(screen.getByRole("textbox", { name: "Display link" })).toHaveValue(LINK);
-  });
-});
-
 describe("host announcements", () => {
   it("names a late joiner who is on the waiting list", () => {
     const base = hostFixture("board");
@@ -316,7 +39,7 @@ describe("host announcements", () => {
       code: "BCDFG",
       packs: PACKS,
       joinUrl: "https://quiz.example/r/BCDFG",
-      onCreateDisplayLink: async () => "x",
+      onCreateDisplayLink: async () => ({ url: "x", linkNumber: 1 }),
     };
     const { rerender } = render(<HostScreen {...props} connection={mockConnection(base)} />);
     const revision = base.revision + 1;
@@ -335,75 +58,8 @@ describe("host announcements", () => {
   });
 });
 
-describe("host lobby buzzing settings", () => {
-  const fair = () => screen.getByRole("checkbox", { name: "Fair buzzing" });
-  const lockout = () => screen.getByRole("checkbox", { name: "False-start lockout" });
-
-  it("labels each rule and explains it in plain words", () => {
-    renderHost("lobby");
-    expect(screen.getByRole("group", { name: "Buzzing" })).toContainElement(fair());
-    expect(fair()).toBeChecked();
-    expect(fair()).toHaveAccessibleDescription(
-      "Evens out phone lag: buzzers light up together and the fastest reaction wins, not the fastest connection.",
-    );
-    expect(lockout()).toBeChecked();
-    expect(lockout()).toHaveAccessibleDescription(
-      "Tapping before your buzzer lights locks you out for a quarter of a second.",
-    );
-  });
-
-  it("blocks Start until a changed rule is saved or undone", () => {
-    renderHost("lobby");
-    const start = screen.getByRole("button", { name: "Start game" });
-    fireEvent.click(lockout());
-    expect(lockout()).not.toBeChecked();
-    expect(start).toBeDisabled();
-    expect(screen.getByRole("list", { name: "Before you can start" })).toHaveTextContent(
-      "Save or undo your settings changes first.",
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Undo changes" }));
-    expect(lockout()).toBeChecked();
-    expect(start).toBeEnabled();
-  });
-
-  it("saves both rules with the other settings", async () => {
-    const onSend = renderHost("lobby");
-    fireEvent.click(fair());
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    });
-    expect(onSend).toHaveBeenCalledWith({
-      type: "updateSettings",
-      patch: expect.objectContaining({ fairBuzzing: false, falseStartLockout: true }),
-    });
-  });
-
-  it("can't be changed when settings can't be updated", () => {
-    renderView({ ...hostFixture("lobby"), allowedCommands: ["startGame"] });
-    expect(fair()).toBeDisabled();
-    expect(lockout()).toBeDisabled();
-  });
-});
-
 describe("host pings", () => {
-  it("shows each phone's ping in the lobby, flags slow ones in words and explains them", () => {
-    renderView(hostFixture("lobby"), PINGS_MIXED);
-    const rows = screen.getAllByRole("listitem");
-    const row = (name: string) => rows.find((li) => li.textContent?.startsWith(name))!;
-    expect(row("Ivvy")).toHaveTextContent("38 ms");
-    expect(row("Medchu")).toHaveTextContent("measuring…");
-    expect(row("Scarlet")).toHaveTextContent("312 ms · slow");
-    expect(row("Maximilian")).not.toHaveTextContent(/ms|measuring/); // away: no number
-    expect(screen.getByText(/fair buzzing can only make up for so much lag/)).toBeVisible();
-  });
-
-  it("leaves out the slow-ping note when every phone is fine", () => {
-    renderView(hostFixture("lobby"), { "p-ivvy": 38, "p-medchu": 64, "p-scarlet": 112 });
-    expect(screen.queryByText(/Slow ping/)).toBeNull();
-  });
-
-  it("shows pings beside names in the score sidebar", () => {
+  it("are beside the names in the score sidebar", () => {
     renderView(hostFixture("board"), PINGS_MIXED);
     const scores = screen.getByRole("complementary", { name: "Scores" });
     expect(within(scores).getByText("Ping 38 ms")).toBeInTheDocument();
@@ -413,6 +69,23 @@ describe("host pings", () => {
 });
 
 describe("host top bar", () => {
+  it("says during a game when no big screen is connected", () => {
+    const bar = () => within(screen.getByRole("banner"));
+    const screenWith = (displays: number) => (
+      <HostScreen
+        code="BCDFG"
+        connection={mockConnection(hostFixture("board"), { displays })}
+        packs={PACKS}
+        joinUrl="https://quiz.example/r/BCDFG"
+        onCreateDisplayLink={async () => ({ url: "x", linkNumber: 1 })}
+      />
+    );
+    const { rerender } = render(screenWith(1));
+    expect(bar().getByRole("button", { name: "Big screen" })).toBeVisible();
+    rerender(screenWith(0));
+    expect(bar().getByRole("button", { name: "Big screen off" })).toBeVisible();
+  });
+
   // Leaving mid-game pauses it for the whole room, so the logo isn't a link then.
   it.each([
     ["lobby", 1],
@@ -450,7 +123,7 @@ describe("a host without a connection", () => {
         })}
         packs={PACKS}
         joinUrl="https://quiz.example/r/BCDFG"
-        onCreateDisplayLink={async () => ""}
+        onCreateDisplayLink={async () => ({ url: "", linkNumber: 1 })}
       />
     );
     const { rerender } = render(screenFor("live"));
@@ -536,6 +209,32 @@ describe("the host's colors", () => {
   });
 });
 
+describe("host clue with open buzzers", () => {
+  it("can close them without giving the answer away", async () => {
+    const onSend = renderHost("open");
+    const buttons = within(document.querySelector<HTMLElement>(".host-act")!).getAllByRole(
+      "button",
+    );
+    expect(buttons.map((button) => button.textContent)).toEqual(["Reveal answer", "End attempts"]);
+    const { clueId } = hostFixture("open").clue!;
+    await press("e");
+    expect(onSend).toHaveBeenCalledExactlyOnceWith({ type: "endAttempts", clueId });
+    await act(async () => fireEvent.click(buttons[1]));
+    expect(onSend).toHaveBeenCalledTimes(2);
+    expect(onSend).toHaveBeenLastCalledWith({ type: "endAttempts", clueId });
+  });
+
+  it.each(["reading", "answering", "closed"] as const)(
+    "has nothing to close while it is %s",
+    async (stage) => {
+      const onSend = renderHost(stage);
+      expect(screen.queryByRole("button", { name: "End attempts" })).toBeNull();
+      await press("e");
+      expect(onSend).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("host clue with no more attempts", () => {
   const closedClue = (view: HostView) => ({
     ...view.clue!,
@@ -558,7 +257,7 @@ describe("host clue with no more attempts", () => {
     expect(screen.queryByText(/Everyone has had a go/)).toBeNull();
   });
 
-  it("stays neutral after End attempts when nobody tried", () => {
+  it("stays neutral when there are no attempts left and nobody tried", () => {
     const view = hostFixture("closed");
     renderView({ ...view, clue: closedClue(view), allowedCommands: ["reveal", "pause"] });
     expect(document.querySelector(".host-callout")).toHaveTextContent(
@@ -566,22 +265,50 @@ describe("host clue with no more attempts", () => {
     );
   });
 
-  it("lets the host end the attempts while they could still reopen", async () => {
+  it("has two ways on from closed buzzers: open them again, or reveal the answer", async () => {
     const onSend = renderHost("closed");
-    expect(screen.getByRole("button", { name: "End attempts" })).toBeEnabled();
-    await press("e");
-    expect(onSend).toHaveBeenCalledWith({
-      type: "endAttempts",
+    const buttons = within(document.querySelector<HTMLElement>(".host-act")!).getAllByRole(
+      "button",
+    );
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "Reopen buzzers",
+      "Reveal answer",
+    ]);
+    await press("r");
+    expect(onSend).toHaveBeenCalledExactlyOnceWith({
+      type: "reveal",
       clueId: hostFixture("closed").clue!.clueId,
     });
   });
 
-  it("has nothing to end once somebody got it, though the rules would allow it", async () => {
+  it("only has the way back to the board once somebody got it: the answer is out", async () => {
     const onSend = renderHost("judgedCorrect");
-    expect(hostFixture("judgedCorrect").allowedCommands).toContain("endAttempts");
-    expect(screen.queryByRole("button", { name: "End attempts" })).toBeNull();
+    expect(document.querySelector(".host-callout")).toHaveTextContent(
+      "Medchu got it and picks next.",
+    );
+    const buttons = within(document.querySelector<HTMLElement>(".host-act")!).getAllByRole(
+      "button",
+    );
+    expect(buttons.map((button) => button.textContent)).toEqual(["Back to board"]);
+    await press("r");
     await press("e");
     expect(onSend).not.toHaveBeenCalled();
+    await press("b");
+    expect(onSend).toHaveBeenCalledWith({
+      type: "returnToBoard",
+      clueId: hostFixture("judgedCorrect").clue!.clueId,
+    });
+  });
+
+  it("goes on, not back to a board that is finished", () => {
+    const view = hostFixture("judgedCorrect");
+    const categories = view.board!.categories.map((category) => ({
+      ...category,
+      cells: category.cells.map((cell) => ({ ...cell, state: "completed" as const })),
+    }));
+    renderView({ ...view, board: { ...view.board!, categories } });
+    expect(document.querySelector(".host-callout")).toHaveTextContent(/^Medchu got it\.$/);
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
 
   it("still offers a reopen while the rules allow one", () => {

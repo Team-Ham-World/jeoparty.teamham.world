@@ -9,6 +9,7 @@ import type {
   PromptView,
   TimerView,
 } from "@/features/engine/contract";
+import { hasCluesLeft } from "@/features/board/board-grid";
 import { HotHam } from "@/features/ui/brand";
 import { CluePicture } from "@/features/ui/clue-picture";
 import { Seconds } from "@/features/ui/countdown";
@@ -254,8 +255,10 @@ export function HostClue({
   const back = () => actions.run({ type: "returnToBoard", clueId: clue.clueId });
 
   const last = clue.attempts[clue.attempts.length - 1] ?? null;
-  const solved = last?.result === "correct";
-  const skipped = clue.kind === "wager" && clue.stage === "closed" && clue.attempts.length === 0;
+  const solver = last?.result === "correct" ? nameOf(view.players, last.playerId) : null;
+  const isSettled = clue.stage === "closed" || clue.stage === "revealed";
+  const skipped = clue.kind === "wager" && isSettled && clue.attempts.length === 0;
+  const cluesLeft = hasCluesLeft(view.board);
   // Show (re)open only while the rules allow it; `can` adds the stale check for enabling.
   const showOpen =
     clue.kind === "standard" &&
@@ -263,14 +266,13 @@ export function HostClue({
       (clue.stage === "closed" && view.allowedCommands.includes("openBuzzers")));
   const canOpen = can("openBuzzers") && (clue.stage === "reading" || clue.stage === "closed");
   const canJudge = can("judge") && clue.stage === "answering" && attempt !== null;
-  // Once nobody may buzz again, there is nothing left to end.
-  const showEnd = clue.stage === "open" || showOpen;
-  const canEnd = can("endAttempts") && (showEnd || clue.stage === "wager");
   const canReveal =
     can("reveal") &&
     clue.stage !== "answering" &&
     clue.stage !== "revealed" &&
     clue.stage !== "wager";
+  // Stops the buzzing without giving the answer away. When the buzzers are closed there is nothing to stop.
+  const canEnd = can("endAttempts") && clue.stage === "open";
   const canBack = can("returnToBoard") && clue.stage === "revealed";
   const timer = clue.stage === "open" || clue.stage === "answering" ? view.timer : null;
 
@@ -278,8 +280,8 @@ export function HostClue({
     { key: "o", run: () => canOpen && open() },
     { key: "c", run: () => canJudge && judge(true) },
     { key: "x", run: () => canJudge && judge(false) },
-    { key: "e", run: () => canEnd && clue.stage !== "wager" && end() },
     { key: "r", run: () => canReveal && reveal() },
+    { key: "e", run: () => canEnd && end() },
     { key: "b", run: () => canBack && back() },
   ]);
 
@@ -331,13 +333,9 @@ export function HostClue({
         <div className="host-act host-act--wager on-seat" data-seat={seat}>
           <div className="host-wager">
             <p className="host-callout">
-              <Who name={controller} /> wagers before anyone sees the clue.
+              <Who name={controller} /> wagers on their phone, or tells you.
             </p>
-            <p>
-              They lock it in on their phone. If they say it out loud instead, enter it for them
-              here.
-            </p>
-            <button type="button" className="btn" disabled={!canEnd} onClick={end}>
+            <button type="button" className="btn" disabled={!can("endAttempts")} onClick={end}>
               Skip this clue (no score change)
             </button>
           </div>
@@ -379,12 +377,14 @@ export function HostClue({
                 ) : null}
                 .
               </>
-            ) : clue.stage === "revealed" ? (
-              <strong>The answer is on the big screen.</strong>
-            ) : solved && last ? (
+            ) : solver ? (
               <>
-                <Who name={nameOf(view.players, last.playerId)} /> got it. Reveal the answer, then
-                head back to the board.
+                <Who name={solver} /> got it{cluesLeft ? " and picks next" : ""}.
+              </>
+            ) : clue.stage === "revealed" ? (
+              <>
+                <strong>{skipped ? "Wager clue skipped." : "Nobody got it."}</strong>
+                {cluesLeft ? ` ${controller} picks next.` : null}
               </>
             ) : skipped ? (
               <>
@@ -419,7 +419,7 @@ export function HostClue({
             />
           ) : clue.stage === "revealed" ? (
             <ActionButton
-              label="Back to board"
+              label={cluesLeft ? "Back to board" : "Continue"}
               hint="B"
               tone="btn--primary"
               enabled={canBack}
@@ -446,7 +446,7 @@ export function HostClue({
                 busy={actions.pending === "reveal"}
                 onClick={reveal}
               />
-              {showEnd ? (
+              {clue.stage === "open" ? (
                 <ActionButton
                   label="End attempts"
                   hint="E"

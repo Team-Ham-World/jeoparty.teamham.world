@@ -11,6 +11,8 @@ const liveStateFields = new Set([
   "usedClues",
 ]);
 
+/** For the names in a pack: titles and ids. */
+const MAX_TITLE = 120;
 // Keeps doubled round values and running scores well inside the safe-integer range.
 const MAX_POINTS_PER_CLUE = 1_000_000;
 
@@ -22,8 +24,42 @@ function fieldPath(parent: string, key: string): string {
   return parent ? `${parent}.${key}` : key;
 }
 
-/** Validate content without coercion, mutation, I/O, or gameplay side effects. */
+/** Validate a finished pack, without coercion, mutation, I/O, or gameplay side effects. */
 export function validateQuestionPack(input: unknown): ValidationResult {
+  return validate(input, { isDraft: false });
+}
+
+/**
+ * The same checks for a pack somebody is still writing. Its titles, clues and
+ * answers may be blank and the final clue may be missing; `packGaps` says where.
+ */
+export function validatePackDraft(input: unknown): ValidationResult {
+  return validate(input, { isDraft: true });
+}
+
+/**
+ * What still has to be written before a valid draft can be played, in board
+ * order and without repeats: "title", "categories[2].title",
+ * "categories[2].clues[0]", "categories[0].finalClue". Empty exactly when
+ * `validateQuestionPack` accepts the pack.
+ */
+export function packGaps(draft: QuestionPack): string[] {
+  const result = validateQuestionPack(draft);
+  if (result.ok) return [];
+  return [...new Set(result.errors.map(({ path }) => path.replace(/\.(prompt|answer)$/, "")))];
+}
+
+/** What a second pack of the same name is called. A long title is cut, so that "(copy)" always fits. */
+export function copyTitle(title: string): string {
+  const mark = " (copy)";
+  const start = title
+    .trim()
+    .slice(0, MAX_TITLE - mark.length)
+    .trimEnd();
+  return start && start + mark;
+}
+
+function validate(input: unknown, { isDraft }: { isDraft: boolean }): ValidationResult {
   const errors: ValidationError[] = [];
   const ids = new Map<string, string>();
   const error = (path: string, message: string) => {
@@ -36,7 +72,7 @@ export function validateQuestionPack(input: unknown): ValidationResult {
     return false;
   }
 
-  function text(value: unknown, path: string, max = 120): value is string {
+  function text(value: unknown, path: string, max = MAX_TITLE): value is string {
     if (typeof value === "string" && value.trim().length > 0) {
       if (value.length <= max) return true;
       error(path, `Must be at most ${max} characters.`);
@@ -44,6 +80,12 @@ export function validateQuestionPack(input: unknown): ValidationResult {
     }
     error(path, "Expected a non-empty string.");
     return false;
+  }
+
+  /** Words the author writes: in a draft they may still be missing. */
+  function written(value: unknown, path: string, max?: number) {
+    if (isDraft && typeof value === "string" && value.trim() === "") return;
+    text(value, path, max);
   }
 
   function positiveInteger(value: unknown, path: string): value is number {
@@ -115,8 +157,8 @@ export function validateQuestionPack(input: unknown): ValidationResult {
   function clue(value: unknown, path: string, final: boolean) {
     if (!object(value, path)) return;
     id(value.id, `${path}.id`);
-    text(value.prompt, `${path}.prompt`, 500);
-    text(value.answer, `${path}.answer`, 500);
+    written(value.prompt, `${path}.prompt`, 500);
+    written(value.answer, `${path}.answer`, 500);
     metadata(value, path);
     if (value.picture !== undefined) {
       const picture = value.picture;
@@ -163,7 +205,7 @@ export function validateQuestionPack(input: unknown): ValidationResult {
   if (!object(input, "")) return { ok: false, errors };
   checkLiveState(input, "");
   id(input.id, "id");
-  text(input.title, "title");
+  written(input.title, "title");
   metadata(input, "");
   if (input.schemaVersion !== "3.0.0") {
     error("schemaVersion", 'Expected schema version "3.0.0".');
@@ -232,7 +274,7 @@ export function validateQuestionPack(input: unknown): ValidationResult {
       const path = `categories[${index}]`;
       if (!object(category, path)) return;
       id(category.id, `${path}.id`);
-      text(category.title, `${path}.title`);
+      written(category.title, `${path}.title`);
       metadata(category, path);
       if (array(category.clues, `${path}.clues`)) {
         if (clueCount !== undefined && category.clues.length !== clueCount) {
@@ -247,8 +289,10 @@ export function validateQuestionPack(input: unknown): ValidationResult {
           clue(value, `${path}.clues[${clueIndex}]`, false),
         );
       }
-      clue(category.finalClue, `${path}.finalClue`, true);
+      if (category.finalClue !== undefined) clue(category.finalClue, `${path}.finalClue`, true);
     });
+    if (!isDraft && !input.categories.some((c) => isObject(c) && c.finalClue !== undefined))
+      error("categories[0].finalClue", "Expected a final clue in at least one category.");
   }
 
   // Every required and known optional property is checked above. Return the

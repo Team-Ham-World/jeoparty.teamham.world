@@ -11,6 +11,7 @@ import {
 } from "@/features/network/protocol";
 import { loginUrl } from "@/features/network/client/api";
 import { FitText } from "@/features/ui/fit-text";
+import { PackOptions } from "@/features/ui/pack-options";
 import { PageHeader, useAuthErrorMessage } from "@/features/ui/page-chrome";
 import { CodeField } from "./code-field";
 import { HomeFloor, useHomeFloor } from "./home-floor";
@@ -114,7 +115,9 @@ function HostRow({
   const [packId, setPackId] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const chosen = packId || packs?.[0]?.id || "";
+  // The own pack worked on last, or a built-in one. (Own packs come newest first.)
+  const ready = packs?.filter(({ toGo }) => toGo === 0) ?? [];
+  const chosen = packId || (ready.find(({ source }) => source === "mine") ?? ready[0])?.id || "";
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -132,15 +135,12 @@ function HostRow({
     <section className="home-host" aria-labelledby={`${id}-title`}>
       <div>
         <h2 id={`${id}-title`}>Host a game</h2>
-        <p className="muted">You run the show and keep score. Hosts don’t play.</p>
+        <p className="muted">Hosts keep score and don’t play.</p>
       </div>
       <form className="home-form" onSubmit={submit}>
-        <div className="home-form__label">
-          <label className="field__label" htmlFor={`${id}-pack`}>
-            Question pack
-          </label>
-          <span className="field__hint">You can change it in the lobby too.</span>
-        </div>
+        <label className="field__label" htmlFor={`${id}-pack`}>
+          Question pack
+        </label>
         <div className="home-host__pack">
           <select
             id={`${id}-pack`}
@@ -149,14 +149,7 @@ function HostRow({
             onChange={(event) => setPackId(event.target.value)}
             disabled={!packs || packs.length === 0}
           >
-            {packs === null ? <option value="">Loading packs…</option> : null}
-            {packs?.map((pack) => (
-              <option key={pack.id} value={pack.id}>
-                {pack.title}
-                {pack.source === "mine" ? " (mine)" : ""} · {pack.categories}×
-                {pack.cluesPerCategory}
-              </option>
-            ))}
+            {packs ? <PackOptions packs={packs} /> : <option value="">Loading packs…</option>}
           </select>
           <button
             type="submit"
@@ -173,7 +166,7 @@ function HostRow({
             {error}
           </p>
         ) : null}
-        <Link className="btn home-form__side" href="/packs">
+        <Link className="btn home-form__side" href="/packs/new">
           Make your own pack
         </Link>
       </form>

@@ -8,9 +8,14 @@ import {
   type HostView,
   type PlayerId,
 } from "@/features/engine/contract";
-import type { RoomConnection } from "@/features/network/connection";
+import type { CommandOutcome, RoomConnection } from "@/features/network/connection";
 import { errorMessage } from "@/features/network/client/api";
-import type { ClientCommand, ClientHostCommand, PackSummary } from "@/features/network/protocol";
+import type {
+  ClientCommand,
+  ClientHostCommand,
+  DisplayLinkResponse,
+  PackSummary,
+} from "@/features/network/protocol";
 import { BoardGrid } from "@/features/board/board-grid";
 import { SoundControls } from "@/features/sound/sound-controls";
 import { Lockup } from "@/features/ui/brand";
@@ -23,9 +28,9 @@ import { Icon } from "@/features/ui/icons";
 import { NoticeShell } from "@/features/ui/page-chrome";
 import { seatOf } from "@/features/ui/seat";
 import { ToastProvider, useToast } from "@/features/ui/toasts";
-import { useCommand } from "@/features/ui/use-command";
+import { useCommand, type RunOptions } from "@/features/ui/use-command";
 import { useFreshEvent } from "@/features/ui/use-fresh-event";
-import { DisplayLinkPanel, useTvLink } from "./display-link";
+import { BigScreen, BigScreenStatus, useTvLink } from "./display-link";
 import { HostClue, HostFinal, HostResults } from "./host-clue";
 import { HostLobby } from "./host-lobby";
 import { RosterRow } from "./roster-row";
@@ -34,7 +39,8 @@ import { SWAP_GUARD_MS, hostStepKey, swapGuardProps, useSettled } from "./swap-g
 export interface HostActions {
   /** True when the view allows this command right now and the connection is fresh. */
   can: (type: HostCommandType) => boolean;
-  run: (cmd: ClientHostCommand) => void;
+  /** Null when the command was ignored, because another was on its way or the page is offline. */
+  run: (cmd: ClientHostCommand, options?: RunOptions) => Promise<CommandOutcome | null>;
   pending: ClientCommand["type"] | null;
 }
 
@@ -51,7 +57,7 @@ export function HostScreen(props: {
   packs: PackSummary[];
   joinUrl: string;
   /** Makes a fresh link for the TV; rejects if it couldn't. */
-  onCreateDisplayLink: () => Promise<string>;
+  onCreateDisplayLink: () => Promise<DisplayLinkResponse>;
   /** Closes the room for everyone and leaves this page; rejects if it couldn't. */
   onCloseRoom?: () => Promise<void>;
 }) {
@@ -74,7 +80,7 @@ function HostBody({
   connection: RoomConnection<HostView>;
   packs: PackSummary[];
   joinUrl: string;
-  onCreateDisplayLink: () => Promise<string>;
+  onCreateDisplayLink: () => Promise<DisplayLinkResponse>;
   onCloseRoom?: () => Promise<void>;
 }) {
   const { status, stale } = connection;
@@ -82,7 +88,7 @@ function HostBody({
   const { run, pending } = useCommand(connection);
   const fresh = useFreshEvent(view, stale);
   const toast = useToast();
-  const tvLink = useTvLink(onCreateDisplayLink);
+  const tvLink = useTvLink(connection, onCreateDisplayLink);
   const [dialog, setDialog] = useState<
     null | "end" | "close" | "display" | { adjust: PlayerId | null }
   >(null);
@@ -95,10 +101,7 @@ function HostBody({
     (type: HostCommandType) => !stale && !!allowed?.includes(type),
     [stale, allowed],
   );
-  const actions = useMemo<HostActions>(
-    () => ({ can, run: (cmd) => void run(cmd), pending }),
-    [can, run, pending],
-  );
+  const actions = useMemo<HostActions>(() => ({ can, run, pending }), [can, run, pending]);
 
   if (status === "closed")
     return <ClosedNotice reason={connection.closeReason} role="host" returnTo={`/host/${code}`} />;
@@ -154,9 +157,12 @@ function HostBody({
             stale={stale}
             clockOffsetMs={connection.clockOffsetMs}
           />
-          <button type="button" className="btn btn--small" onClick={() => setDialog("display")}>
-            TV link
-          </button>
+          {/* The lobby has it on the page. Here it says when the screen drops out behind the host's back. */}
+          {inGame ? (
+            <button type="button" className="btn btn--small" onClick={() => setDialog("display")}>
+              {connection.displays > 0 ? "Big screen" : "Big screen off"}
+            </button>
+          ) : null}
           {homeLink && onCloseRoom ? (
             <button
               type="button"
@@ -216,17 +222,13 @@ function HostBody({
 
       {view.phase === "lobby" ? (
         <main id="main-content" className="host-page" {...swapGuard}>
-          <div className="host-intro">
-            <h1>Set up the game</h1>
-            <p className="muted">
-              You run the show: you read clues, judge answers and keep score. You don’t play.
-            </p>
-          </div>
+          <h1 className="host-title">Set up the game</h1>
           <HostLobby
             view={view}
             packs={packs}
             joinUrl={joinUrl}
             pings={connection.pings}
+            displays={connection.displays}
             actions={actions}
             tvLink={tvLink}
           />
@@ -272,14 +274,17 @@ function HostBody({
       <Dialog
         open={dialog === "display"}
         onClose={() => setDialog(null)}
-        title="Big screen link"
+        title="Big screen"
         footer={
-          <button type="button" className="btn" onClick={() => setDialog(null)}>
-            Done
-          </button>
+          <>
+            <BigScreenStatus connected={connection.displays} />
+            <button type="button" className="btn" onClick={() => setDialog(null)}>
+              Done
+            </button>
+          </>
         }
       >
-        <DisplayLinkPanel link={tvLink} confirmFirst={inGame} />
+        <BigScreen link={tvLink} connected={connection.displays} />
       </Dialog>
       {typeof dialog === "object" && dialog !== null ? (
         <AdjustDialog

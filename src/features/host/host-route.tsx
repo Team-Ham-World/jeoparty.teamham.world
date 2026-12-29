@@ -104,10 +104,17 @@ function HostLive({ code, csrf }: { code: string; csrf: string }) {
   const [packs, setPacks] = useState<PackSummary[]>([]);
 
   useEffect(() => {
-    let cancelled = false;
+    // Answers can overtake each other. An older one never replaces a newer one.
+    let asked = 0;
+    let shown = 0;
     function load() {
+      const question = ++asked;
       listPacks().then(
-        (list) => !cancelled && setPacks(list),
+        (list) => {
+          if (question < shown) return;
+          shown = question;
+          setPacks(list);
+        },
         () => {},
       );
     }
@@ -115,15 +122,12 @@ function HostLive({ code, csrf }: { code: string; csrf: string }) {
     // Packs are usually edited in another tab, so coming back here refreshes the list.
     window.addEventListener("focus", load);
     return () => {
-      cancelled = true;
+      shown = Infinity;
       window.removeEventListener("focus", load);
     };
   }, []);
 
-  const onCreateDisplayLink = useCallback(async () => {
-    const { url } = await createDisplayLink(csrf, code);
-    return url;
-  }, [csrf, code]);
+  const onCreateDisplayLink = useCallback(() => createDisplayLink(csrf, code), [csrf, code]);
 
   const onCloseRoom = useCallback(async () => {
     await leaveRoom(csrf, code);

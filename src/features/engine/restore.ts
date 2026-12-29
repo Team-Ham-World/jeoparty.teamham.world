@@ -361,6 +361,9 @@ export function restore(raw: unknown): GameState | null {
       if (c.kind === "standard" && (c.stage === "wager" || c.wager !== null)) return null;
       if (c.lockedOutPlayerIds.some((id) => !playing.has(id))) return null;
       if (c.attempts.some((a) => (a.result === "pending") !== (a.delta === null))) return null;
+      // Before 2026-12-28 a right answer waited for the host to reveal it. It is public at once now.
+      if (c.stage === "closed" && c.attempts.some((a) => a.result === "correct"))
+        c.stage = "revealed";
     }
     if (s.final) {
       const f = s.final;

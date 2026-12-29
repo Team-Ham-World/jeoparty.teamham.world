@@ -1,441 +1,362 @@
 // @vitest-environment jsdom
 import {
-  act,
   createEvent,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
+  act,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { validateQuestionPack, type PictureId, type QuestionPack } from "@/features/content";
-import { ToastProvider } from "@/features/ui/toasts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Category, PictureId, QuestionPack } from "@/features/content";
 import { fakeBrowserImages } from "@/test/fake-images";
-import { packDraftKey } from "./pack-autosave";
 import {
-  blankPack,
-  describePath,
-  exportFileName,
-  fieldId,
-  packForSave,
-  updateClue,
-  updateFinal,
-  withPicture,
-} from "./pack-draft";
-import { PackEditor } from "./pack-editor";
-import { FINAL_CLUE_FIELD, finalCluePath } from "./pack-fields";
+  button,
+  click,
+  editor,
+  field,
+  press,
+  saveMock,
+  saveStatus,
+  type,
+} from "@/test/pack-editor";
+import { writtenPack } from "@/test/packs";
+import { packDraftKey, writeStoredDraft } from "./pack-autosave";
+import { blankPack } from "./pack-draft";
 
-async function noUpload(): Promise<never> {
-  throw new Error("This test uploads nothing.");
-}
+describe("writing a pack", () => {
+  afterEach(() => vi.unstubAllGlobals());
 
-function filledPack(): QuestionPack {
-  let pack = { ...blankPack(), title: "Test pack" };
-  pack = { ...pack, categories: [{ ...pack.categories[0], title: "Things" }] };
-  pack.categories[0].clues.forEach((_, k) => {
-    pack = updateClue(pack, 0, k, { prompt: `Prompt ${k}`, answer: `Answer ${k}` });
+  it("takes the author from field to field with Enter", () => {
+    render(editor({ initial: blankPack(), storedId: null }));
+    const write = (text: string) => {
+      fireEvent.change(document.activeElement!, { target: { value: text } });
+      press("Enter");
+    };
+    field("Pack title").focus();
+    write("Kitchen Lab");
+    expect(field("Category 1 title")).toHaveFocus();
+    write("Kitchen Science");
+    expect(field("Clue")).toHaveFocus();
+    write("Water boils at this many degrees Celsius.");
+    expect(field("Answer")).toHaveFocus();
+    write("What is 100?");
+
+    expect(field("Clue")).toHaveFocus();
+    expect(field("Clue")).toHaveValue("");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Kitchen Science for 400");
+    expect(button("Kitchen Science for 200, What is 100?")).toBeInTheDocument();
+    expect(button("Kitchen Science for 400, empty")).toHaveAttribute("aria-current", "true");
   });
-  return updateFinal(pack, 0, { prompt: "Final prompt", answer: "Final answer" });
-}
 
-describe("pack drafts", () => {
-  it("a filled blank pack passes the shared validator", () => {
-    const result = validateQuestionPack(packForSave(filledPack()));
-    expect(result.ok).toBe(true);
+  it("starts a new line in a clue with Shift+Enter, and never in a title", () => {
+    render(editor());
+    field("Clue").focus();
+    press("Enter", { shiftKey: true });
+    expect(field("Clue")).toHaveFocus();
+    type("Pack title", "Two\nlines");
+    expect(field("Pack title")).toHaveValue("Two lines");
   });
 
-  it("keeps dimensions in sync with the content", () => {
-    const pack = filledPack();
-    const saved = packForSave({
-      ...pack,
-      categories: [...pack.categories, pack.categories[0]],
-      dimensions: { categories: 9, cluesPerCategory: 9 },
+  it("has new fields for every clue, so the browser's Undo stays within it", () => {
+    const initial = writtenPack();
+    const picture = { id: `pic_${"a".repeat(43)}` as PictureId, alt: "Alike" };
+    for (const clue of initial.categories[0].clues)
+      Object.assign(clue, { answer: "Alike", picture });
+    render(editor({ initial }));
+    const names = ["Clue", "Answer", "Picture description"];
+    const before = names.map(field);
+    fireEvent.click(button(/^Topic 1 for 400/));
+    for (const [index, name] of names.entries()) expect(field(name)).not.toBe(before[index]);
+  });
+
+  it("goes from the last clue of a category to the next category's title", async () => {
+    render(editor());
+    fireEvent.click(button(/^Topic 1 for 1,000/));
+    await click("Next");
+    expect(field("Category 2 title")).toHaveFocus();
+    expect(button("Category 2 for 200, empty")).toHaveAttribute("aria-current", "true");
+  });
+
+  it("ends at the last final clue", () => {
+    render(editor());
+    fireEvent.click(button("Category 6, final clue, empty"));
+    expect(button("Next")).toBeDisabled();
+  });
+
+  it("says on the board what a half-written clue still needs", () => {
+    render(editor());
+    type("Answer", "");
+    expect(button("Topic 1 for 200, No answer")).toBeInTheDocument();
+    type("Clue", "");
+    expect(button("Topic 1 for 200, empty")).toBeInTheDocument();
+    type("Answer", "What is 100?");
+    expect(button("Topic 1 for 200, No clue")).toBeInTheDocument();
+  });
+
+  it("counts what is still missing, and goes there", async () => {
+    render(editor({ initial: blankPack(), storedId: null }));
+    expect(button("4 to go, show the next one")).toHaveTextContent(/^4 to go$/);
+    await click(/to go/);
+    expect(field("Pack title")).toHaveFocus();
+    await click(/to go/);
+    expect(field("Category 1 title")).toHaveFocus();
+    await click(/to go/);
+    expect(field("Clue")).toHaveFocus();
+    type("Clue", "A prompt");
+    type("Answer", "An answer");
+    expect(button(/^3 to go/)).toBeInTheDocument();
+    await click(/to go/);
+    expect(field("Pack title")).toHaveFocus();
+  });
+
+  it("opens with the cursor in the first thing that is missing", () => {
+    const { unmount } = render(editor({ initial: blankPack(), storedId: null }));
+    expect(field("Pack title")).toHaveFocus();
+    unmount();
+
+    const initial = writtenPack();
+    initial.categories[0].clues[3].answer = "";
+    render(editor({ initial }));
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Topic 1 for 800");
+    expect(field("Answer")).toHaveFocus();
+    expect(button(/^1 to go/)).toBeInTheDocument();
+  });
+
+  describe("on a touch screen", () => {
+    beforeEach(() =>
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(pointer: coarse)" })),
+    );
+
+    it("doesn't bring up the keyboard by itself", () => {
+      render(editor({ initial: blankPack(), storedId: null }));
+      expect(document.body).toHaveFocus();
     });
-    expect(saved.dimensions).toEqual({ categories: 2, cluesPerCategory: 5 });
+
+    it("goes to a written clue without the keyboard, and stays on Next there", async () => {
+      render(editor());
+      const name = screen.getByRole("heading", { level: 2 });
+      const panel = name.closest("section")!;
+      panel.scrollIntoView = () => {}; // jsdom can't.
+      fireEvent.click(button(/^Topic 1 for 400/));
+      expect(name).toHaveTextContent("Topic 1 for 400");
+      expect(panel).toHaveFocus();
+      button("Next").focus();
+      await click("Next");
+      expect(name).toHaveTextContent("Topic 1 for 600");
+      expect(button("Next")).toHaveFocus();
+    });
   });
 
-  it("falls back to a default export name when a title slugs to nothing", () => {
-    expect(exportFileName("Friday Night: Brain Melt!")).toBe("friday-night-brain-melt.json");
-    expect(exportFileName("日本語クイズ")).toBe("ham-quiz-pack.json");
-    expect(exportFileName("???")).toBe("ham-quiz-pack.json");
-    expect(exportFileName("   ")).toBe("ham-quiz-pack.json");
+  it("moves over the board with the arrow keys, as one tab stop", () => {
+    render(editor());
+    const first = button(/^Topic 1 for 200/);
+    first.focus();
+    press("ArrowDown");
+    expect(button(/^Topic 1 for 400/)).toHaveFocus();
+    press("ArrowRight");
+    const now = button("Category 2 for 400, empty");
+    expect(now).toHaveFocus();
+    expect(now).toHaveAttribute("tabindex", "0");
+    expect(first).toHaveAttribute("tabindex", "-1");
+    expect(field("Clue")).toHaveValue("");
+    press("End");
+    expect(button("Category 6, final clue, empty")).toHaveFocus();
   });
 
-  it("names picture fields in plain words", () => {
-    const pack = filledPack();
-    const say = (path: string) => describePath(path, pack, FINAL_CLUE_FIELD);
-    expect(say("categories[0].clues[2].picture")).toBe("Things · clue 3 picture");
-    expect(say("categories[0].clues[2].picture.alt")).toBe("Things · clue 3 picture description");
-    expect(say(`${finalCluePath(0)}.picture.alt`)).toBe("Things · final clue picture description");
-  });
-
-  it("names the final clue field in one place", () => {
-    expect(finalCluePath(2)).toBe(`categories[2].${FINAL_CLUE_FIELD}`);
+  it("goes back from the clue to its cell with Escape", () => {
+    render(editor());
+    field("Answer").focus();
+    press("Escape");
+    expect(button(/^Topic 1 for 200/)).toHaveFocus();
   });
 });
 
-/** The editor's save-state live region (the toast region is a status too). */
-function saveStatus() {
-  const region = screen.getAllByRole("status").find((el) => el.closest(".ed-bar"));
-  if (!region) throw new Error("No save status in the editor bar");
-  return region;
-}
+describe("changing the board", () => {
+  it("moves a clue to the next value, and the clue there takes its place", async () => {
+    render(editor());
+    await click("Move clue to 400");
+    expect(button("Topic 1 for 400, Answer 1.1")).toHaveAttribute("aria-current", "true");
+    expect(button("Topic 1 for 200, Answer 1.2")).toBeInTheDocument();
+    expect(field("Clue")).toHaveValue("Prompt 1.1");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Topic 1 for 400");
+    button("Move clue to 200").focus();
+    await click("Move clue to 200");
+    expect(button("Topic 1 for 200, Answer 1.1")).toBeInTheDocument();
+    expect(saveStatus()).toHaveTextContent(/^Saved$/);
 
-describe("pack editor", () => {
-  it("maps server validation errors to their fields by path", async () => {
-    const onSave = vi.fn(async () => {
-      throw Object.assign(new Error("Fix the pack."), {
-        validationErrors: [
-          { path: "title", message: "Title is already used by another pack." },
-          { path: `${finalCluePath(0)}.answer`, message: "Answer is too long." },
-        ],
-      });
-    });
-    render(
-      <ToastProvider>
-        <PackEditor
-          initial={filledPack()}
-          isNew
-          onSave={onSave}
-          onUploadPicture={noUpload}
-          onNavigate={() => {}}
-        />
-      </ToastProvider>,
-    );
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Save pack" })[0]);
-    });
-    expect(onSave).toHaveBeenCalledTimes(1);
-    const title = screen.getByLabelText("Title");
-    expect(title).toHaveAttribute("aria-invalid", "true");
-    expect(title).toHaveAccessibleDescription("Title is already used by another pack.");
-    const finalAnswer = document.getElementById(fieldId(`${finalCluePath(0)}.answer`));
-    expect(finalAnswer).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByText("2 problems to fix")).toBeVisible();
-  });
-
-  it("never says Saved while problems are listed", () => {
-    render(
-      <ToastProvider>
-        <PackEditor
-          initial={filledPack()}
-          isNew={false}
-          onUploadPicture={noUpload}
-          onSave={async () => {}}
-          onNavigate={() => {}}
-          initialErrors={[{ path: "title", message: "Title is already used by another pack." }]}
-        />
-      </ToastProvider>,
-    );
-    expect(saveStatus()).toHaveTextContent("Needs fixes");
-    expect(screen.getByText("1 problem to fix")).toBeVisible();
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Renamed pack" } });
-    expect(saveStatus()).toHaveTextContent("Unsaved changes");
-  });
-
-  it("says Saved for a stored pack with no problems", () => {
-    render(
-      <ToastProvider>
-        <PackEditor
-          initial={filledPack()}
-          isNew={false}
-          onUploadPicture={noUpload}
-          onSave={async () => {}}
-          onNavigate={() => {}}
-        />
-      </ToastProvider>,
-    );
+    // The end of the way. The button goes off, but whoever works with the keyboard is still on it.
+    expect(button("Move clue")).toHaveAttribute("aria-disabled", "true");
+    expect(button("Move clue")).toHaveFocus();
+    await click("Move clue");
     expect(saveStatus()).toHaveTextContent(/^Saved$/);
   });
 
-  it("validates locally before calling the server", async () => {
-    const onSave = vi.fn(async () => {});
-    render(
-      <ToastProvider>
-        <PackEditor
-          initial={blankPack()}
-          isNew
-          onSave={onSave}
-          onUploadPicture={noUpload}
-          onNavigate={() => {}}
-        />
-      </ToastProvider>,
-    );
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Save pack" })[0]);
-    });
-    expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Title")).toHaveAttribute("aria-invalid", "true");
+  it("has nowhere to move a final clue, and nothing to move in a blank category", () => {
+    render(editor());
+    fireEvent.click(button(/^Topic 1, final clue/));
+    expect(screen.queryByRole("button", { name: /^Move clue/ })).toBeNull();
+    expect(button("Move Topic 1 later")).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(button("Category 2 for 200, empty"));
+    expect(screen.queryByRole("button", { name: /^Move/ })).toBeNull();
   });
-});
 
-function editor(props: Partial<Parameters<typeof PackEditor>[0]> & { initial: QuestionPack }) {
-  return (
-    <ToastProvider>
-      <PackEditor
-        isNew={false}
-        onSave={async () => {}}
-        onUploadPicture={noUpload}
-        onNavigate={() => {}}
-        {...props}
-      />
-    </ToastProvider>
+  it("sets what a row is worth, for every category", () => {
+    render(editor());
+    const points = field("Points in row 1");
+    expect(points).toHaveValue("200");
+    fireEvent.change(points, { target: { value: "1500 points" } });
+    expect(button("Topic 1 for 1,500, Answer 1.1")).toBeInTheDocument();
+    expect(button("Category 2 for 1,500, empty")).toBeInTheDocument();
+    // Empty on the way to another number: the row keeps the last one.
+    fireEvent.change(points, { target: { value: "" } });
+    expect(points).toHaveValue("");
+    fireEvent.blur(points);
+    expect(points).toHaveValue("1,500");
+  });
+
+  it("moves a category, and takes the open clue along", async () => {
+    render(editor({ initial: writtenPack(2) }));
+    expect(button("Move Topic 1 earlier")).toHaveAttribute("aria-disabled", "true");
+    await click("Move Topic 1 later");
+    expect(field("Category 1 title")).toHaveValue("Topic 2");
+    expect(field("Category 2 title")).toHaveValue("Topic 1");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Topic 1 for 200");
+  });
+
+  it("asks before it removes written clues", async () => {
+    render(editor({ initial: writtenPack(2) }));
+    await click("Remove Topic 1");
+    const dialog = screen.getByRole("dialog", { name: "Remove Topic 1?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    expect(field("Category 1 title")).toHaveValue("Topic 1");
+
+    await click("Remove Topic 1");
+    await click("Remove category");
+    expect(field("Category 1 title")).toHaveValue("Topic 2");
+    expect(button(/^Topic 2 for 200/)).toHaveFocus();
+  });
+
+  it.each([
+    ["clue", (category: Category) => Object.assign(category.clues[0], { notes: "Bees." })],
+    ["category", (category: Category) => Object.assign(category, { notes: "Bees." })],
+  ])(
+    "asks before it removes what only a file can say, like the notes on a %s",
+    async (_on, note) => {
+      const initial = writtenPack(2);
+      const [, second] = initial.categories;
+      for (const clue of second.clues) Object.assign(clue, { prompt: "", answer: "" });
+      note(second);
+      render(editor({ initial }));
+      fireEvent.click(button("Topic 2 for 400, empty"));
+      await click("Remove Topic 2");
+      expect(screen.getByRole("dialog", { name: "Remove Topic 2?" })).toBeVisible();
+    },
   );
-}
 
-function rename(title: string) {
-  fireEvent.change(screen.getByLabelText("Title"), { target: { value: title } });
-}
-
-describe("unsaved draft recovery", () => {
-  const key = packDraftKey("account-1", "pack-1");
-
-  afterEach(() => {
-    sessionStorage.clear();
-    vi.restoreAllMocks();
-  });
-
-  /** Edit, then leave the page without any guard running (browser Back, Sign out). */
-  function leaveWithEdit(initial: QuestionPack) {
-    const { unmount } = render(editor({ initial, draftKey: key }));
-    rename("Edited title");
-    unmount();
-  }
-
-  it("offers to restore edits after leaving without a save", () => {
-    const initial = filledPack();
-    leaveWithEdit(initial);
-    render(editor({ initial, draftKey: key }));
-    expect(screen.getByRole("dialog", { name: "Restore your unsaved edits?" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+  it("removes a category that only has a title without asking", async () => {
+    render(editor());
+    type("Category 2 title", "Second thoughts");
+    fireEvent.click(button("Second thoughts for 200, empty"));
+    await click("Remove Second thoughts");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByLabelText("Title")).toHaveValue("Edited title");
-    expect(saveStatus()).toHaveTextContent("Unsaved changes");
+    expect(field("Category 2 title")).toHaveValue("");
   });
 
-  it("puts Restore first, because a dialog focuses its first button", () => {
-    const initial = filledPack();
-    leaveWithEdit(initial);
-    render(editor({ initial, draftKey: key }));
-    const dialog = screen.getByRole("dialog", { name: "Restore your unsaved edits?" });
-    expect(dialog.querySelector("button")).toHaveTextContent("Restore");
+  it("offers round 2 once round 1 has its six categories", async () => {
+    render(editor({ initial: writtenPack(5) }));
+    expect(button("Add round 2")).toBeDisabled();
+    expect(screen.getByText("1 more category first")).toBeVisible();
+    type("Category 6 title", "Sixth");
+    expect(screen.queryByText(/first$/)).toBeNull();
+    await click("Add round 2");
+    expect(field("Category 7 title")).toHaveFocus();
+    expect(screen.getByRole("region", { name: "Round 2" })).toBeInTheDocument();
+    expect(button("Category 7 for 400, empty")).toHaveAttribute("aria-current", "true");
+    expect(screen.getByText("Round 2 needs 6 more categories")).toBeVisible();
+    type("Category 7 title", "Seventh");
+    expect(screen.getByText("Round 2 needs 5 more categories")).toBeVisible();
+    // What is only on screen doesn't count as a change.
+    type("Category 7 title", "");
+    type("Category 6 title", "");
+    expect(saveStatus()).toHaveTextContent(/^Saved$/);
   });
 
-  it("discard keeps the loaded pack and forgets the draft", () => {
-    const initial = filledPack();
-    leaveWithEdit(initial);
-    render(editor({ initial, draftKey: key }));
-    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
-    expect(screen.getByLabelText("Title")).toHaveValue("Test pack");
-    expect(sessionStorage.getItem(key)).toBeNull();
+  it("isn't finished while round 2 is short of categories", async () => {
+    render(editor({ initial: writtenPack(6) }));
+    expect(button("Host a game")).toBeEnabled();
+    await click("Add round 2");
+    fireEvent.click(button(/^Topic 1 for 200/));
+    await click(/^6 to go/);
+    // The panel goes there too, not only the cursor.
+    expect(field("Category 7 title")).toHaveFocus();
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Category 7 for 400");
+    expect(screen.queryByRole("button", { name: "Host a game", hidden: true })).toBeNull();
+    await click("Remove round 2");
+    expect(button("Host a game")).toBeEnabled();
   });
 
-  it("keeps the stored draft while the offer is unanswered", () => {
-    const initial = filledPack();
-    leaveWithEdit(initial);
-    const before = sessionStorage.getItem(key);
-    render(editor({ initial, draftKey: key }));
-    expect(sessionStorage.getItem(key)).toBe(before);
+  it("says nothing about round 2 before anything is written", () => {
+    render(editor({ initial: blankPack(), storedId: null }));
+    expect(screen.queryByRole("button", { name: /round 2/ })).toBeNull();
   });
 
-  it("does not offer a draft that matches what was loaded, or another account's", () => {
-    const initial = filledPack();
-    sessionStorage.setItem(key, JSON.stringify(initial));
-    const { unmount } = render(editor({ initial, draftKey: key }));
+  it("takes an empty round 2 away again without asking", async () => {
+    render(editor({ initial: writtenPack(6) }));
+    await click("Add round 2");
+    await click("Remove round 2");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(sessionStorage.getItem(key)).toBeNull();
-    unmount();
-
-    leaveWithEdit(initial);
-    render(editor({ initial, draftKey: packDraftKey("account-2", "pack-1") }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Round 2" })).toBeNull();
+    expect(button("Add round 2")).toHaveFocus();
+    // The open clue went with it, so another one is open now.
+    expect(button(/^Topic 1 for 200/)).toHaveAttribute("aria-current", "true");
+    expect(saveStatus()).toHaveTextContent(/^Saved$/);
   });
 
-  it("ignores a stored draft it can't render", () => {
-    sessionStorage.setItem(key, JSON.stringify({ title: "Old format" }));
-    render(editor({ initial: filledPack(), draftKey: key }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
+  it("asks before it removes a written round 2, with its name and values", async () => {
+    const onSave = saveMock();
+    render(editor({ initial: writtenPack(8), onSave }));
+    fireEvent.click(button(/^Topic 2 for 400/));
+    type("Round 2 name", "The hard ones");
+    await click("Remove round 2");
+    const dialog = screen.getByRole("dialog", { name: "Remove round 2?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    expect(field("Category 8 title")).toHaveValue("Topic 8");
 
-  it("clears the stored draft after a successful save", async () => {
-    render(editor({ initial: filledPack(), draftKey: key }));
-    rename("Edited title");
-    expect(sessionStorage.getItem(key)).toContain("Edited title");
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Save changes" })[0]);
-    });
-    expect(sessionStorage.getItem(key)).toBeNull();
-  });
-
-  it("keeps the stored draft when a save fails", async () => {
-    const onSave = vi.fn(async () => {
-      throw new Error("Nope.");
-    });
-    render(editor({ initial: filledPack(), draftKey: key, onSave }));
-    rename("Edited title");
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Save changes" })[0]);
-    });
-    expect(sessionStorage.getItem(key)).toContain("Edited title");
-  });
-
-  it("keeps working when storage throws", () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("denied");
-    });
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("full");
-    });
-    render(editor({ initial: filledPack(), draftKey: key }));
-    rename("Edited title");
-    expect(screen.getByLabelText("Title")).toHaveValue("Edited title");
-    expect(saveStatus()).toHaveTextContent("Unsaved changes");
+    await click("Remove round 2");
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Remove round 2" }),
+    );
+    expect(button(/^Topic 2 for 400/)).toHaveAttribute("aria-current", "true");
+    await click("Save");
+    expect(onSave.mock.calls[0][0]).toEqual(writtenPack(6));
   });
 });
 
-describe("saving a new pack", () => {
+describe("a draft of the editor before this one", () => {
+  const draftKey = packDraftKey("account-1", "p1");
   afterEach(() => sessionStorage.clear());
 
-  function saveButtons() {
-    return screen.getAllByRole("button", { name: "Save pack" });
-  }
+  it("shows every category when there are more than two rounds can hold, to take some out", async () => {
+    writeStoredDraft(draftKey, writtenPack(13));
+    const onSave = saveMock();
+    render(editor({ draftKey, onSave }));
+    await click("Restore");
+    // They are all in round 2, because there is no third one.
+    const round2 = within(screen.getByRole("region", { name: "Round 2" }));
+    expect(round2.getByRole("textbox", { name: "Category 13 title" })).toHaveValue("Topic 13");
+    expect(screen.queryByRole("region", { name: "Round 3" })).toBeNull();
+    await click("Save");
+    expect(screen.getByRole("alert")).toHaveTextContent("Must be at most 12 categories.");
+    expect(onSave).not.toHaveBeenCalled();
 
-  it("locks edits while creating a pack and clears the new-pack draft on success", async () => {
-    const { promise, resolve } = Promise.withResolvers<void>();
-    const onSave = vi.fn(() => promise);
-    const draftKey = packDraftKey("account-1", null);
-    render(editor({ initial: filledPack(), isNew: true, onSave, draftKey }));
-    rename("Title at save");
-    fireEvent.click(saveButtons()[0]);
-
-    expect(screen.getByLabelText("Title")).toBeDisabled();
-    expect(screen.getByLabelText("Clue 1")).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Add category" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Import JSON" })).toBeDisabled();
-    expect(sessionStorage.getItem(draftKey)).toContain("Title at save");
-
-    await act(async () => resolve());
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ title: "Title at save" }),
-    );
-    expect(screen.getByLabelText("Title")).toBeDisabled();
-    expect(sessionStorage.getItem(draftKey)).toBeNull();
-  });
-
-  it("keeps Save off after the pack is created, so a second click can't copy it", async () => {
-    // Stays on this page, as the editor does while the redirect is still in progress.
-    const onSave = vi.fn(async () => {});
-    render(editor({ initial: filledPack(), isNew: true, onSave }));
-    await act(async () => {
-      fireEvent.click(saveButtons()[0]);
-    });
-    expect(onSave).toHaveBeenCalledTimes(1);
-    expect(saveStatus()).toHaveTextContent(/^Saved$/);
-    for (const button of saveButtons()) expect(button).toBeDisabled();
-    await act(async () => {
-      fireEvent.click(saveButtons()[0]);
-    });
-    expect(onSave).toHaveBeenCalledTimes(1);
-  });
-
-  it("waits for a started JSON import before allowing the first save", async () => {
-    const { promise, resolve } = Promise.withResolvers<string>();
-    const initial = filledPack();
-    const file = Object.assign(new File([], "pack.json"), { text: () => promise });
-    render(editor({ initial, isNew: true }));
-    const input = document.querySelector('input[accept="application/json,.json"]');
-    if (!input) throw new Error("No import input");
-    fireEvent.change(input, { target: { files: [file] } });
-    for (const button of saveButtons()) expect(button).toBeDisabled();
-
-    await act(async () =>
-      resolve(JSON.stringify(packForSave({ ...initial, title: "Imported pack" }))),
-    );
-    expect(screen.getByLabelText("Title")).toHaveValue("Imported pack");
-    for (const button of saveButtons()) expect(button).toBeEnabled();
-  });
-
-  it("offers Save again when creating the pack fails", async () => {
-    const onSave = vi.fn(async () => {
-      throw new Error("Nope.");
-    });
-    render(editor({ initial: filledPack(), isNew: true, onSave }));
-    await act(async () => {
-      fireEvent.click(saveButtons()[0]);
-    });
-    for (const button of saveButtons()) expect(button).toBeEnabled();
-    expect(screen.getByLabelText("Title")).toBeEnabled();
-    expect(saveStatus()).toHaveTextContent("Not saved yet");
-  });
-
-  it("lets an existing pack save again after more edits", async () => {
-    const onSave = vi.fn(async () => {});
-    render(editor({ initial: filledPack(), onSave }));
-    rename("First edit");
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Save changes" })[0]);
-    });
-    rename("Second edit");
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Save changes" })[0]);
-    });
-    expect(onSave).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("save conflicts", () => {
-  it("shows the server's message and keeps the author's work", async () => {
-    const onSave = vi.fn(async () => {
-      throw Object.assign(new Error("This pack changed in another tab."), { code: "conflict" });
-    });
-    render(editor({ initial: filledPack(), onSave }));
-    rename("My version");
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Save changes" })[0]);
-    });
-    expect(screen.getByRole("alert")).toHaveTextContent("This pack changed in another tab.");
-    expect(screen.getByLabelText("Title")).toHaveValue("My version");
-    expect(saveStatus()).toHaveTextContent("Unsaved changes");
-  });
-});
-
-describe("importing over unsaved edits", () => {
-  async function importPack(title: string) {
-    const json = JSON.stringify({ ...packForSave(filledPack()), title });
-    const file = Object.assign(new File([json], "other.json", { type: "application/json" }), {
-      text: async () => json,
-    });
-    const input = document.querySelector('input[type="file"]');
-    if (!input) throw new Error("No file input");
-    await act(async () => {
-      fireEvent.change(input, { target: { files: [file] } });
-    });
-  }
-
-  it("asks first when the draft is dirty, and Keep editing changes nothing", async () => {
-    render(editor({ initial: filledPack() }));
-    rename("My edits");
-    await importPack("Imported title");
-    expect(screen.getByRole("dialog", { name: "Replace your unsaved changes?" })).toBeVisible();
-    expect(screen.getByLabelText("Title")).toHaveValue("My edits");
-    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
-    expect(screen.getByLabelText("Title")).toHaveValue("My edits");
-  });
-
-  it("replaces the draft once confirmed", async () => {
-    render(editor({ initial: filledPack() }));
-    rename("My edits");
-    await importPack("Imported title");
-    fireEvent.click(screen.getByRole("button", { name: "Import and replace" }));
-    expect(screen.getByLabelText("Title")).toHaveValue("Imported title");
-  });
-
-  it("imports straight away when there is nothing to lose", async () => {
-    render(editor({ initial: filledPack() }));
-    await importPack("Imported title");
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByLabelText("Title")).toHaveValue("Imported title");
+    fireEvent.click(button(/^Topic 13 for 400/));
+    await click("Remove Topic 13");
+    await click("Remove category");
+    expect(screen.queryByRole("textbox", { name: "Category 13 title", hidden: true })).toBeNull();
+    await click("Save");
+    expect(onSave.mock.calls[0][0].categories).toHaveLength(12);
   });
 });
 
@@ -447,48 +368,50 @@ describe("clue pictures", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    sessionStorage.clear();
   });
 
-  function pendingUpload() {
-    let finish: (id: PictureId) => void = () => {};
+  /** Uploads that finish when the test says so, in any order. */
+  function pendingUploads() {
+    const finishers: ((id: PictureId) => void)[] = [];
     const upload = vi.fn<(jpeg: Blob) => Promise<PictureId>>(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve;
-        }),
+      () => new Promise((resolve) => finishers.push(resolve)),
     );
-    return { upload, finish: (id: PictureId) => act(async () => finish(id)) };
+    const finish = (index: number, id: PictureId) => act(async () => finishers[index](id));
+    return { upload, finish };
   }
 
-  function pick(label: string, file: File) {
-    const button = screen.getByRole("button", { name: new RegExp(`picture for ${label}$`) });
-    const input = button.closest(".ed-picture")?.querySelector('input[type="file"]');
-    if (!input) throw new Error(`No picture input for ${label}`);
+  /** Picks a file for the open clue. */
+  function pick(file: File) {
+    const input = document.querySelector('.ed-picture input[type="file"]');
+    if (!input) throw new Error("No picture input");
     fireEvent.change(input, { target: { files: [file] } });
   }
 
-  const saveButtons = () => screen.getAllByRole("button", { name: "Save changes" });
+  /** The test pack with a picture on its first clue. */
+  function illustrated(alt: string): QuestionPack {
+    const pack = writtenPack();
+    pack.categories[0].clues[0].picture = { id: OLD, alt };
+    return pack;
+  }
 
   it("uploads a picked picture as a JPEG and saves it with its description", async () => {
     fakeBrowserImages();
     const upload = vi.fn<(jpeg: Blob) => Promise<PictureId>>(async () => NEW);
-    const onSave = vi.fn<(pack: QuestionPack) => Promise<void>>(async () => {});
-    render(editor({ initial: filledPack(), onSave, onUploadPicture: upload }));
+    const onSave = saveMock();
+    render(editor({ onSave, onUploadPicture: upload }));
 
-    pick("clue 1", png());
-    await screen.findByRole("button", { name: "Replace picture for clue 1" });
+    pick(png());
+    await screen.findByRole("button", { name: "Replace picture" });
     expect(upload.mock.calls[0][0].type).toBe("image/jpeg");
     expect(screen.getByRole("img", { name: "Picture for this clue" })).toHaveAttribute(
       "src",
       `/api/pictures/${NEW}`,
     );
+    expect(button("Topic 1 for 200, Answer 1.1, with a picture")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Picture description"), {
-      target: { value: "A red barn" },
-    });
-    await act(async () => {
-      fireEvent.click(saveButtons()[0]);
-    });
+    type("Picture description", "A red barn");
+    await click("Save");
     expect(onSave.mock.calls[0][0].categories[0].clues[0].picture).toEqual({
       id: NEW,
       alt: "A red barn",
@@ -498,148 +421,129 @@ describe("clue pictures", () => {
   it("attaches a pasted picture, and leaves a text paste to the field", async () => {
     fakeBrowserImages();
     const upload = vi.fn(async () => NEW);
-    render(editor({ initial: filledPack(), onUploadPicture: upload }));
-    const prompt = screen.getByLabelText("Clue 2");
+    render(editor({ onUploadPicture: upload }));
 
-    const textPaste = createEvent.paste(prompt, { clipboardData: { files: [] } });
-    fireEvent(prompt, textPaste);
+    const textPaste = createEvent.paste(field("Clue"), { clipboardData: { files: [] } });
+    fireEvent(field("Clue"), textPaste);
     expect(textPaste.defaultPrevented).toBe(false);
     expect(upload).not.toHaveBeenCalled();
 
-    const picturePaste = createEvent.paste(prompt, { clipboardData: { files: [png()] } });
-    fireEvent(prompt, picturePaste);
+    const picturePaste = createEvent.paste(field("Clue"), { clipboardData: { files: [png()] } });
+    fireEvent(field("Clue"), picturePaste);
     expect(picturePaste.defaultPrevented).toBe(true);
-    await screen.findByRole("button", { name: "Replace picture for clue 2" });
-    expect(screen.getByRole("button", { name: "Add picture for clue 1" })).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Replace picture" });
   });
 
-  it("attaches a picture dropped on the final clue", async () => {
+  it("gives a picture to the cell it is dropped on, and opens that clue", async () => {
     fakeBrowserImages();
-    render(editor({ initial: filledPack(), onUploadPicture: async () => NEW }));
-    fireEvent.drop(screen.getByLabelText("Final clue"), { dataTransfer: { files: [png()] } });
-    await screen.findByRole("button", { name: "Replace picture for the final clue" });
+    render(editor({ onUploadPicture: async () => NEW }));
+    fireEvent.drop(button("Topic 1, final clue, Final answer"), {
+      dataTransfer: { files: [png()] },
+    });
+    await screen.findByRole("button", {
+      name: "Topic 1, final clue, Final answer, with a picture",
+    });
+    expect(field("Clue")).toHaveValue("Final prompt");
   });
 
-  it("keeps Save off while a picture uploads", async () => {
+  it("holds Save and Host while a picture uploads, also for another clue", async () => {
     fakeBrowserImages();
-    const { upload, finish } = pendingUpload();
-    render(editor({ initial: filledPack(), onUploadPicture: upload }));
-    rename("Edited title");
-    for (const button of saveButtons()) expect(button).toBeEnabled();
+    const { upload, finish } = pendingUploads();
+    render(editor({ onUploadPicture: upload }));
+    pick(png());
+    expect(button("Uploading…")).toBeInTheDocument();
+    fireEvent.click(button(/^Topic 1 for 400/));
+    expect(button("Add picture")).toBeInTheDocument();
+    expect(saveStatus()).toHaveTextContent("Uploading picture…");
+    // The saved pack is finished, but it doesn't have the picture.
+    expect(button("Host a game")).toBeDisabled();
+    type("Pack title", "Edited title");
+    expect(button("Save")).toBeDisabled();
+    expect(button("Host a game")).toBeDisabled();
 
-    pick("clue 1", png());
-    await screen.findByRole("button", { name: "Uploading… for clue 1" });
-    for (const button of saveButtons()) expect(button).toBeDisabled();
-
-    await finish(NEW);
-    expect(screen.getByRole("button", { name: "Replace picture for clue 1" })).toBeVisible();
-    for (const button of saveButtons()) expect(button).toBeEnabled();
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    await finish(0, NEW);
+    expect(button("Topic 1 for 200, Answer 1.1, with a picture")).toBeInTheDocument();
+    expect(button("Save")).toBeEnabled();
+    expect(button("Host a game")).toBeEnabled();
   });
 
   it("drops an upload that finishes after its picture was removed", async () => {
     fakeBrowserImages();
-    const { upload, finish } = pendingUpload();
-    const pack = filledPack();
-    const initial = withPicture(pack, pack.categories[0].clues[0].id, () => ({
-      id: OLD,
-      alt: "Old barn",
-    }));
-    render(editor({ initial, onUploadPicture: upload }));
+    const { upload, finish } = pendingUploads();
+    render(editor({ initial: illustrated("Old barn"), onUploadPicture: upload }));
     expect(screen.getByRole("img", { name: "Old barn" })).toBeInTheDocument();
-
-    pick("clue 1", png());
-    await screen.findByRole("button", { name: "Uploading… for clue 1" });
-    fireEvent.click(screen.getByRole("button", { name: "Remove picture from clue 1" }));
+    pick(png());
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    await click("Remove picture");
     expect(screen.queryByRole("img")).toBeNull();
 
-    await finish(NEW);
+    await finish(0, NEW);
     expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.getByRole("button", { name: "Add picture for clue 1" })).toBeVisible();
-    for (const button of saveButtons()) expect(button).toBeEnabled();
+    expect(button("Add picture")).toBeVisible();
+    expect(button("Save")).toBeEnabled();
   });
 
-  it("forgets an upload that finishes after a pack is imported", async () => {
+  it("doesn't wait for the picture of a category that was removed", async () => {
     fakeBrowserImages();
-    const { upload, finish } = pendingUpload();
-    const initial = filledPack();
-    const imported = withPicture(initial, initial.categories[0].clues[0].id, () => ({
-      id: OLD,
-      alt: "Imported barn",
-    }));
-    const json = JSON.stringify(packForSave(imported));
-    const file = Object.assign(new File([json], "other.json", { type: "application/json" }), {
-      text: async () => json,
-    });
-    render(editor({ initial, onUploadPicture: upload }));
-
-    pick("clue 1", png());
-    await screen.findByRole("button", { name: "Uploading… for clue 1" });
-    const importInput = document.querySelector('input[accept="application/json,.json"]');
-    if (!importInput) throw new Error("No import input");
-    await act(async () => {
-      fireEvent.change(importInput, { target: { files: [file] } });
-    });
-    expect(screen.getByRole("img", { name: "Imported barn" })).toBeInTheDocument();
-
-    await finish(NEW);
-    expect(screen.getByRole("img", { name: "Imported barn" })).toHaveAttribute(
-      "src",
-      `/api/pictures/${OLD}`,
-    );
-    for (const button of saveButtons()) expect(button).toBeEnabled();
-  });
-
-  it("ignores an upload from before an import while a newer one runs", async () => {
-    fakeBrowserImages();
-    const finishers: ((id: PictureId) => void)[] = [];
-    const upload = vi.fn<(jpeg: Blob) => Promise<PictureId>>(
-      () =>
-        new Promise((resolve) => {
-          finishers.push(resolve);
-        }),
-    );
-    const initial = filledPack();
-    const json = JSON.stringify(packForSave({ ...initial, title: "Imported" }));
-    const file = Object.assign(new File([json], "other.json", { type: "application/json" }), {
-      text: async () => json,
-    });
-    render(editor({ initial, onUploadPicture: upload }));
-
-    pick("clue 1", png());
-    await screen.findByRole("button", { name: "Uploading… for clue 1" });
-    const importInput = document.querySelector('input[accept="application/json,.json"]');
-    if (!importInput) throw new Error("No import input");
-    await act(async () => {
-      fireEvent.change(importInput, { target: { files: [file] } });
-    });
-    pick("clue 1", png());
-    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
-
-    await act(async () => finishers[0](OLD));
+    const { upload, finish } = pendingUploads();
+    render(editor({ initial: writtenPack(2), onUploadPicture: upload }));
+    pick(png());
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    expect(button("Save")).toBeDisabled();
+    await click("Remove Topic 1");
+    await click("Remove category");
+    expect(saveStatus()).toHaveTextContent("Unsaved changes");
+    expect(button("Save")).toBeEnabled();
+    await finish(0, NEW);
     expect(screen.queryByRole("img")).toBeNull();
-    expect(screen.getByRole("button", { name: "Uploading… for clue 1" })).toBeVisible();
-    for (const button of saveButtons()) expect(button).toBeDisabled();
-
-    await act(async () => finishers[1](NEW));
-    expect(screen.getByRole("img", { name: "Picture for this clue" })).toHaveAttribute(
-      "src",
-      `/api/pictures/${NEW}`,
-    );
   });
 
-  it("sends a picture error's link to the clue's picture button", () => {
-    const message = "This picture isn't in your account any more. Add it again.";
+  it("forgets the uploads of a discarded draft, also while a newer one runs", async () => {
+    fakeBrowserImages();
+    const { upload, finish } = pendingUploads();
+    const draftKey = packDraftKey("account-1", "p1");
+    writeStoredDraft(draftKey, { ...writtenPack(), title: "My draft" }, "version-1");
     render(
       editor({
-        initial: filledPack(),
-        initialErrors: [{ path: "categories[0].clues[0].picture", message }],
+        initial: illustrated("Old barn"),
+        savedUpdatedAt: "version-2",
+        draftKey,
+        onUploadPicture: upload,
       }),
     );
-    Element.prototype.scrollIntoView = vi.fn();
-    fireEvent.click(screen.getByRole("link", { name: "Things · clue 1 picture" }));
-    const button = screen.getByRole("button", { name: "Add picture for clue 1" });
-    expect(button).toHaveFocus();
-    expect(button).toHaveAccessibleDescription(message);
+    await click("Restore");
+    pick(png());
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    await click("Discard draft");
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Discard draft" }),
+    );
+    pick(png());
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+
+    const picture = () => screen.getByRole("img", { name: "Old barn" });
+    await finish(0, `pic_${"c".repeat(43)}` as PictureId);
+    expect(picture()).toHaveAttribute("src", `/api/pictures/${OLD}`);
+    expect(button("Save")).toBeDisabled();
+    await finish(1, NEW);
+    expect(picture()).toHaveAttribute("src", `/api/pictures/${NEW}`);
+    expect(button("Save")).toBeEnabled();
+  });
+
+  it("forgets an upload that finishes after its author left without saving", async () => {
+    fakeBrowserImages();
+    const { upload, finish } = pendingUploads();
+    const draftKey = packDraftKey("account-1", "p1");
+    const onNavigate = vi.fn();
+    render(editor({ draftKey, onNavigate, onUploadPicture: upload }));
+    pick(png());
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("link", { name: "Back to my packs" }));
+    await click("Leave without saving");
+    expect(onNavigate).toHaveBeenCalledExactlyOnceWith("/packs");
+    await finish(0, NEW); // The next page is still on its way.
+    expect(sessionStorage.getItem(draftKey)).toBeNull();
   });
 
   it("shows why an upload failed and changes nothing", async () => {
@@ -647,10 +551,10 @@ describe("clue pictures", () => {
     const upload = vi.fn(async (): Promise<PictureId> => {
       throw new Error("Your account can store at most 100 MiB of pictures.");
     });
-    render(editor({ initial: filledPack(), onUploadPicture: upload }));
-    pick("clue 1", png());
+    render(editor({ onUploadPicture: upload }));
+    pick(png());
     expect(await screen.findByText(/at most 100 MiB of pictures/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Add picture for clue 1" })).toBeVisible();
-    expect(within(saveStatus()).getByText("Saved")).toBeVisible();
+    expect(button("Add picture")).toBeVisible();
+    expect(saveStatus()).toHaveTextContent(/^Saved$/);
   });
 });

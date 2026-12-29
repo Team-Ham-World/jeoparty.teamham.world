@@ -201,16 +201,8 @@ export function SoundControls({
           </>
         }
       >
-        {channelSwitch(
-          "effects",
-          "Sound effects",
-          "Hear players join, buzz in and score. A bell marks time’s up.",
-        )}
-        {channelSwitch(
-          "music",
-          "Music",
-          "“The Floor Is Yours” plays in the lobby and final round, with short fanfares for new rounds and results.",
-        )}
+        {channelSwitch("effects", "Sound effects", "Buzzes, points and time’s up")}
+        {channelSwitch("music", "Music", "Lobby, new rounds, final round and results")}
         <label className="sound-volume">
           Volume
           <input

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PackSummary } from "@/features/network/protocol";
 import { PACKS, SESSION_SIGNED_IN, SESSION_SIGNED_OUT } from "@/features/preview/fixtures";
 import { SignInNotice } from "@/features/ui/page-chrome";
 import { normalizeRoomCode } from "./code-field";
@@ -107,6 +108,65 @@ describe("home", () => {
     expect(join).toHaveClass("on-seat"); // lit, like the buzzer
     fireEvent.click(join);
     expect(onJoin).toHaveBeenCalledWith("BCDFG");
+  });
+
+  describe("hosting", () => {
+    function hostRow(packs: PackSummary[] | null, onCreateGame = vi.fn(async () => {})) {
+      render(
+        <HomeScreen
+          session={SESSION_SIGNED_IN}
+          packs={packs}
+          onCreateGame={onCreateGame}
+          onJoin={() => {}}
+          onSignOut={() => {}}
+        />,
+      );
+      return onCreateGame;
+    }
+    const picker = () => screen.getByRole("combobox", { name: "Question pack" });
+    const create = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Create game" }));
+      });
+    const unfinished = PACKS.find((pack) => pack.toGo > 0)!;
+
+    it("creates a game with the chosen pack", async () => {
+      const onCreateGame = hostRow(PACKS);
+      fireEvent.change(picker(), { target: { value: PACKS[2].id } });
+      expect(picker()).toHaveDisplayValue("Scarlet's Birthday Bash · 30 clues");
+      await create();
+      expect(onCreateGame).toHaveBeenCalledWith(PACKS[2].id);
+    });
+
+    it("starts with the own pack worked on last that is finished", async () => {
+      const own = PACKS[2];
+      const onCreateGame = hostRow([PACKS[0], unfinished, own, { ...own, id: "older" }]);
+      expect(picker()).toHaveValue(own.id);
+      expect(screen.getByRole("option", { name: "Kitchen Disasters · 12 to go" })).toBeDisabled();
+      await create();
+      expect(onCreateGame).toHaveBeenCalledWith(own.id);
+    });
+
+    it("starts with a built-in pack while no own one is finished", () => {
+      hostRow([PACKS[0], PACKS[1], { ...unfinished, title: "" }]);
+      expect(picker()).toHaveValue(PACKS[0].id);
+      expect(screen.getByRole("option", { name: "Untitled pack · 12 to go" })).toBeDisabled();
+    });
+
+    it("leaves the pack to the server while the list isn't there", async () => {
+      const onCreateGame = hostRow(null);
+      expect(picker()).toBeDisabled();
+      await create();
+      expect(onCreateGame).toHaveBeenCalledWith(undefined);
+    });
+
+    it("goes straight to a new pack from here", () => {
+      hostRow(PACKS);
+      expect(screen.getByRole("link", { name: "Make your own pack" })).toHaveAttribute(
+        "href",
+        "/packs/new",
+      );
+    });
   });
 
   it("lets you take the floor: the page turns the color of the seat you press", () => {

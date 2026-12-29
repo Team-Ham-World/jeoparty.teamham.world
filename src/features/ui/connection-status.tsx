@@ -53,16 +53,16 @@ export function closedCopy(
     case "removed":
       return {
         title: "You were removed from this room",
-        body: "The host took you off the player list. You can join a different game from home.",
-        action: "home",
-        actionLabel: "Go home",
+        body: "The host took you off the player list.",
+        action: "reload",
+        actionLabel: "Join again",
       };
     case "left":
       return {
         title: "You left this room",
-        body: "Thanks for playing! You can join again from home with the room code.",
-        action: "home",
-        actionLabel: "Go home",
+        body: "Thanks for playing!",
+        action: "reload",
+        actionLabel: "Join again",
       };
     case "signedInElsewhere":
       return {
@@ -88,7 +88,7 @@ export function closedCopy(
     case "displayRevoked":
       return {
         title: "This screen was disconnected",
-        body: "The host made a new display link. Open the new link on this screen to keep showing the game.",
+        body: "The host made a new link. Open it on this screen to keep showing the game.",
         action: "home",
         actionLabel: "Go home",
       };
@@ -114,7 +114,7 @@ export function closedCopy(
         title: "Disconnected",
         body:
           role === "display"
-            ? "This display can’t reach the room. Ask the host for a new display link."
+            ? "This screen can’t reach the room. Ask the host for a new link."
             : "We can’t reach this room right now.",
         action: "reload",
         actionLabel: "Try again",

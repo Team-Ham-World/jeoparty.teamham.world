@@ -53,6 +53,12 @@ describe("HAM OAuth port from Pusoy", () => {
     "//evil.invalid",
     "/r/ABCDE",
     "/packs/a?redirect=evil",
+    "/packs/a?room=../bad",
+    "/packs/a?room=BCDFG&redirect=evil",
+    "/packs/a?room=BCDFG?room=BCDFG",
+    "//evil.invalid?room=BCDFG",
+    "/packs?room=BCDFG",
+    "/host/BCDFG?room=BCDFG",
     "/host/BCDFG/../bad",
   ])("rejects unsafe return path %s", async (path) => {
     h = await harness();
@@ -60,15 +66,28 @@ describe("HAM OAuth port from Pusoy", () => {
     const r = await b.callback(await b.decide(await b.beginLogin(path)));
     expect(r.headers.get("location")).toBe("/");
   });
-  it.each(["/", "/r/BCDFG", "/host/BCDFG", "/packs", "/packs/own-pack"])(
-    "preserves allowlisted path %s",
-    async (path) => {
-      h = await harness();
-      const b = new Browser(h);
-      const r = await b.callback(await b.decide(await b.beginLogin(path)));
-      expect(r.headers.get("location")).toBe(path);
-    },
-  );
+  it.each([
+    "/",
+    "/r/BCDFG",
+    "/host/BCDFG",
+    "/packs",
+    "/packs/own-pack",
+    "/packs/own-pack?room=BCDFG",
+  ])("preserves allowlisted path %s", async (path) => {
+    h = await harness();
+    const b = new Browser(h);
+    const r = await b.callback(await b.decide(await b.beginLogin(path)));
+    expect(r.headers.get("location")).toBe(path);
+  });
+  it.each([
+    ["/packs/own-pack", "/packs/own-pack?auth_error=denied"],
+    ["/packs/own-pack?room=BCDFG", "/packs/own-pack?room=BCDFG&auth_error=denied"],
+  ])("adds why it failed to %s", async (path, expected) => {
+    h = await harness();
+    const b = new Browser(h);
+    const r = await b.callback(await b.decide(await b.beginLogin(path), { deny: true }));
+    expect(r.headers.get("location")).toBe(expected);
+  });
   it("rejects mismatch and wrong-browser state without consuming the rightful attempt", async () => {
     h = await harness();
     const a = new Browser(h),

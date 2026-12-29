@@ -1,6 +1,6 @@
 import type { EngineApi, GameEvent } from "./contract";
 import { execute, rejection } from "./commands";
-import { defaultSettings } from "./rules";
+import { defaultSettings, startingSettings } from "./rules";
 import { restore } from "./restore";
 import { displayView, hostView, playerView } from "./views";
 
@@ -12,20 +12,7 @@ export const engine: EngineApi = {
     rng: seed >>> 0,
     phase: "lobby",
     pack: null,
-    settings: {
-      categoriesPerRound: 6,
-      rounds: 1,
-      wagerClues: [1, 2],
-      finalRound: true,
-      fairBuzzing: true,
-      falseStartLockout: true,
-      timers: {
-        enabled: true,
-        buzzWindowMs: 10_000,
-        answerWindowMs: 10_000,
-        finalAnswerMs: 45_000,
-      },
-    },
+    settings: structuredClone(startingSettings),
     players: [],
     waitingPlayers: [],
     departedPlayerIds: [],

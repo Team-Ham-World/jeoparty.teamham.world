@@ -104,8 +104,7 @@ export function HowItWorks(visitor: Visitor) {
         <li>
           <Tv {...visitor} />
           <p>
-            <strong>The host</strong> creates a game, picks a question pack and puts the board on a
-            TV with the display link.
+            <strong>The host</strong> picks a question pack and puts the board on the big screen.
           </p>
         </li>
         <li>

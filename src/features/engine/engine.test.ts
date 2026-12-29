@@ -85,7 +85,7 @@ function game(seed = 123) {
   const finishClue = () => {
     const clueId = s.clue!.clueId;
     if (s.clue!.stage === "wager") run({ type: "endAttempts", clueId });
-    run({ type: "reveal", clueId });
+    if (s.clue!.stage !== "revealed") run({ type: "reveal", clueId });
     run({ type: "returnToBoard", clueId });
   };
   return {
@@ -123,7 +123,7 @@ describe("lobby, settings and permissions", () => {
     g.reject({ type: "endGame" }, "wrongPhase");
     g.reject({ type: "adjustScore", playerId: "a", delta: 1, reason: "x" }, "wrongPhase");
   });
-  it("uses defaults based on pack size and resets on a pack change", () => {
+  it("takes the board from the pack's size and keeps the host's other settings", () => {
     const g = game();
     g.lobby();
     expect(g.s.settings).toEqual({
@@ -135,13 +135,17 @@ describe("lobby, settings and permissions", () => {
       falseStartLockout: true,
       timers: { enabled: true, buzzWindowMs: 10000, answerWindowMs: 10000, finalAnswerMs: 45000 },
     });
-    g.run({ type: "updateSettings", patch: { finalRound: false, timers: { enabled: false } } });
+    const own: SettingsPatch = { finalRound: false, timers: { buzzWindowMs: 20000 } };
+    g.run({ type: "updateSettings", patch: { ...own, wagerClues: [3, 0] } });
+    g.run({ type: "setPack", pack: { ...pack(), title: "Same size, new words" } });
+    expect(g.s.settings).toMatchObject({ ...own, categoriesPerRound: 3, wagerClues: [3, 0] });
     g.run({ type: "setPack", pack: pack("ham-starter-pack") });
     expect(g.s.settings).toMatchObject({
+      ...own,
       categoriesPerRound: 6,
       rounds: 2,
-      finalRound: true,
-      timers: { enabled: true },
+      wagerClues: [3, 0],
+      fairBuzzing: false,
     });
     const tiny = pack();
     tiny.categories = tiny.categories.slice(0, 1);
@@ -150,6 +154,7 @@ describe("lobby, settings and permissions", () => {
     const settings = engine.defaultSettings(tiny);
     expect(settings.wagerClues).toEqual([1, 1]);
     g.run({ type: "setPack", pack: tiny });
+    expect(g.s.settings).toMatchObject({ categoriesPerRound: 1, rounds: 1, wagerClues: [1, 0] });
     g.run({ type: "startGame" });
   });
   it.each<SettingsPatch>([
@@ -160,6 +165,7 @@ describe("lobby, settings and permissions", () => {
     { wagerClues: [-1, 0] },
     { wagerClues: [4, 0] },
     { wagerClues: [0, 1.5] },
+    { wagerClues: [null, 4] },
     { timers: { buzzWindowMs: 2999 } },
     { timers: { buzzWindowMs: 60001 } },
     { timers: { answerWindowMs: 2999 } },
@@ -170,6 +176,14 @@ describe("lobby, settings and permissions", () => {
     const g = game();
     g.lobby();
     g.reject({ type: "updateSettings", patch }, "invalidSettings");
+  });
+  it("changes the wager clues of one round and leaves the other's", () => {
+    const g = game();
+    g.lobby();
+    g.run({ type: "updateSettings", patch: { wagerClues: [null, 3] } });
+    expect(g.s.settings.wagerClues).toEqual([1, 3]);
+    g.run({ type: "updateSettings", patch: { wagerClues: [0, null] } });
+    expect(g.s.settings.wagerClues).toEqual([0, 3]);
   });
   it("accepts bounds and constrains wager counts to actual cells", () => {
     const g = game();
@@ -320,6 +334,39 @@ describe("boards, control, ordinary clues and wagers", () => {
     g.reject({ type: "selectClue", clueId: "missing" }, "unknownClue");
     expect(g.s.scoreLog.map((e) => e.kind)).toEqual(["clue", "clue"]);
   });
+  it("reveals the answer in the same step as a right one, but leaves a miss to the host", () => {
+    const g = game();
+    g.start();
+    const publicAnswers = () => [
+      engine.displayView(g.s, 100).clue!.answer,
+      engine.playerView(g.s, "a", 100)!.clue!.answer,
+      engine.playerView(g.s, "b", 100)!.clue!.answer,
+    ];
+    const id = g.select();
+    const { answer } = g.s.clue!;
+    g.run({ type: "openBuzzers", clueId: id, leadMs: 0 });
+    g.run(g.buzzCommand(id), alice);
+    g.judge(false);
+    expect(g.s.clue!.stage).toBe("closed");
+    expect(publicAnswers()).toEqual([null, null, null]);
+
+    g.run({ type: "openBuzzers", clueId: id, leadMs: 0 });
+    g.run(g.buzzCommand(id), bob);
+    const attemptId = g.s.clue!.attempts[1].id;
+    const judge = { type: "judge", clueId: id, attemptId, correct: true } as const;
+    const result = engine.apply(g.s, host, judge, g.s.updatedAt);
+    // One event: a second one would hide the verdict from screens, which only see the last.
+    expect(result).toMatchObject({
+      ok: true,
+      events: [{ kind: "judged", playerId: "b", correct: true }],
+    });
+    g.run(judge);
+    expect(g.s.clue!.stage).toBe("revealed");
+    expect(publicAnswers()).toEqual([answer, answer, answer]);
+    expect(engine.hostView(g.s, 100).allowedCommands).toContain("returnToBoard");
+    g.reject({ type: "reveal", clueId: id }, "wrongPhase");
+    g.reject({ type: "endAttempts", clueId: id }, "wrongPhase");
+  });
   it("exhausts eligible players and can end attempts or reveal without a buzz", () => {
     const g = game();
     g.start();
@@ -358,6 +405,8 @@ describe("boards, control, ordinary clues and wagers", () => {
     g.judge(false);
     expect(g.s.players.find((p) => p.id === controller)!.score).toBe(-700);
     expect(g.s.controllerId).toBe(controller);
+    expect(g.s.clue!.stage).toBe("closed");
+    expect(engine.displayView(g.s, 100).clue!.answer).toBeNull();
     g.finishClue();
     const p = pack();
     const h = game();
@@ -369,6 +418,8 @@ describe("boards, control, ordinary clues and wagers", () => {
     const another = h.select(true);
     h.run({ type: "submitWager", clueId: another, amount: 5 });
     h.judge(true);
+    expect(h.s.clue!.stage).toBe("revealed");
+    expect(engine.displayView(h.s, 100).clue!.answer).toBe(h.s.clue!.answer);
     h.finishClue();
     expect(h.s.players.some((p) => p.score === 5)).toBe(true);
   });
@@ -450,12 +501,47 @@ describe("final round, results and complete games", () => {
       g.select();
       g.finishClue();
     }
-    expect(g.s.final!.prompt).toBe(p.categories[1].finalClue.prompt);
+    expect(g.s.final!.prompt).toBe(p.categories[1].finalClue!.prompt);
     const a = game(888);
     const b = game(888);
     toFinal(a);
     toFinal(b);
     expect(a.s.final).toEqual(b.s.final);
+  });
+  it("finds the final clue wherever the pack has one", () => {
+    const withFinalOnly = (index: number) => {
+      const p = pack();
+      p.categories.forEach((category, i) => {
+        if (i !== index) delete category.finalClue;
+      });
+      return p;
+    };
+    // Every category is on the board, and only the second one has a final clue.
+    for (const seed of [1, 2, 3]) {
+      const g = game(seed);
+      const p = withFinalOnly(1);
+      toFinal(g, p);
+      expect(g.s.final).toMatchObject({
+        categoryTitle: p.categories[1].title,
+        prompt: p.categories[1].finalClue!.prompt,
+      });
+    }
+    // One category on the board: the first unused one has none, so the next one's is used.
+    const g = game();
+    const p = withFinalOnly(2);
+    g.start(p, { categoriesPerRound: 1, wagerClues: [0, 0] });
+    g.run({ type: "adjustScore", playerId: "a", delta: 10, reason: "Correction" });
+    while (g.s.phase === "board") {
+      g.select();
+      g.finishClue();
+    }
+    expect(g.s.final!.prompt).toBe(p.categories[2].finalClue!.prompt);
+  });
+  it("only starts with a finished pack", () => {
+    const g = game();
+    const p = pack();
+    p.categories[1].clues[2].answer = "";
+    g.reject({ type: "setPack", pack: p }, "invalidSettings");
   });
   it("eligibility is fixed; submissions are editable; locks use zero and empty defaults; tied scores reveal later join first", () => {
     const g = game();
@@ -648,6 +734,28 @@ describe("timers, pause, presence and recovery", () => {
     f.run({ type: "timerExpired", timerId: t.timerId }, system, 47000);
     expect(f.s.final!.stage).toBe("judging");
   });
+  it("reveals a right answer that an older save left waiting for the host, and no other", () => {
+    const g = game();
+    g.start();
+    const id = g.select();
+    const judgeAs = (actor: Actor, correct: boolean) => {
+      g.run({ type: "openBuzzers", clueId: id, leadMs: 0 });
+      g.run(g.buzzCommand(id), actor);
+      g.judge(correct);
+    };
+    judgeAs(alice, false);
+    expect(engine.restore(JSON.parse(JSON.stringify(g.s)))!.clue!.stage).toBe("closed");
+    judgeAs(bob, true);
+    const old = JSON.parse(JSON.stringify(g.s));
+    old.clue.stage = "closed"; // As this moment was saved before 2026-12-28.
+    const restored = engine.restore(old)!;
+    expect(restored.clue!.stage).toBe("revealed");
+    expect(restored.players).toMatchObject(g.s.players.map(({ id, score }) => ({ id, score })));
+    const resumed = engine.apply(restored, host, { type: "resume" }, 50000);
+    if (!resumed.ok) throw new Error("Resume failed");
+    const back = { type: "returnToBoard", clueId: id } as const;
+    expect(engine.apply(resumed.state, host, back, 50000).ok).toBe(true);
+  });
   it("round-trips JSON into a paused state and preserves remaining time, rng, scores and clue progress", () => {
     const g = game();
     g.start();
@@ -716,7 +824,7 @@ describe("privacy, views, and defensive input handling", () => {
     for (const v of publicViews(g)) {
       const json = JSON.stringify(v);
       for (const c of g.s.pack!.categories)
-        for (const clue of [...c.clues, c.finalClue]) expect(json).not.toContain(clue.answer);
+        for (const clue of [...c.clues, c.finalClue!]) expect(json).not.toContain(clue.answer);
       for (const category of v.board!.categories)
         for (const cell of category.cells)
           expect(Object.keys(cell)).toEqual(["clueId", "value", "state"]);
@@ -741,7 +849,6 @@ describe("privacy, views, and defensive input handling", () => {
       expect(JSON.stringify(v)).not.toContain(answer);
     }
     g.judge();
-    g.run({ type: "reveal", clueId: id });
     for (const v of publicViews(g)) expect(v.clue!.answer).toBe(answer);
   });
   it("keeps other final submissions private until reveal and wagers private until judgment", () => {
@@ -1077,7 +1184,7 @@ describe("picture privacy and recovery", () => {
     const p = pack();
     for (const category of p.categories) {
       for (const clue of category.clues) clue.picture = { ...picture };
-      category.finalClue.picture = { ...picture };
+      category.finalClue!.picture = { ...picture };
     }
     return p;
   }

@@ -1,14 +1,15 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef } from "react";
 import {
+  MAX_PICTURE_ALT,
   MAX_PICTURE_BYTES,
   pictureSrc,
   type CluePicture as PackPicture,
   type PictureId,
 } from "@/features/content";
 import { CluePicture } from "@/features/ui/clue-picture";
-import { fieldId } from "./pack-draft";
+import { Icon } from "@/features/ui/icons";
 
 const JPEG_ATTEMPTS = [
   [1600, 0.82],
@@ -54,37 +55,42 @@ export function firstImageFile(files: FileList | readonly File[] | undefined): F
   return [...(files ?? [])].find((file) => file.type.startsWith("image/")) ?? null;
 }
 
+/** The open clue's picture: a button until there is one, then a small one with its controls beside it. */
 export function PictureField({
-  cluePath,
-  clueName,
   picture,
   uploading,
-  error,
   onFile,
   onRemove,
-  description,
+  onDescribe,
 }: {
-  cluePath: string;
-  clueName: string;
   picture: PackPicture | undefined;
   uploading: boolean;
-  error?: string;
   onFile: (file: File) => void;
   onRemove: () => void;
-  description: ReactNode;
+  onDescribe: (alt: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const id = fieldId(`${cluePath}.picture`);
   return (
-    <div className={`ed-picture ${picture ? "ed-picture--set" : ""}`}>
+    <div className="ed-picture">
       {picture ? (
-        <CluePicture
-          picture={{ src: pictureSrc(picture.id), alt: picture.alt }}
-          className="ed-picture__preview"
-        />
+        <>
+          <CluePicture
+            picture={{ src: pictureSrc(picture.id), alt: picture.alt }}
+            className="ed-picture__preview"
+          />
+          <label className="field">
+            <span className="field__label">Picture description</span>
+            <input
+              className="input"
+              value={picture.alt}
+              maxLength={MAX_PICTURE_ALT}
+              placeholder="Not the answer"
+              onChange={(event) => onDescribe(event.target.value)}
+            />
+          </label>
+        </>
       ) : null}
-      {description}
-      <div className="ed-picture__actions">
+      <div className="row">
         <input
           ref={input}
           type="file"
@@ -99,28 +105,31 @@ export function PictureField({
           }}
         />
         <button
-          id={id}
           type="button"
           className="btn btn--small"
           aria-busy={uploading || undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
           onClick={() => input.current?.click()}
         >
-          {uploading ? "Uploading…" : picture ? "Replace picture" : "Add picture"}{" "}
-          <span className="sr-only">for {clueName}</span>
+          {uploading ? (
+            "Uploading…"
+          ) : picture ? (
+            <span>
+              Replace <span className="sr-only">picture</span>
+            </span>
+          ) : (
+            <>
+              <Icon name="picture" /> Add picture
+            </>
+          )}
         </button>
         {picture ? (
           <button type="button" className="btn btn--small btn--quiet" onClick={onRemove}>
-            Remove picture <span className="sr-only">from {clueName}</span>
+            Remove <span className="sr-only">picture</span>
           </button>
-        ) : null}
-        <span className="field__hint">Or paste or drop a picture on this clue.</span>
+        ) : (
+          <span className="field__hint ed-picture__hint">or paste or drop one</span>
+        )}
       </div>
-      {error ? (
-        <span id={`${id}-error`} className="field__error">
-          {error}
-        </span>
-      ) : null}
     </div>
   );
 }

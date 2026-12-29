@@ -3,8 +3,10 @@ import { CSRF_HEADER } from "../protocol";
 import {
   ApiError,
   createDisplayLink,
+  createPack,
   createRoom,
   deletePack,
+  duplicatePack,
   getSession,
   joinRoom,
   listMyRooms,
@@ -106,12 +108,32 @@ describe("api helpers", () => {
     ]);
   });
 
-  it("turns network failures into a readable ApiError", async () => {
+  it("turns network failures into a readable ApiError, also halfway through the answer", async () => {
+    const lost = async () => Promise.reject(new TypeError("Failed to fetch"));
+    vi.stubGlobal("fetch", vi.fn(lost));
+    await expect(getSession()).rejects.toMatchObject({ code: "network", status: 0 });
+    stubFetch(() => Object.assign(new Response(), { text: lost }));
+    await expect(getSession()).rejects.toMatchObject({ code: "network", status: 0 });
+  });
+
+  it("gives up on changing a pack after a while, because the next page waits for that", async () => {
+    const giveUp = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(giveUp.signal);
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))),
+      (_path: string, { signal }: RequestInit) =>
+        new Promise((_, reject) => signal!.addEventListener("abort", () => reject(signal!.reason))),
     );
-    await expect(getSession()).rejects.toMatchObject({ code: "network", status: 0 });
+    const changes = [
+      createPack("t", {}),
+      updatePack("t", "p1", {}),
+      duplicatePack("t", "p1"),
+      deletePack("t", "p1"),
+    ];
+    expect(timeout.mock.calls).toEqual(changes.map(() => [60_000]));
+    giveUp.abort();
+    for (const change of changes) await expect(change).rejects.toMatchObject({ code: "network" });
+    timeout.mockRestore();
   });
 });
 

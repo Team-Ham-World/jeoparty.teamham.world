@@ -73,16 +73,16 @@ export async function createGame(host: Page, username: string, packTitle: string
   return host.url().split("/").pop()!;
 }
 
-/** Host lobby: make a display link and return it. */
+/** Host lobby: the link that opens the big screen on another device. */
 export async function displayLink(host: Page): Promise<string> {
-  const make = host.getByRole("button", { name: "Get display link" });
-  if (await make.isVisible()) await make.click();
-  const field = host.getByRole("textbox", { name: "Display link" });
+  const show = host.getByRole("button", { name: "Open on another device" });
+  if (await show.isVisible()) await show.click();
+  const field = host.getByRole("textbox", { name: "Big screen link" });
   await expect(field).toHaveValue(/\/display\/[A-Z]{5}#key=/);
   return field.inputValue();
 }
 
-/** Opens a TV link: the screen claims the key, strips it from the address bar, then connects. */
+/** Opens that link on a TV: the screen claims the key, strips it from the address bar, then connects. */
 export async function openDisplay(tv: Page, link: string): Promise<void> {
   await tv.goto(link);
   await expect(tv.locator(".tv-head")).toBeVisible();
@@ -106,28 +106,38 @@ export async function joinAsPlayer(
   ).toBeVisible();
 }
 
-/** Lobby settings form helpers. */
-export async function saveSettings(
-  host: Page,
-  changes: (host: Page) => Promise<void>,
-): Promise<void> {
-  await changes(host);
-  await host.getByRole("button", { name: "Save settings" }).click();
-  await expect(
-    host.getByRole("form", { name: "Game settings" }).getByText("Saved", { exact: true }),
-  ).toBeVisible();
+/** Host lobby: shows the game's settings. Each one applies as soon as it's changed. */
+export async function openSettings(host: Page): Promise<void> {
+  await host.getByRole("button", { name: "Settings" }).click();
+  await expect(host.getByRole("group", { name: "Game settings" })).toBeVisible();
 }
 
+/** Only the seconds the menus offer (lobby-settings.tsx). */
 export async function setTimers(
   host: Page,
   seconds: { buzz?: number; answer?: number; final?: number },
 ): Promise<void> {
-  if (seconds.buzz)
-    await host.getByLabel("Buzz window (s)", { exact: true }).fill(String(seconds.buzz));
-  if (seconds.answer)
-    await host.getByLabel("Answer time (s)", { exact: true }).fill(String(seconds.answer));
-  if (seconds.final)
-    await host.getByLabel("Final answer time (s)", { exact: true }).fill(String(seconds.final));
+  if (seconds.buzz) await host.getByLabel("Time to buzz").selectOption(String(seconds.buzz));
+  if (seconds.answer) await host.getByLabel("Time to answer").selectOption(String(seconds.answer));
+  if (seconds.final) await host.getByLabel("Final answer").selectOption(String(seconds.final));
+}
+
+/** Pack editor: opens a clue on the board, by the start of its name, and writes it. */
+export async function writeClue(
+  author: Page,
+  cell: string,
+  { clue, answer }: { clue: string; answer: string },
+): Promise<void> {
+  await author.getByRole("button", { name: new RegExp(`^${cell},`) }).click();
+  await author.getByLabel("Clue", { exact: true }).fill(clue);
+  await author.getByLabel("Answer", { exact: true }).fill(answer);
+}
+
+/** Pack editor: saves, and waits until the server has it. A new pack gets its own address. */
+export async function savePack(author: Page): Promise<void> {
+  await author.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(author.locator(".ed-bar__status")).toHaveText("Saved");
+  await author.waitForURL(/\/packs\/(?!new$)[^/]+$/);
 }
 
 /** Available host board cells, optionally only wager or only standard ones. */
@@ -149,11 +159,22 @@ export async function pickClue(host: Page, kind: "wager" | "standard"): Promise<
   await expect(hostCluePanel(host)).toBeVisible();
 }
 
-/** Host reveals the answer and returns to the board (or to whatever comes next). */
+/** Host leaves a clue whose answer is out, for the board or whatever comes after the last clue. */
+export async function backToBoard(host: Page): Promise<void> {
+  await host.getByRole("button", { name: /^(Back to board|Continue)/ }).click();
+  await expect(hostCluePanel(host)).toBeHidden();
+}
+
+/** Host judges the answer right, which also puts the answer on every screen. */
+export async function judgeCorrect(host: Page): Promise<void> {
+  await host.getByRole("button", { name: /^Correct/ }).click();
+  await expect(host.getByText("Now on the big screen")).toBeVisible();
+}
+
+/** A clue nobody got: the host reveals the answer first. */
 export async function revealAndReturn(host: Page): Promise<void> {
   await host.getByRole("button", { name: /^Reveal answer/ }).click();
-  await host.getByRole("button", { name: /^Back to board/ }).click();
-  await expect(hostCluePanel(host)).toBeHidden();
+  await backToBoard(host);
 }
 
 /** Name of the player the host's screen says picks next. */

@@ -1,7 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { parseQuestionPackJson, pictureRefs, type QuestionPack } from "@/features/content";
+import {
+  copyTitle,
+  packGaps,
+  parsePackDraftJson,
+  parseQuestionPackJson,
+  pictureRefs,
+  replacePictures,
+  type QuestionPack,
+} from "@/features/content";
 import type { PackDocument, PackSummary } from "@/features/network/protocol";
 import type { SqlDatabase } from "./storage";
 import { HttpError } from "./http";
@@ -21,10 +29,12 @@ function summarize(pack: QuestionPack) {
     description: pack.description ?? null,
     categories: pack.dimensions.categories,
     cluesPerCategory: pack.dimensions.cluesPerCategory,
+    toGo: packGaps(pack).length,
   };
 }
-export function validatedPack(raw: unknown): QuestionPack {
-  const result = parseQuestionPackJson(serializePack(raw));
+/** Saved packs may still have blanks; `resolve` is what keeps those out of games. */
+function validatedDraft(raw: unknown): QuestionPack {
+  const result = parsePackDraftJson(serializePack(raw));
   if (!result.ok)
     throw new HttpError(400, "invalidPack", "The pack is invalid.", {
       validationErrors: result.errors,
@@ -64,14 +74,21 @@ export class Packs {
     if (!row) throw new HttpError(404, "notFound", "Pack not found.");
     return {
       id,
-      pack: validatedPack(JSON.parse(row.pack_json)),
+      pack: validatedDraft(JSON.parse(row.pack_json)),
       updatedAt: row.updated_at,
     };
   }
+  private find(id: string, ownerId: string): QuestionPack {
+    return structuredClone(this.builtIns.get(id) ?? this.document(id, ownerId).pack);
+  }
+  /** The pack for a game, so it has to be finished. The first built-in one by default. */
   resolve(id: string | undefined, ownerId: string): QuestionPack {
     const selected = id ?? this.builtIns.keys().next().value;
     if (!selected) throw new HttpError(404, "notFound", "Pack not found.");
-    return structuredClone(this.builtIns.get(selected) ?? this.document(selected, ownerId).pack);
+    const pack = this.find(selected, ownerId);
+    if (packGaps(pack).length)
+      throw new HttpError(400, "invalidPack", "This pack isn’t finished yet.");
+    return pack;
   }
   list(ownerId: string): PackSummary[] {
     return [
@@ -87,6 +104,7 @@ export class Packs {
           ownerId,
         )
         .map((row): PackSummary => ({
+          toGo: 0, // Packs saved before drafts existed are all finished.
           ...JSON.parse(row.summary_json),
           id: row.id,
           source: "mine",
@@ -97,9 +115,8 @@ export class Packs {
 
   /** Copy a built-in or own pack into the owner's packs, marking the title as a copy. */
   duplicate(id: string, ownerId: string): PackDocument {
-    const source = this.resolve(id, ownerId);
-    const title = `${source.title} (copy)`.slice(0, 120);
-    return this.save({ ...source, title }, ownerId);
+    const source = this.find(id, ownerId);
+    return this.save({ ...source, title: copyTitle(source.title) }, ownerId);
   }
 
   save(
@@ -138,26 +155,45 @@ export class Packs {
       );
     const id = existingId ?? randomUUID();
     if (this.builtIns.has(id)) throw new HttpError(409, "conflict", "Built-in ids are reserved.");
-    const pack = validatedPack({ ...validatedPack(raw), id });
+    const draft = validatedDraft({ ...validatedDraft(raw), id });
+    const updatedAt = new Date(updatedMs).toISOString();
+    // Together, so that a pack that can't be saved leaves no copies of its pictures behind.
+    const pack = this.db.transaction(() => {
+      const pack = this.withOwnPictures(draft, ownerId);
+      this.db.run(
+        "INSERT INTO packs(id, owner_id, pack_json, updated_at, summary_json) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET pack_json = excluded.pack_json, updated_at = excluded.updated_at, summary_json = excluded.summary_json",
+        id,
+        ownerId,
+        serializePack(pack),
+        updatedAt,
+        JSON.stringify(summarize(pack)),
+      );
+      return pack;
+    });
+    return { id, pack, updatedAt };
+  }
+  /**
+   * A pack that comes from a file can use pictures of another account, and that one may clear them
+   * some day. So this account gets copies. Whoever has a picture's id can open it anyway.
+   */
+  private withOwnPictures(pack: QuestionPack, ownerId: string): QuestionPack {
+    const refs = pictureRefs(pack);
     const owned = this.pictures.ownedIds(ownerId);
-    const validationErrors = pictureRefs(pack)
-      .filter((ref) => !owned.has(ref.id))
+    const own = new Map(
+      [...new Set(refs.map(({ id }) => id))].map((id) => [
+        id,
+        owned.has(id) ? id : this.pictures.copyTo(ownerId, id),
+      ]),
+    );
+    const validationErrors = refs
+      .filter(({ id }) => !own.get(id))
       .map(({ path }) => ({
         path,
         message: "This picture isn't in your account any more. Add it again.",
       }));
     if (validationErrors.length)
       throw new HttpError(400, "invalidPack", "The pack is invalid.", { validationErrors });
-    const updatedAt = new Date(updatedMs).toISOString();
-    this.db.run(
-      "INSERT INTO packs(id, owner_id, pack_json, updated_at, summary_json) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET pack_json = excluded.pack_json, updated_at = excluded.updated_at, summary_json = excluded.summary_json",
-      id,
-      ownerId,
-      serializePack(pack),
-      updatedAt,
-      JSON.stringify(summarize(pack)),
-    );
-    return { id, pack, updatedAt };
+    return replacePictures(pack, (id) => own.get(id) ?? null);
   }
   delete(id: string, ownerId: string): void {
     const deleted = this.db.run("DELETE FROM packs WHERE id = ? AND owner_id = ?", id, ownerId);

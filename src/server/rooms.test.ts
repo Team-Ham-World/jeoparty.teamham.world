@@ -103,6 +103,37 @@ describe("HTTP room and pack boundaries", () => {
     expect((await list(host)).map((r: { code: string }) => r.code)).toEqual([second]);
     expect((await new Browser(h).request("/api/rooms")).status).toBe(401);
   });
+  it("saves, lists and copies an unfinished pack, but only plays it once it's finished", async () => {
+    const { host } = await setup();
+    const built = (await (await host.request("/api/packs")).json())[0];
+    const doc = await (await host.mutate(`/api/packs/${built.id}/duplicate`)).json();
+    const put = (pack: object) => host.mutate(`/api/packs/${doc.id}`, { pack }, "PUT");
+    const listed = async (id: string) =>
+      (await (await host.request("/api/packs")).json()).find((p: { id: string }) => p.id === id);
+    expect(await listed(built.id)).toMatchObject({ source: "builtIn", toGo: 0 });
+    expect(await listed(doc.id)).toMatchObject({ source: "mine", toGo: 0 });
+
+    const draft = structuredClone(doc.pack);
+    draft.title = "";
+    draft.categories[0].clues[0].answer = "";
+    draft.categories[1].clues[1].prompt = "";
+    expect((await put(draft)).status).toBe(200);
+    expect(await listed(doc.id)).toMatchObject({ title: "", toGo: 3 });
+    const reopened = await (await host.request(`/api/packs/${doc.id}`)).json();
+    expect(reopened.pack.categories[0].clues[0].answer).toBe("");
+    const copy = await (await host.mutate(`/api/packs/${doc.id}/duplicate`)).json();
+    expect(await listed(copy.id)).toMatchObject({ title: "", toGo: 3 });
+
+    const refused = await host.mutate("/api/rooms", { packId: doc.id });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      error: "invalidPack",
+      message: "This pack isn’t finished yet.",
+    });
+    expect((await put(doc.pack)).status).toBe(200);
+    expect(await listed(doc.id)).toMatchObject({ title: doc.pack.title, toGo: 0 });
+    expect((await host.mutate("/api/rooms", { packId: doc.id })).status).toBe(201);
+  });
   it("refuses a pack save based on a copy that has since changed", async () => {
     const { host } = await setup();
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -460,7 +491,7 @@ describe("WebSocket and room actor", () => {
     expect(closed).toBe(true);
   });
   it("freshly introspects startGame and blocks outage commands", async () => {
-    const { code, host } = await setup(),
+    const { code, host, room } = await setup(),
       a = await socket(code, "host", host.cookie);
     h.app.fixture!.control.outage = true;
     const id = randomUUID();
@@ -472,12 +503,14 @@ describe("WebSocket and room actor", () => {
       }),
     );
     h.app.fixture!.control.outage = false;
-    const revision = h.app.rooms.get(code)!.state.revision;
+    const starts = () =>
+      h.engine.read(room.state).commands.filter((type) => type === "startGame").length;
+    expect(starts()).toBe(0);
     a.ws.send(JSON.stringify({ t: "cmd", id, cmd: { type: "startGame" } }));
     await vi.waitFor(() =>
       expect(a.messages.filter((m) => m.t === "ack" && m.id === id)).toHaveLength(2),
     );
-    expect(h.app.rooms.get(code)!.state.revision).toBe(revision + 1);
+    expect(starts()).toBe(1);
     a.ws.close();
   });
   it("expires idle rooms and closes sockets with roomClosed", async () => {

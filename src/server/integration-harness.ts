@@ -147,7 +147,7 @@ export async function start(a: Wire, packId: string, patch: SettingsPatch = {}) 
 }
 
 export async function finishClue(a: Wire) {
-  const clueId = a.host.clue!.clueId;
-  await a.ok({ type: "reveal", clueId });
+  const { clueId, stage } = a.host.clue!;
+  if (stage !== "revealed") await a.ok({ type: "reveal", clueId });
   await a.ok({ type: "returnToBoard", clueId });
 }

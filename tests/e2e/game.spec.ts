@@ -6,16 +6,18 @@ import { expect, test } from "@playwright/test";
 import {
   LAPTOP,
   TV,
+  backToBoard,
   byName,
   createGame,
   device,
   displayLink,
   joinAsPlayer,
+  judgeCorrect,
   openDisplay,
   phoneScore,
+  openSettings,
   pickClue,
   revealAndReturn,
-  saveSettings,
   setTimers,
   yourTurn,
 } from "./helpers";
@@ -33,14 +35,16 @@ test("host, TV and three phones play a full game with wagers, a final round and 
 
   // --- Lobby ---------------------------------------------------------------
   const code = await createGame(H, host.name, "Ham Snack");
-  await expect(H.getByText("In use:")).toContainText("Ham Snack");
+  await expect(H.getByLabel("Question pack").locator("option:checked")).toHaveText(
+    "Ham Snack · 9 clues",
+  );
   // Three wager clues (player wager, host enters one, host skips one); long timers so a slow machine can't expire them.
-  await saveSettings(H, async (page) => {
-    await page.getByLabel("Wager clues, round 1").selectOption("3");
-    await setTimers(page, { buzz: 60, answer: 60, final: 180 });
-  });
+  await openSettings(H);
+  await H.getByLabel("Wager clues").selectOption("3");
+  await setTimers(H, { buzz: 60, answer: 60, final: 180 });
 
   await openDisplay(tv.page, await displayLink(H));
+  await expect(H.getByText("Connected", { exact: true })).toBeVisible();
   await expect(tv.page.getByLabel(`Room code ${code.split("").join(" ")}`)).toBeVisible();
 
   // Opt into sound on just the TV. Exercise the real MP3s and browser decoder.
@@ -58,7 +62,7 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   for (const player of players) await joinAsPlayer(player, code);
   await expect(tv.page.locator(".tv-seats")).toContainText("g-carlo");
   await expect(H.locator(".host-roster li")).toHaveCount(3);
-  await expect(H.getByText("Ready")).toBeVisible();
+  await expect(H.getByText("3 players in.")).toBeVisible();
 
   // --- Round intro → board -------------------------------------------------
   await H.getByRole("button", { name: "Start game" }).click();
@@ -99,12 +103,16 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   await H.getByRole("button", { name: /^Reopen buzzers/ }).click();
   await loser.page.getByRole("button", { name: "Buzz!" }).click();
   await expect(yourTurn(loser.page)).toBeVisible();
-  await H.getByRole("button", { name: /^Correct/ }).click();
-  await expect(H.getByText(`${loser.name} got it.`)).toBeVisible();
-  await expect(H.getByRole("button", { name: /^Reopen buzzers/ })).toHaveCount(0);
-  await H.getByRole("button", { name: /^Reveal answer/ }).click();
-  await expect(tv.page.locator(".tv-answer")).toBeVisible();
-  await H.getByRole("button", { name: /^Back to board/ }).click();
+  const answer1 = (await H.locator(".host-answer p").innerText()).trim();
+  await expect(tv.page.getByRole("heading", { name: answer1 })).toHaveCount(0);
+  await judgeCorrect(H);
+  await expect(H.getByText(`${loser.name} got it and picks next.`)).toBeVisible();
+  await expect(H.getByRole("button", { name: /^(Reopen buzzers|Reveal answer)/ })).toHaveCount(0);
+  await expect(tv.page.getByRole("heading", { name: answer1 })).toBeVisible();
+  await expect(tv.page.getByText(`Correct! ${loser.name} picks next.`)).toBeVisible();
+  await expect(loser.page.getByRole("region", { name: /^Correct!/ })).toContainText(answer1);
+  await expect(winner.page.locator(".pl-block")).toContainText(`${loser.name} got it`);
+  await backToBoard(H);
   await expect(H.locator(".host-picker")).toContainText(`${loser.name} picks`);
 
   // --- Wager clue A: the controller wagers on their phone ------------------
@@ -118,8 +126,8 @@ test("host, TV and three phones play a full game with wagers, a final round and 
   await loser.page.getByRole("button", { name: "Lock in wager" }).click();
   await expect(tv.page.getByText(hiddenPrompt)).toBeVisible();
   await expect(tv.page.locator(".tv-clue__value")).toContainText("Wager");
-  await H.getByRole("button", { name: /^Correct/ }).click();
-  await revealAndReturn(H);
+  await judgeCorrect(H);
+  await backToBoard(H);
 
   // --- Wager clue B: the host enters the wager for the controller ---------
   await pickClue(H, "wager");
@@ -150,9 +158,8 @@ test("host, TV and three phones play a full game with wagers, a final round and 
     const answerer = i === 0 ? carlo : winner;
     await H.getByRole("button", { name: /^Open buzzers/ }).click();
     await answerer.page.getByRole("button", { name: "Buzz!" }).click();
-    await H.getByRole("button", { name: /^Correct/ }).click();
-    await H.getByRole("button", { name: /^Reveal answer/ }).click();
-    await H.getByRole("button", { name: /^Back to board/ }).click();
+    await judgeCorrect(H);
+    await backToBoard(H);
     await expect(H.locator(".board--host, .host-final").first()).toBeVisible();
   }
 

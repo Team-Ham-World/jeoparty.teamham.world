@@ -8,15 +8,15 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
 } from "./contract";
-import type { Actor, Command, GameEvent, RejectionCode } from "./contract";
+import type { Actor, Command, GameEvent, GameSettings, RejectionCode } from "./contract";
 import type { GameState } from "./state";
 import {
   advanceRound,
   acceptBuzz,
+  boardSettings,
   decideBuzz,
   buildBoards,
   currentBoard,
-  defaultSettings,
   eligibleBuzzers,
   event,
   freezeAfterRestart,
@@ -144,17 +144,24 @@ export function execute(
       if (s.phase !== "lobby") return "wrongPhase";
       const parsed = validateQuestionPack(c.pack);
       if (!parsed.ok) return "invalidSettings";
+      const [before, after] = [s.pack?.dimensions, parsed.data.dimensions];
+      const isSameSize =
+        before?.categories === after.categories &&
+        before.cluesPerCategory === after.cluesPerCategory;
+      if (!isSameSize)
+        s.settings = { ...s.settings, ...boardSettings(parsed.data, s.settings.wagerClues) };
       s.pack = structuredClone(parsed.data);
-      s.settings = defaultSettings(s.pack);
       return null;
     }
     case "updateSettings": {
       if (s.phase !== "lobby") return "wrongPhase";
       if (!s.pack) return "noPack";
       if (!c.patch || typeof c.patch !== "object") return "invalidSettings";
-      const settings = {
+      const [first, second] = c.patch.wagerClues ?? [null, null];
+      const settings: GameSettings = {
         ...s.settings,
         ...c.patch,
+        wagerClues: [first ?? s.settings.wagerClues[0], second ?? s.settings.wagerClues[1]],
         timers: { ...s.settings.timers, ...c.patch.timers },
       };
       if (!validSettings(settings, s.pack)) return "invalidSettings";
@@ -369,7 +376,8 @@ export function execute(
       if (c.correct) s.controllerId = attempt.playerId;
       clue.lockedOutPlayerIds.push(attempt.playerId);
       clue.answeringPlayerId = null;
-      clue.stage = "closed";
+      // A right answer settles the clue, so everyone sees it at once. After a miss the host decides.
+      clue.stage = c.correct ? "revealed" : "closed";
       clue.ended = c.correct || clue.kind === "wager";
       s.timer = null;
       event(s, events, {

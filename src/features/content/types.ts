@@ -37,7 +37,8 @@ export interface Category extends ContentMetadata {
   id: string;
   title: string;
   clues: Clue[];
-  finalClue: FinalClue;
+  /** The final round plays one of these per game, so a pack needs at least one, not one each. */
+  finalClue?: FinalClue;
 }
 
 export interface ScoringRound extends ContentMetadata {

@@ -15,6 +15,10 @@ export interface MockOptions {
   reject?: string;
   /** Host-only ping map; players and displays always get an empty one. */
   pings?: Record<string, number | null>;
+  /** Host-only: how many big screens are connected. */
+  displays?: number;
+  /** Host-only: the number of the newest big screen link. */
+  displayLinkNumber?: number;
 }
 
 /** A RoomConnection that never touches the network, for previews and tests. */
@@ -31,6 +35,8 @@ export function mockConnection<V extends { revision: number } | null>(
     clockOffsetMs: options.clockOffsetMs ?? 0,
     rttMs: null,
     pings: options.pings ?? {},
+    displays: options.displays ?? 0,
+    displayLinkNumber: options.displayLinkNumber ?? 0,
     async send(cmd): Promise<CommandOutcome> {
       options.onSend?.(cmd);
       if (options.reject) return { ok: false, error: "wrongPhase", message: options.reject };

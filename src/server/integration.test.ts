@@ -4,12 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
-import type { QuestionPack } from "@/features/content";
+import { validateQuestionPack, type QuestionPack } from "@/features/content";
 import { engine } from "@/features/engine";
 import type { AnyView, ClientCommand, ServerMessage } from "@/features/network/protocol";
 import snack from "@/features/content/samples/sample-pack-3x3.json";
 import starter from "@/features/content/samples/ham-starter-pack.json";
-import { validatedPack } from "./packs";
 import { Browser, harness, type Harness } from "./test-harness";
 import { connect, finishClue, start, table, type Wire } from "./integration-harness";
 
@@ -24,6 +23,11 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+function validatedPack(raw: unknown): QuestionPack {
+  const result = validateQuestionPack(raw);
+  if (!result.ok) throw new Error(JSON.stringify(result.errors));
+  return result.data;
+}
 const cells = (a: Wire) => a.host.board!.categories.flatMap((c) => c.cells);
 const scores = (v: AnyView) => Object.fromEntries(v.players.map((p) => [p.id, p.score]));
 async function converged(a: Wire, clients: Wire[]) {
@@ -46,7 +50,7 @@ function privateFrames(a: Wire, clients: Wire[], pack: QuestionPack = validatedP
   );
   const answers = pack.categories.flatMap((c) => [
     ...c.clues.map((clue) => clue.answer),
-    c.finalClue.answer,
+    ...(c.finalClue ? [c.finalClue.answer] : []),
   ]);
   for (const client of clients) {
     const publicAnswers = new Set<string>();
@@ -392,6 +396,8 @@ describe("real engine through HTTP and WebSocket", () => {
     const { a, players, d } = await table(h);
     await a.ok({ type: "choosePack", packId: starter.id });
     expect(a.host.settings).toMatchObject({ categoriesPerRound: 6, rounds: 2, wagerClues: [1, 2] });
+    await a.ok({ type: "updateSettings", patch: { wagerClues: [null, 3] } });
+    expect(a.host.settings.wagerClues).toEqual([1, 3]);
     await a.ok({
       type: "updateSettings",
       patch: {
@@ -482,6 +488,37 @@ describe("real engine through HTTP and WebSocket", () => {
     expect(await rejectedSocket(h, code, "display", d.browser)).toBe(401);
   });
 
+  it("tells the host, and nobody else, which big screens are connected and which link works", async () => {
+    const h = await server();
+    const { a, host, code, players, d } = await table(h);
+    const hears = (wire: Wire, count: number, linkNumber: number) =>
+      wire.until(() => {
+        const last = wire.messages.findLast((message) => message.t === "displays");
+        return last?.t === "displays" && last.count === count && last.linkNumber === linkNumber
+          ? true
+          : undefined;
+      });
+    const newLink = async () =>
+      (await (await host.mutate(`/api/rooms/${code}/display-link`)).json()).linkNumber;
+    await hears(a, 1, 1);
+    // A second screen on the same link, then a second tab of the host's.
+    const second = await connect(h, code, "display", d.browser);
+    await hears(a, 2, 1);
+    const other = await connect(h, code, "host", host);
+    await hears(other, 2, 1);
+    await second.close();
+    await hears(a, 1, 1);
+    // A new link disconnects the screens on the old one.
+    expect(await newLink()).toBe(2);
+    for (const page of [a, other]) await hears(page, 0, 2);
+    // And with no screen to disconnect, every tab of the host's hears of it all the same.
+    expect(await newLink()).toBe(3);
+    for (const page of [a, other]) await hears(page, 0, 3);
+    await hears(await connect(h, code, "host", host), 0, 3);
+    for (const wire of [...players, d.wire, second])
+      expect(wire.raw.join()).not.toContain('"displays"');
+  });
+
   it("keeps HTTP answer-bearing packs owner-only while listings contain summaries", async () => {
     const h = await server();
     const { host, browsers, d } = await table(h);
@@ -500,6 +537,108 @@ describe("real engine through HTTP and WebSocket", () => {
       expect((await b.request(`/api/packs/${own.id}`)).status).toBe(404);
       expect((await b.mutate(`/api/packs/${own.id}/duplicate`)).status).toBe(404);
     }
+  });
+
+  it("says why an unfinished pack can't be chosen, and keeps the chosen one", async () => {
+    const h = await server();
+    const { a, host } = await table(h);
+    const own = await (await host.mutate(`/api/packs/${snack.id}/duplicate`)).json();
+    const draft = structuredClone(own.pack);
+    draft.categories[0].title = "";
+    await host.mutate(`/api/packs/${own.id}`, { pack: draft }, "PUT");
+    const before = a.host.pack;
+    expect(await a.send({ type: "choosePack", packId: own.id })).toMatchObject({
+      ok: false,
+      error: "unknownPack",
+      message: "This pack isn’t finished yet.",
+    });
+    expect(await a.send({ type: "choosePack", packId: "gone" })).toMatchObject({
+      ok: false,
+      message: "Pack not found.",
+    });
+    expect(a.host.pack).toEqual(before);
+  });
+
+  it("follows the host's saved pack in the lobby, and keeps a fixed copy during a game", async () => {
+    const h = await server();
+    const { a, host, players } = await table(h);
+    const own = await (await host.mutate(`/api/packs/${snack.id}/duplicate`)).json();
+    const save = async (change: Partial<QuestionPack>) => {
+      const pack = { ...own.pack, ...change };
+      const { status } = await host.mutate(`/api/packs/${own.id}`, { pack }, "PUT");
+      expect(status).toBe(200);
+    };
+    const playsAs = (title: string) => a.waitView((view) => view.pack?.title === title);
+
+    // Another pack than the lobby's changes nothing here.
+    const { revision } = a.host;
+    await save({ title: "Before it was chosen" });
+    await a.ok({ type: "choosePack", packId: own.id });
+    expect(a.host).toMatchObject({
+      revision: revision + 1,
+      pack: { title: "Before it was chosen" },
+    });
+
+    await a.ok({ type: "updateSettings", patch: { wagerClues: [3, 0], finalRound: false } });
+    await save({ title: "Better words" });
+    await playsAs("Better words");
+    await players[0].waitView((view) => view.pack?.title === "Better words");
+    expect(a.host.settings).toMatchObject({ wagerClues: [3, 0], finalRound: false });
+
+    // Unfinished: the lobby stays on the last version that can be played.
+    await save({ title: "" });
+    await a.ok({ type: "startGame" });
+    expect(a.host.pack!.title).toBe("Better words");
+
+    await save({ title: "Fixed during the game" });
+    await a.ok({ type: "continue" });
+    expect(a.host.pack!.title).toBe("Better words");
+    await a.ok({ type: "endGame" });
+    const writes = vi.spyOn(h.app.db, "run");
+    await a.ok({ type: "playAgain" });
+    expect(a.host).toMatchObject({ phase: "lobby", pack: { title: "Fixed during the game" } });
+    // The new lobby and its newest pack are saved together, or not at all.
+    expect(writes.mock.calls.filter(([sql]) => sql.includes("INTO rooms"))).toHaveLength(1);
+
+    // With nothing new about the pack, each of these is one revision, like any other command.
+    for (const type of ["startGame", "continue", "endGame", "playAgain"] as const) {
+      const next = a.host.revision + 1;
+      expect(await a.ok({ type })).toMatchObject({ revision: next });
+    }
+  });
+
+  it("saves a pack without waiting for a busy lobby, and starts with it in any case", async () => {
+    const h = await server();
+    const { a, host, code } = await table(h);
+    const own = await (await host.mutate(`/api/packs/${snack.id}/duplicate`)).json();
+    await a.ok({ type: "choosePack", packId: own.id });
+    const room = h.app.rooms.get(code)!;
+    const save = async (title: string) => {
+      const pack = { ...own.pack, title };
+      const { status } = await host.mutate(`/api/packs/${own.id}`, { pack }, "PUT");
+      expect(status).toBe(200);
+    };
+
+    const { promise: busy, resolve: free } = Promise.withResolvers<void>();
+    void room.run(() => busy);
+    await save("Saved meanwhile");
+    expect(a.host.pack!.title).toBe(own.pack.title);
+    free();
+    await a.waitView((view) => view.pack?.title === "Saved meanwhile");
+
+    const run = h.app.db.run.bind(h.app.db);
+    const failing = vi.spyOn(h.app.db, "run").mockImplementation((sql, ...values) => {
+      if (sql.includes("INTO rooms")) throw new Error("disk full");
+      return run(sql, ...values);
+    });
+    await save("Never reached the lobby");
+    await room.run(() => undefined); // Until it has tried.
+    failing.mockRestore();
+    expect(a.host.pack!.title).toBe("Saved meanwhile");
+    const { revision } = a.host;
+    // One revision for the newer pack, and one for the start.
+    expect(await a.ok({ type: "startGame" })).toMatchObject({ revision: revision + 2 });
+    expect(a.host.pack!.title).toBe("Never reached the lobby");
   });
 
   it("replays accepted and rejected ids after reconnect without repeating scores", async () => {

@@ -24,7 +24,7 @@ HAM is a private, friends-only group of people who make things on the internet. 
 - **Host (one, non-playing).** A HAM member runs the game from a laptop at `/host/CODE`. They read each clue aloud, open the buzzers, judge spoken answers, correct scores and pause. They watch the room more than the screen, so the controls must work at a glance and from the keyboard. Hosting from a phone works but is secondary (inferred from the single-column host layout).
 - **Players (2–6).** Signed-in HAM members stand or sit in a living room with their own phone (iOS Safari or Android Chrome, per the roadmap). They look up at the TV most of the time and down at the phone only to buzz, wager or type the final answer. They use it one-handed, in a hurry, often while laughing and talking (inferred).
 - **The room (TV).** Everyone reads a TV or projector at `/display/CODE` from about 10 feet. It has no sign-in or game controls. Its speaker button only changes local sound. The host often previews it on their own 1366×768 laptop first.
-- **Pack authors.** Members write or remix question packs at `/packs` and `/packs/ID` on a laptop, ahead of game night (inferred: the editor is a desktop table layout).
+- **Pack authors.** Members write or remix question packs at `/packs` and `/packs/ID`, ahead of game night and mostly on a laptop (inferred). The editor works on a phone too.
 
 ## Product Purpose
 
@@ -39,7 +39,7 @@ This is a game made by and for one friend group, signed in with their own TeamHa
 ## Operating Context
 
 - A game is one evening in one physical room: a laptop for the host, a TV or projector, 2–6 phones.
-- Setup flow: the host signs in, creates a room, picks a pack, generates a display link and opens it on the TV. Players sign in and join with the 5-letter room code or the QR code shown on the TV.
+- Setup flow: the host signs in, picks a pack and creates a room. From the lobby they open the big screen, in a second window on the same computer or with a link on another device. Players sign in and join with the 5-letter room code or the QR code shown on the TV.
 - Answers are spoken out loud and judged by the host. Only the final round has typed answers.
 - Rounds: up to two category boards (6×5), wager clues branded "Hot HAM!", a final round with private wagers and typed answers, then results and "Play again".
 - Network conditions vary: phones drop Wi-Fi, the host's laptop can sleep, and the backend can restart. The game pauses itself and recovers.
@@ -49,7 +49,7 @@ This is a game made by and for one friend group, signed in with their own TeamHa
 - Full game, implemented and tested: two rounds, wager clues, final round, server timers, pause and resume, host-offline auto-pause, reconnect, restart recovery, score correction with a reason, pack editor with JSON import and export.
 - Screens render views and request commands. Only the engine decides rules; only the server derives identity, orders commands and stores state. Answers and other private data are never in player or display payloads. UI work must not change rules, the protocol, or what a view contains.
 - Players: 2–6. One host who never plays. Room codes are 5 letters with no vowels.
-- Terminology: "wager clue" (UI brand "Hot HAM!"), "final round", "room code", "display link", "pack". Never "Jeopardy", "Daily Double" or "Final Jeopardy" anywhere in product text or identifiers.
+- Terminology: "wager clue" (UI brand "Hot HAM!"), "final round", "room code", "big screen" (the TV or projector, opened with the "big screen link"), "pack". Never "Jeopardy", "Daily Double" or "Final Jeopardy" anywhere in product text or identifiers.
 - English only (inferred: no i18n layer exists).
 - The host and TV can each play music and sound effects. Both start silent. Players use the existing visual and vibration cues on their phones.
 - Stack: Next.js 16, React 19, TypeScript, Tailwind 4 (used mainly for the reset; styles are hand-written CSS per feature), one Node 24 service with SQLite, deployed at https://quiz.teamham.world.

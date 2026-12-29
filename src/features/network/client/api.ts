@@ -52,6 +52,8 @@ interface RequestOptions {
   body?: unknown;
   /** Required for POST/PUT/DELETE. */
   csrf?: string;
+  /** Gives up after this long, as if the server couldn't be reached. */
+  timeoutMs?: number;
 }
 
 function isErrorBody(value: unknown): value is ApiErrorBody {
@@ -62,7 +64,7 @@ function isErrorBody(value: unknown): value is ApiErrorBody {
 
 async function request<T>(
   path: string,
-  { method = "GET", body, csrf }: RequestOptions = {},
+  { method = "GET", body, csrf, timeoutMs }: RequestOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = { accept: "application/json" };
   if (body !== undefined)
@@ -70,6 +72,7 @@ async function request<T>(
   if (method !== "GET" && csrf) headers[CSRF_HEADER] = csrf;
 
   let response: Response;
+  let text: string;
   try {
     response = await fetch(path, {
       method,
@@ -77,7 +80,9 @@ async function request<T>(
       body: body instanceof Blob ? body : body === undefined ? undefined : JSON.stringify(body),
       credentials: "same-origin",
       cache: "no-store",
+      signal: timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs),
     });
+    text = await response.text();
   } catch {
     throw new ApiError(
       0,
@@ -89,7 +94,6 @@ async function request<T>(
   if (response.status === 204) return undefined as T;
 
   let payload: unknown = null;
-  const text = await response.text();
   if (text) {
     try {
       payload = JSON.parse(text);
@@ -185,8 +189,16 @@ export function getPack(id: string): Promise<PackDocument> {
   return request<PackDocument>(`/api/packs/${enc(id)}`);
 }
 
+/** The next page waits for a change to a pack that is still under way, so none can go on forever. */
+const CHANGE_TIMEOUT_MS = 60_000;
+
 export function createPack(csrf: string, pack: unknown): Promise<PackDocument> {
-  return request<PackDocument>("/api/packs", { method: "POST", body: { pack }, csrf });
+  return request<PackDocument>("/api/packs", {
+    method: "POST",
+    body: { pack },
+    csrf,
+    timeoutMs: CHANGE_TIMEOUT_MS,
+  });
 }
 
 /** With `expectedUpdatedAt`, the server answers 409 "conflict" if the pack changed since then. */
@@ -200,15 +212,24 @@ export function updatePack(
     method: "PUT",
     body: { pack, expectedUpdatedAt },
     csrf,
+    timeoutMs: CHANGE_TIMEOUT_MS,
   });
 }
 
 export function deletePack(csrf: string, id: string): Promise<void> {
-  return request<void>(`/api/packs/${enc(id)}`, { method: "DELETE", csrf });
+  return request<void>(`/api/packs/${enc(id)}`, {
+    method: "DELETE",
+    csrf,
+    timeoutMs: CHANGE_TIMEOUT_MS,
+  });
 }
 
 export function duplicatePack(csrf: string, id: string): Promise<PackDocument> {
-  return request<PackDocument>(`/api/packs/${enc(id)}/duplicate`, { method: "POST", csrf });
+  return request<PackDocument>(`/api/packs/${enc(id)}/duplicate`, {
+    method: "POST",
+    csrf,
+    timeoutMs: CHANGE_TIMEOUT_MS,
+  });
 }
 
 /** Plain-language message for any thrown value. */

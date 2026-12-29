@@ -507,11 +507,12 @@ export const SPECS = {
       delta: -600,
     },
   },
+  /** A right answer: the answer is public in the same step. */
   judgedCorrect: {
     phase: "clue",
     board: BOARD_ACTIVE,
     controllerId: "p-medchu",
-    clue: clue("closed", {
+    clue: clue("revealed", {
       attempts: [ATTEMPT_WRONG, ATTEMPT_RIGHT],
       lockedOutPlayerIds: ["p-scarlet"],
     }),
@@ -524,15 +525,12 @@ export const SPECS = {
       delta: 600,
     },
   },
+  /** Nobody got it, so the host revealed the answer. */
   revealed: {
     phase: "clue",
     board: BOARD_ACTIVE,
-    controllerId: "p-medchu",
-    clue: clue("revealed", {
-      attempts: [ATTEMPT_WRONG, ATTEMPT_RIGHT],
-      lockedOutPlayerIds: ["p-scarlet"],
-    }),
-    players: PLAYERS.map((p) => (p.id === "p-medchu" ? { ...p, score: 1400 } : p)),
+    controllerId: "p-ivvy",
+    clue: clue("revealed", { attempts: [ATTEMPT_WRONG], lockedOutPlayerIds: ["p-scarlet"] }),
     lastEvent: { kind: "revealed", clueId: "clue-0-3-2" },
   },
   wager: {
@@ -918,7 +916,7 @@ export const HOST_ALLOWED: Record<SpecId, HostCommandType[]> = {
   answeringRace: ["judge", ...DURING_GAME],
   answeringRaceClose: ["judge", ...DURING_GAME],
   closed: ["openBuzzers", "endAttempts", "reveal", ...DURING_GAME],
-  judgedCorrect: ["endAttempts", "reveal", ...DURING_GAME],
+  judgedCorrect: ["returnToBoard", ...DURING_GAME],
   revealed: ["returnToBoard", ...DURING_GAME],
   wager: ["submitWager", "endAttempts", ...DURING_GAME],
   wagerAnswering: ["judge", ...DURING_GAME],
@@ -1022,6 +1020,7 @@ export const PACKS: PackSummary[] = [
     description: "Twelve categories of internet lore, kitchen science and questionable trivia.",
     categories: 12,
     cluesPerCategory: 5,
+    toGo: 0,
     source: "builtIn",
     updatedAt: null,
   },
@@ -1031,6 +1030,7 @@ export const PACKS: PackSummary[] = [
     description: "Three categories with three clues each. Good for a quick test game.",
     categories: 3,
     cluesPerCategory: 3,
+    toGo: 0,
     source: "builtIn",
     updatedAt: null,
   },
@@ -1040,7 +1040,18 @@ export const PACKS: PackSummary[] = [
     description: null,
     categories: 6,
     cluesPerCategory: 5,
+    toGo: 0,
     source: "mine",
     updatedAt: "2026-11-02T18:20:00.000Z",
+  },
+  {
+    id: "pack-mine-2",
+    title: "Kitchen Disasters",
+    description: null,
+    categories: 4,
+    cluesPerCategory: 5,
+    toGo: 12,
+    source: "mine",
+    updatedAt: "2026-10-28T09:05:00.000Z",
   },
 ];

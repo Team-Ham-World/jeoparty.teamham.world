@@ -21,7 +21,7 @@ import {
 } from "@/features/engine/contract";
 import type { RoomConnection } from "@/features/network/connection";
 import { errorMessage } from "@/features/network/client/api";
-import { BoardGrid } from "@/features/board/board-grid";
+import { BoardGrid, hasCluesLeft } from "@/features/board/board-grid";
 import { HotHam, Lockup } from "@/features/ui/brand";
 import { shownView, useRemaining } from "@/features/ui/clock";
 import { CluePicture } from "@/features/ui/clue-picture";
@@ -322,6 +322,7 @@ function Moment({
   lines,
   text,
   isAnswer = false,
+  answer,
   recap,
   picture = null,
   note,
@@ -331,6 +332,8 @@ function Moment({
   text?: string;
   /** Somebody wrote it, so it is drawn as it is (see BigWords). */
   isAnswer?: boolean;
+  /** The right answer, above the clue. */
+  answer?: string | null;
   /** The clue, smaller, and its picture beside it. */
   recap?: string | null;
   picture?: PictureView | null;
@@ -353,7 +356,8 @@ function Moment({
         </h1>
       )}
       {recap ? (
-        <FitBlock className="pl-moment__recap" refit={recap} least={0.7}>
+        <FitBlock className="pl-moment__recap" refit={`${answer ?? ""} ${recap}`} least={0.7}>
+          {answer ? <strong>{answer}</strong> : null}
           {recap}
         </FitBlock>
       ) : null}
@@ -644,12 +648,11 @@ function PlayerLobby({ view }: { view: PlayerView }) {
         <BigLines lines={["You’re in!"]} />
         <p className="pl-lede">This color is you, here and on the big screen.</p>
         <p>
-          Keep this page open until the host starts. Your phone is your buzzer.
+          Your phone is your buzzer.
           {view.buzzing.falseStartLockout ? (
             <>
               {" "}
-              <strong>Wait for the light.</strong> Tapping before your buzzer lights up locks it for
-              a moment.
+              <strong>Wait for the light.</strong> Tapping early locks it for a moment.
             </>
           ) : null}
         </p>
@@ -758,9 +761,6 @@ function PlayerClue({
   const me = view.me.id;
   const solver = solverOf(clue);
   const lastAttempt = clue.attempts[clue.attempts.length - 1];
-  const isBoardLeft = view.board?.categories.some((category) =>
-    category.cells.some((cell) => cell.state === "available"),
-  );
 
   if (clue.stage === "wager")
     return (
@@ -792,7 +792,7 @@ function PlayerClue({
       />
     );
 
-  const nextPick = !isBoardLeft
+  const nextPick = !hasCluesLeft(view.board)
     ? null
     : view.controllerId === me
       ? "You pick next."
@@ -800,17 +800,14 @@ function PlayerClue({
   const delta = formatDelta(lastAttempt?.delta ?? 0);
 
   if (solver === me)
-    return clue.stage === "revealed" && clue.answer ? (
+    return (
       <Moment
-        text={clue.answer}
-        isAnswer
+        lines={["Correct!", delta]}
+        answer={clue.answer}
         recap={clue.prompt}
         picture={picture}
-        note="You got it."
-        number={delta}
+        note={nextPick}
       />
-    ) : (
-      <Moment lines={["Correct!", delta]} recap={clue.prompt} picture={picture} note={nextPick} />
     );
 
   const read = { title: clue.categoryTitle, value: stake, prompt: clue.prompt, picture };
@@ -833,19 +830,6 @@ function PlayerClue({
           words={clue.answer}
           isAnswer
           note={isSkipped ? skippedNote : nextPick}
-        />
-      </Split>
-    );
-
-  if (solver)
-    return (
-      <Split {...read}>
-        <Block
-          seat={seatOf(view.players, solver)}
-          top="Correct"
-          number={delta}
-          words={nameOf(view.players, solver)}
-          note={isBoardLeft ? "got it and picks next." : "got it."}
         />
       </Split>
     );

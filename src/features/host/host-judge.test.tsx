@@ -17,7 +17,10 @@ function renderHost(
       connection={mockConnection(hostFixture(id), { status, onSend })}
       packs={PACKS}
       joinUrl="https://quiz.example/r/BCDFG"
-      onCreateDisplayLink={async () => "https://quiz.example/display/BCDFG#key=k"}
+      onCreateDisplayLink={async () => ({
+        url: "https://quiz.example/display/BCDFG#key=k",
+        linkNumber: 1,
+      })}
     />,
   );
   return onSend;

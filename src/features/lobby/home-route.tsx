@@ -13,10 +13,12 @@ import {
 import type { PackSummary, RoomSummary } from "@/features/network/protocol";
 import { ErrorNotice, LoadingNotice } from "@/features/ui/page-chrome";
 import { useSession } from "@/features/ui/session";
+import { useIsOpen } from "@/features/ui/use-is-open";
 import { HomeScreen } from "./home-screen";
 
 export function HomeRoute() {
   const router = useRouter();
+  const isOpen = useIsOpen();
   const session = useSession();
   const signedIn = session.status === "ready" && session.session.signedIn;
   const [packs, setPacks] = useState<{ list: PackSummary[] | null; error: string | null }>({
@@ -90,7 +92,7 @@ export function HomeRoute() {
       onCreateGame={async (packId) => {
         try {
           const { code } = await createRoom(csrf, packId ? { packId } : {});
-          router.push(`/host/${code}`);
+          if (isOpen.current) router.push(`/host/${code}`);
         } catch (error) {
           // A host at the room limit needs an up-to-date list to close one from.
           void refreshOpenRooms();

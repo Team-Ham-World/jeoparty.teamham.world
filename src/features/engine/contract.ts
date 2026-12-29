@@ -48,7 +48,8 @@ export interface GameSettings {
 export interface SettingsPatch {
   rounds?: 1 | 2;
   categoriesPerRound?: number;
-  wagerClues?: readonly [number, number];
+  /** Null leaves that round as it is. */
+  wagerClues?: readonly [number | null, number | null];
   finalRound?: boolean;
   fairBuzzing?: boolean;
   falseStartLockout?: boolean;
@@ -177,6 +178,7 @@ export type GameEvent =
   | { kind: "buzzersOpened"; clueId: ClueId }
   | { kind: "buzzAccepted"; clueId: ClueId; playerId: PlayerId }
   | { kind: "wagerSubmitted"; clueId: ClueId; playerId: PlayerId; amount: number }
+  /** When `correct`, the answer became public in the same step, without a `revealed` event. */
   | { kind: "judged"; clueId: ClueId; playerId: PlayerId; correct: boolean; delta: number }
   | { kind: "attemptsEnded"; clueId: ClueId }
   | { kind: "revealed"; clueId: ClueId }
@@ -291,7 +293,7 @@ export type ClueView = {
   buzzResult: { winnerId: PlayerId; marginMs: number | null; contenderCount: number } | null;
   attempts: AttemptView[];
   lockedOutPlayerIds: PlayerId[];
-  /** Public only at `revealed`. The host always sees it. */
+  /** Public only at `revealed`: once somebody got it, or the host revealed it. The host always sees it. */
   answer: string | null;
 } & PromptView;
 

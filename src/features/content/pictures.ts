@@ -25,8 +25,25 @@ export function pictureRefs(pack: QuestionPack): { path: string; id: PictureId }
       if (clue.picture)
         refs.push({ path: `categories[${i}].clues[${k}].picture`, id: clue.picture.id });
     });
-    if (category.finalClue.picture)
-      refs.push({ path: `categories[${i}].finalClue.picture`, id: category.finalClue.picture.id });
+    const final = category.finalClue;
+    if (final?.picture)
+      refs.push({ path: `categories[${i}].finalClue.picture`, id: final.picture.id });
   });
   return refs;
+}
+
+/** The pack with other pictures in it: `to` says which one each of them becomes, or null for none. */
+export function replacePictures(
+  pack: QuestionPack,
+  to: (id: PictureId) => PictureId | null,
+): QuestionPack {
+  const copy = structuredClone(pack);
+  for (const { clues, finalClue } of copy.categories)
+    for (const clue of finalClue ? [...clues, finalClue] : clues) {
+      if (!clue.picture) continue;
+      const id = to(clue.picture.id);
+      if (id) clue.picture.id = id;
+      else delete clue.picture;
+    }
+  return copy;
 }

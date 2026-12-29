@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { MAX_PICTURE_BYTES, parsePictureId, type QuestionPack } from "@/features/content";
+import {
+  MAX_PICTURE_BYTES,
+  parsePictureId,
+  pictureRefs,
+  type QuestionPack,
+} from "@/features/content";
 import sample from "@/features/content/samples/sample-pack-3x3.json";
+import type { PackDocument } from "@/features/network/protocol";
 import { Browser, harness, type Harness } from "./test-harness";
 import { Pictures } from "./pictures";
 import { Packs } from "./packs";
@@ -30,6 +36,21 @@ function upload(b: Browser, bytes = jpeg, headers: Record<string, string> = {}) 
     },
     body: new Uint8Array(bytes),
   });
+}
+
+/** A pack with a picture in its first clue and one in its final clue. */
+function illustrated(id: string, finalId = id) {
+  const pack = structuredClone(sample);
+  Object.assign(pack.categories[0].clues[0], { picture: { id, alt: "" } });
+  Object.assign(pack.categories[0].finalClue, { picture: { id: finalId, alt: "" } });
+  return pack;
+}
+/** A second account, next to the one of `setup`. */
+function otherAccount(): string {
+  h.app.db.run(
+    "INSERT INTO accounts SELECT 'other', issuer, client_id, 'other', username, 'other', created_at, updated_at FROM accounts LIMIT 1",
+  );
+  return "other";
 }
 
 describe("picture HTTP routes", () => {
@@ -120,19 +141,31 @@ describe("picture HTTP routes", () => {
       expect((await b.request(path, { method })).status).toBe(405);
     }
   });
-  it("rejects another owner's picture at each field path and permits same-owner duplication", async () => {
-    const { b } = await setup();
+  /** The small pack with the same picture on its first clue and its first final clue. */
+  it("copies another account's pictures along with their pack, so it keeps them", async () => {
+    const { b, owner } = await setup();
     const { id } = await (await upload(b)).json();
-    const pack = structuredClone(sample);
-    Object.assign(pack.categories[0].clues[0], { picture: { id, alt: "" } });
-    Object.assign(pack.categories[0].finalClue, { picture: { id, alt: "" } });
-    const saved = await b.mutate("/api/packs", { pack });
+    const saved = await b.mutate("/api/packs", { pack: illustrated(id) });
     expect(saved.status).toBe(201);
-    const doc = await saved.json();
+    const doc: PackDocument = await saved.json();
+    expect(pictureRefs(doc.pack).map((ref) => ref.id)).toEqual([id, id]);
     expect((await b.mutate(`/api/packs/${doc.id}/duplicate`)).status).toBe(201);
+
+    // Somebody else imports the file.
     const other = new Browser(h);
     await other.signIn("other");
-    const rejected = await other.mutate("/api/packs", { pack });
+    const imported = await other.mutate("/api/packs", { pack: illustrated(id) });
+    expect(imported.status).toBe(201);
+    const [copy, inFinal] = pictureRefs(((await imported.json()) as PackDocument).pack);
+    expect(copy.id).not.toBe(id);
+    expect(inFinal.id).toBe(copy.id);
+    h.app.db.run("DELETE FROM pictures WHERE owner_id = ?", owner);
+    const picture = await fetch(`${h.base}/api/pictures/${copy.id}`);
+    expect(new Uint8Array(await picture.arrayBuffer())).toEqual(jpeg);
+  });
+  it("refuses a pack with a picture that isn't stored any more, at each field path", async () => {
+    const { b } = await setup();
+    const rejected = await b.mutate("/api/packs", { pack: illustrated(`pic_${"a".repeat(43)}`) });
     expect(rejected.status).toBe(400);
     expect(await rejected.json()).toMatchObject({
       error: "invalidPack",
@@ -163,12 +196,43 @@ describe("picture storage", () => {
     expect(() => pictures.add(owner, "image/jpeg", new Uint8Array([...jpeg, 4]))).toThrowError(
       expect.objectContaining({ status: 409, code: "conflict" }),
     );
+    // A copy counts as well.
+    const other = otherAccount();
+    const copy = pictures.copyTo(other, id);
+    expect(pictures.ownedIds(other)).toEqual(new Set([copy]));
+    expect(pictures.copyTo(other, id)).toBe(copy);
+    expect(() => pictures.add(other, "image/jpeg", new Uint8Array([...jpeg, 4]))).toThrowError(
+      expect.objectContaining({ status: 409, code: "conflict" }),
+    );
+    h.app.db.run("DELETE FROM pictures WHERE owner_id = ?", other);
     now = 200;
     expect(pictures.add(owner, "image/jpeg", jpeg)).toBe(id);
     expect(pictures.sweep()).toBe(0);
     now = 301;
     expect(pictures.sweep()).toBe(1);
     expect(pictures.bytes(id)).toBeNull();
+  });
+  it("copies no picture for a pack that it can't save", async () => {
+    const { owner } = await setup();
+    const room = { maxAccountBytes: jpeg.length + 1, graceMs: 100 };
+    const pictures = new Pictures(h.app.db, Date.now, room);
+    const packs = new Packs(h.app.db, pictures);
+    const [first, second] = [1, 2].map((n) =>
+      new Pictures(h.app.db, Date.now).add(owner, "image/jpeg", new Uint8Array([...jpeg, n])),
+    );
+    const other = otherAccount();
+    // There is room for the first one only. And of the next pack, only the first one is stored.
+    expect(() => packs.save(illustrated(first, second), other)).toThrowError(
+      expect.objectContaining({ status: 409, code: "conflict" }),
+    );
+    expect(() => packs.save(illustrated(first, `pic_${"a".repeat(43)}`), other)).toThrowError(
+      expect.objectContaining({ status: 400, code: "invalidPack" }),
+    );
+    expect(pictures.ownedIds(other)).toEqual(new Set());
+    expect(packs.list(other).filter(({ source }) => source === "mine")).toEqual([]);
+
+    const saved = packs.save(illustrated(first), other);
+    expect(pictures.ownedIds(other)).toEqual(new Set(pictureRefs(saved.pack).map(({ id }) => id)));
   });
   it("keeps references in packs, rooms, escaped JSON and malformed quarantine while sweeping old orphans", async () => {
     const { owner } = await setup();

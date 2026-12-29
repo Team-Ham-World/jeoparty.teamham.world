@@ -1,18 +1,26 @@
 # HAM Quiz content
 
-Packs use `schemaVersion: "3.0.0"`. Earlier versions are rejected. Import types,
-`validateQuestionPack`, or `parseQuestionPackJson` from this directory's index.
-These functions are pure and preserve optional metadata.
+Packs use `schemaVersion: "3.0.0"`. Earlier versions are rejected. Import types
+and the functions below from this directory's index. They are pure and preserve
+optional metadata.
+
+| Function | Use it for |
+|---|---|
+| `validateQuestionPack`, `parseQuestionPackJson` | A finished pack, before a game plays it |
+| `validatePackDraft`, `parsePackDraftJson` | A pack somebody is still writing: titles, clues and answers may be blank and the final clue may be missing. Everything else is checked as usual |
+| `packGaps` | What a valid draft still needs, as field paths in board order. Empty exactly when the pack is finished |
+| `copyTitle` | What a second pack of the same name is called |
 
 Each pack declares its dimensions, categories, and scoring rounds. Every category
-has ordinary text clues with tiers 1–5 and one `finalClue` with tier `"final"`.
+has ordinary text clues with tiers 1–5 and may have a `finalClue` with tier
+`"final"`. A finished pack has at least one, because a game plays one.
 Every scoring round defines positive integer points for all five tiers, each at
 most 1,000,000; `defaultRoundId` references one of those rounds. IDs are unique across all
 pack, round, category, and clue definitions within a pack.
 
 An ordinary or final clue may include `picture: { id, alt }`. These are the only two keys. The id must match `pic_` followed by 43 base64url characters and comes from `POST /api/pictures`. The description is a string of 0–200 characters; it may be empty. `picture: undefined` counts as absent. The prompt is still required and the pack schema version stays `"3.0.0"`.
 
-`pictureSrc` builds the public URL. `pictureOf` copies a reference into engine state, and `pictureRefs` lists references with validator field paths. The engine's `promptView` hides pictures whenever it hides their prompt. Bytes live as JPEG BLOBs in SQLite. Exports carry references, not pictures. Importing into another account or after an unused picture is swept requires uploading the picture again.
+`pictureSrc` builds the public URL. `pictureOf` copies a reference into engine state, `pictureRefs` lists references with validator field paths, and `replacePictures` swaps them or leaves them out. The engine's `promptView` hides pictures whenever it hides their prompt. Bytes live as JPEG BLOBs in SQLite. Exports carry references, not pictures. Saving a pack in another account copies its pictures there. One that was swept, or that belongs to another server, has to be added again; the pack list offers to import the rest without it.
 
 Validation reports exact field paths. Blank required text, invalid dimensions,
 unsupported clue types, static clue points, circular objects, and live game

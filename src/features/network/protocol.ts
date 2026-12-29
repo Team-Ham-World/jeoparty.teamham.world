@@ -79,6 +79,8 @@ export type ServerMessage =
   | { t: "probe"; id: string; at: number }
   /** Host only. Milliseconds RTT; null for disconnected or unsampled players. */
   | { t: "pings"; pings: Record<string, number | null> }
+  /** Host only. How many big screens are connected now, and the number of the newest link for them. */
+  | { t: "displays"; count: number; linkNumber: number }
   /** Sent just before the server closes the socket on purpose. Do not auto-reconnect for these. */
   | { t: "closing"; reason: CloseReason };
 
@@ -159,6 +161,8 @@ export interface JoinRoomResponse {
 export interface DisplayLinkResponse {
   /** Absolute URL; the key travels in the fragment: `${origin}/display/${code}#key=${key}`. */
   url: string;
+  /** Each new link of a room gets the next number, and ends the one before. */
+  linkNumber: number;
 }
 
 export interface ClaimDisplayRequest {
@@ -172,6 +176,8 @@ export interface PackSummary {
   description: string | null;
   categories: number;
   cluesPerCategory: number;
+  /** How many things are still missing. 0 means the pack is finished and can be played. */
+  toGo: number;
   source: "builtIn" | "mine";
   /** ISO timestamp; null for built-in packs. */
   updatedAt: string | null;
@@ -184,7 +190,10 @@ export interface PackDocument {
 }
 
 export interface SavePackRequest {
-  /** Validated with the content validator; the server assigns the stored id. */
+  /**
+   * Checked with `validatePackDraft`, so a pack can be saved before it's finished. The server
+   * assigns the stored id.
+   */
   pack: unknown;
   /**
    * PUT only: the `updatedAt` of the copy being edited. If the stored pack has changed since,

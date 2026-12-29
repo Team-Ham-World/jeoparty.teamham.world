@@ -31,7 +31,13 @@ try {
   for (const file of ["package.json", "tsconfig.json", samplePath]) {
     await copyFile(join(repositoryRoot, file), join(fixture, file));
   }
-  for (const file of ["types.ts", "index.ts", "validate-pack.ts", "load-sample-pack.server.ts"]) {
+  for (const file of [
+    "types.ts",
+    "index.ts",
+    "pictures.ts",
+    "validate-pack.ts",
+    "load-sample-pack.server.ts",
+  ]) {
     await copyFile(join(repositoryRoot, contentPath, file), join(fixture, contentPath, file));
   }
   // Both the external fixture and its dependency symlink must be inside the
