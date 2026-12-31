@@ -15,6 +15,7 @@ import {
   pickClue,
   savePack,
   setTimers,
+  shrinkBoard,
   signIn,
   writeClue,
 } from "./helpers";
@@ -62,14 +63,18 @@ test("pictures from the editor show with their clues on the TV and host, and on 
 
   await signIn(H, host.name, "/packs/new");
   await H.getByLabel("Pack title").fill("Picture Night");
-  await H.getByLabel("Category 1 title").fill("Shape Up");
+  await shrinkBoard(H, { categories: 1, rows: 2 });
+  await H.getByLabel("Category 1 title").fill("Shape Up"); // Its buttons make way for the box below.
   const png = await drawnPng(H);
-  for (const [cell, clue, answer] of [
-    ["Shape Up for 200", "The blue shape in this picture is this.", "What is a circle?"],
-    ["Shape Up for 400", "The pink shape in this picture is this.", "What is a square?"],
-    ["Shape Up, final clue", "This many shapes are in the picture.", "What is two?"],
+  const done = H.getByRole("button", { name: "Done" });
+  for (const [tab, box, clue, answer] of [
+    ["Round 1", "Shape Up for 200", "The blue shape in this picture is this.", "What is a circle?"],
+    ["Round 1", "Shape Up for 400", "The pink shape in this picture is this.", "What is a square?"],
+    ["Final", "Shape Up, final clue", "This many shapes are in the picture.", "What is two?"],
   ]) {
-    await writeClue(H, cell, { clue, answer });
+    if (tab === "Final") await H.getByRole("tab", { name: tab }).click();
+    await writeClue(H, box, { clue, answer });
+    await H.getByRole("button", { name: `${box}, ${answer}` }).click();
     const [chooser] = await Promise.all([
       H.waitForEvent("filechooser"),
       H.getByRole("button", { name: "Add picture" }).click(),
@@ -77,6 +82,7 @@ test("pictures from the editor show with their clues on the TV and host, and on 
     await chooser.setFiles({ name: "shapes.png", mimeType: "image/png", buffer: png });
     await expect(H.getByRole("button", { name: "Replace picture" })).toBeVisible();
     await expectPicturesLoaded(H);
+    await done.click();
   }
 
   // --- Leaving during an upload: "Stay" has the focus, and keeps it after ---
@@ -85,11 +91,13 @@ test("pictures from the editor show with their clues on the TV and host, and on 
     await uploading;
     await route.continue();
   });
+  await H.getByRole("button", { name: /^Shape Up, final clue/ }).click();
   const [again] = await Promise.all([
     H.waitForEvent("filechooser"),
     H.getByRole("button", { name: "Replace picture" }).click(),
   ]);
   await again.setFiles({ name: "shapes.png", mimeType: "image/png", buffer: png });
+  await done.click();
   await H.getByRole("link", { name: "Back to my packs" }).click();
   const leave = H.getByRole("dialog", { name: "Save before you leave?" });
   const stay = leave.getByRole("button", { name: "Stay" });
@@ -101,13 +109,14 @@ test("pictures from the editor show with their clues on the TV and host, and on 
   await expect(stay).toBeFocused();
   await H.keyboard.press("Enter");
   await expect(leave).toBeHidden();
-  await expectPicturesLoaded(H);
 
   const first = H.getByRole("button", {
     name: "Shape Up for 200, What is a circle?, with a picture",
   });
+  await H.getByRole("tab", { name: "Round 1" }).click();
   await first.click();
   await H.getByLabel("Picture description").fill("A pink square beside a blue circle");
+  await done.click();
   await savePack(H);
   await H.reload();
   await first.click();
@@ -184,6 +193,7 @@ test("pictures from the editor show with their clues on the TV and host, and on 
   ]);
   await chooser.setFiles((await download.path())!);
   await expect(alice.page.getByLabel("Pack title")).toHaveValue("Picture Night");
+  await alice.page.getByRole("button", { name: /^Shape Up for 200/ }).click();
   await expectPicturesLoaded(alice.page);
 
   for (const person of [host, tv, ...phones]) expect(person.errors).toEqual([]);

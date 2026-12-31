@@ -1,12 +1,14 @@
 "use client";
 
 import { useId } from "react";
-import type { QuestionPack } from "@/features/content";
-import type { GameSettings, SettingsPatch, TimerSettings } from "@/features/engine/contract";
+import { MAX_CATEGORIES, clueCount, type RoundSize } from "@/features/content";
+import {
+  MAX_WAGER_CLUES,
+  type GameSettings,
+  type SettingsPatch,
+  type TimerSettings,
+} from "@/features/engine/contract";
 import { plural } from "@/features/ui/format";
-
-/** The board shape of the room's own copy of the pack, which later edits to the pack don't change. */
-type PackSize = QuestionPack["dimensions"] | null;
 
 const WINDOW_SECONDS = [3, 5, 8, 10, 12, 15, 20, 30, 45, 60];
 
@@ -30,13 +32,18 @@ function countTo(last: number): number[] {
   return Array.from({ length: last + 1 }, (_, i) => i);
 }
 
-function maxCategoriesPerRound(rounds: number, pack: PackSize): number {
-  return Math.max(1, Math.min(6, pack ? Math.floor(pack.categories / rounds) : 6));
+/** The boards a game gets from the rounds of its pack: what the settings leave of them. */
+function boardSizes(settings: GameSettings, pack: readonly RoundSize[]): RoundSize[] {
+  return pack.slice(0, settings.rounds).map(({ categories, cluesPerCategory }) => ({
+    categories: Math.min(categories, settings.categoriesPerRound),
+    cluesPerCategory,
+  }));
 }
 
-function maxWagerClues(categoriesPerRound: number, pack: PackSize): number {
-  return Math.min(3, pack ? categoriesPerRound * pack.cluesPerCategory : 3);
-}
+const maxWagerClues = (board: RoundSize) => Math.min(MAX_WAGER_CLUES, clueCount([board]));
+
+const categoryCount = (rounds: readonly RoundSize[]) =>
+  rounds.reduce((sum, { categories }) => sum + categories, 0);
 
 /** The settings with a change to some of them, or a change with a later one. As the engine does it. */
 export function withPatch<T extends SettingsPatch>(settings: T, patch: SettingsPatch): T {
@@ -52,50 +59,30 @@ export function withPatch<T extends SettingsPatch>(settings: T, patch: SettingsP
 }
 
 /**
- * A change, with the counts of categories and wager clues that no longer fit the board after it.
- * It leaves out everything else, because that can be changed in another tab at the same time.
+ * What will be played, as in "2 rounds · 11 categories · 3 wager clues · Final round · Timers on".
+ * When the settings leave some of the pack out, it's "10 of 11 categories".
  */
-function fitted(settings: GameSettings, patch: SettingsPatch, pack: PackSize): SettingsPatch {
-  const { rounds, ...next } = withPatch(settings, patch);
-  const perRound = Math.min(next.categoriesPerRound, maxCategoriesPerRound(rounds, pack));
-  const most = maxWagerClues(perRound, pack);
-  const [first, second] = next.wagerClues;
-  return {
-    ...patch,
-    ...(perRound < next.categoriesPerRound && { categoriesPerRound: perRound }),
-    ...((first > most || second > most) && {
-      wagerClues: [Math.min(first, most), Math.min(second, most)] as const,
-    }),
-  };
-}
-
-/**
- * "2 rounds · 6 categories each · 3 wager clues · Final round · Timers on", or
- * "1 round · 6 of 7 categories · …" when that leaves some of the pack out.
- */
-export function describeSettings(settings: GameSettings, pack: PackSize): string {
-  const { rounds, categoriesPerRound, wagerClues, finalRound, timers } = settings;
-  const wagers = wagerClues[0] + (rounds > 1 ? wagerClues[1] : 0);
-  const all = pack?.categories ?? categoriesPerRound;
+export function describeSettings(settings: GameSettings, pack: readonly RoundSize[]): string {
+  const boards = boardSizes(settings, pack);
+  const wagers = boards.reduce(
+    (sum, board, round) => sum + Math.min(settings.wagerClues[round], maxWagerClues(board)),
+    0,
+  );
+  const [played, all] = [categoryCount(boards), categoryCount(pack)];
   const parts = [
-    plural(rounds, "round"),
-    rounds > 1
-      ? `${plural(categoriesPerRound, "category", "categories")} each`
-      : categoriesPerRound < all
-        ? `${categoriesPerRound} of ${all} categories`
-        : plural(categoriesPerRound, "category", "categories"),
+    plural(boards.length, "round"),
+    played < all ? `${played} of ${all} categories` : plural(all, "category", "categories"),
     wagers > 0 ? plural(wagers, "wager clue") : "No wager clues",
-    finalRound ? "Final round" : "No final round",
-    timers.enabled ? "Timers on" : "Timers off",
+    settings.finalRound ? "Final round" : "No final round",
+    settings.timers.enabled ? "Timers on" : "Timers off",
   ];
   // The line may only break after a dot, so the spaces inside a part don't break.
   return parts.map((part) => part.replaceAll(" ", "\u00a0")).join("\u00a0· ");
 }
 
 /**
- * The game's settings. Each one applies as soon as it's changed. Only what the
- * pack can hold is offered; the server checks every change and says why it
- * refuses one.
+ * The game's settings. Each one applies as soon as it's changed. The counts are upper limits, so
+ * they go with every pack; the menus only offer what makes a difference with this one.
  */
 export function LobbySettings({
   settings,
@@ -104,23 +91,15 @@ export function LobbySettings({
   onChange,
 }: {
   settings: GameSettings;
-  pack: PackSize;
+  /** The size of each round in the room's own copy of the pack. */
+  pack: readonly RoundSize[];
   disabled: boolean;
   onChange: (patch: SettingsPatch) => void;
 }) {
   const id = useId();
-  const { rounds, categoriesPerRound, wagerClues, timers } = settings;
-  const change = (patch: SettingsPatch) => onChange(fitted(settings, patch, pack));
-  /** A board that is as full as it can be stays that way: three in each of two rounds, six in one. */
-  const changeRounds = (count: 1 | 2) => {
-    const most = maxCategoriesPerRound(count, pack);
-    const isFull = categoriesPerRound === maxCategoriesPerRound(rounds, pack);
-    change({
-      rounds: count,
-      ...(isFull && categoriesPerRound < most && { categoriesPerRound: most }),
-    });
-  };
-  const wagerChoices = countTo(maxWagerClues(categoriesPerRound, pack));
+  const { timers } = settings;
+  const boards = boardSizes(settings, pack);
+  const most = Math.max(0, ...pack.slice(0, settings.rounds).map(({ categories }) => categories));
   return (
     <fieldset className="lobby-settings" disabled={disabled} aria-label="Game settings">
       <div>
@@ -131,9 +110,12 @@ export function LobbySettings({
               <button
                 key={count}
                 type="button"
-                aria-pressed={rounds === count}
-                disabled={count === 2 && pack !== null && pack.categories < 2}
-                onClick={() => changeRounds(count)}
+                aria-pressed={boards.length === count}
+                disabled={pack.length < count}
+                onClick={() => {
+                  // With a small pack "1" can be on without being the limit. Pressing it changes nothing.
+                  if (boards.length !== count) onChange({ rounds: count });
+                }}
               >
                 {count}
               </button>
@@ -142,49 +124,47 @@ export function LobbySettings({
         </div>
         <Menu
           label="Categories per round"
-          value={categoriesPerRound}
-          choices={countTo(maxCategoriesPerRound(rounds, pack)).slice(1)}
-          onChange={(count) => change({ categoriesPerRound: count })}
+          value={settings.categoriesPerRound < most ? settings.categoriesPerRound : MAX_CATEGORIES}
+          choices={[...countTo(most - 1).slice(1), MAX_CATEGORIES]}
+          describe={(count) => (count === MAX_CATEGORIES ? "All" : String(count))}
+          onChange={(categoriesPerRound) => onChange({ categoriesPerRound })}
         />
-        <Menu
-          label={rounds === 1 ? "Wager clues" : "Wager clues, round 1"}
-          value={wagerClues[0]}
-          choices={wagerChoices}
-          onChange={(count) => change({ wagerClues: [count, null] })}
-        />
-        {rounds === 2 ? (
+        {boards.map((board, round) => (
           <Menu
-            label="Wager clues, round 2"
-            value={wagerClues[1]}
-            choices={wagerChoices}
-            onChange={(count) => change({ wagerClues: [null, count] })}
+            key={round}
+            label={boards.length === 1 ? "Wager clues" : `Wager clues, round ${round + 1}`}
+            value={Math.min(settings.wagerClues[round], maxWagerClues(board))}
+            choices={countTo(maxWagerClues(board))}
+            onChange={(count) =>
+              onChange({ wagerClues: round === 0 ? [count, null] : [null, count] })
+            }
           />
-        ) : null}
+        ))}
       </div>
       <div>
         <Switch
           label="Final round"
           checked={settings.finalRound}
-          onChange={(finalRound) => change({ finalRound })}
+          onChange={(finalRound) => onChange({ finalRound })}
         />
         <Switch
           label="Fair buzzing"
           detail="Evens out phone lag"
           checked={settings.fairBuzzing}
-          onChange={(fairBuzzing) => change({ fairBuzzing })}
+          onChange={(fairBuzzing) => onChange({ fairBuzzing })}
         />
         <Switch
           label="False-start lockout"
           detail="¼ second for tapping early"
           checked={settings.falseStartLockout}
-          onChange={(falseStartLockout) => change({ falseStartLockout })}
+          onChange={(falseStartLockout) => onChange({ falseStartLockout })}
         />
       </div>
       <div>
         <Switch
           label="Timers"
           checked={timers.enabled}
-          onChange={(enabled) => change({ timers: { enabled } })}
+          onChange={(enabled) => onChange({ timers: { enabled } })}
         />
         {timers.enabled
           ? TIMES.filter(({ key }) => key !== "finalAnswerMs" || settings.finalRound).map(
@@ -198,8 +178,8 @@ export function LobbySettings({
                     label={label}
                     value={current}
                     choices={choices}
-                    unit="sec"
-                    onChange={(value) => change({ timers: { [key]: value * 1000 } })}
+                    describe={(count) => `${count} sec`}
+                    onChange={(value) => onChange({ timers: { [key]: value * 1000 } })}
                   />
                 );
               },
@@ -214,13 +194,14 @@ function Menu({
   label,
   value,
   choices,
-  unit,
+  describe = String,
   onChange,
 }: {
   label: string;
   value: number;
   choices: readonly number[];
-  unit?: string;
+  /** What a choice is called, when that isn't just the number. */
+  describe?: (choice: number) => string;
   onChange: (value: number) => void;
 }) {
   const id = useId();
@@ -230,13 +211,12 @@ function Menu({
       <select
         id={id}
         className="input num"
-        data-unit={unit}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
       >
         {choices.map((choice) => (
           <option key={choice} value={choice}>
-            {unit ? `${choice} ${unit}` : choice}
+            {describe(choice)}
           </option>
         ))}
       </select>

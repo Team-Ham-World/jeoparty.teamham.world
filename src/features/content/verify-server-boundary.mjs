@@ -35,6 +35,7 @@ try {
     "types.ts",
     "index.ts",
     "pictures.ts",
+    "rounds.ts",
     "validate-pack.ts",
     "load-sample-pack.server.ts",
   ]) {

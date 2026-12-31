@@ -9,6 +9,7 @@ import { engine } from "@/features/engine";
 import type { AnyView, ClientCommand, ServerMessage } from "@/features/network/protocol";
 import snack from "@/features/content/samples/sample-pack-3x3.json";
 import starter from "@/features/content/samples/ham-starter-pack.json";
+import { writtenPack } from "@/test/packs";
 import { Browser, harness, type Harness } from "./test-harness";
 import { connect, finishClue, start, table, type Wire } from "./integration-harness";
 
@@ -173,7 +174,7 @@ describe("real engine through HTTP and WebSocket", () => {
       ids.push((await uploaded.json()).id);
     }
     const raw = structuredClone(snack);
-    raw.dimensions.cluesPerCategory = 1;
+    raw.dimensions = [{ categories: 3, cluesPerCategory: 1 }];
     for (const category of raw.categories) {
       category.clues = category.clues.slice(0, 1);
       Object.assign(category.clues[0], { picture: { id: ids[0], alt: "Wager picture" } });
@@ -455,6 +456,48 @@ describe("real engine through HTTP and WebSocket", () => {
     await converged(a, [...players, d.wire]);
     privateFrames(a, [...players, d.wire], validatedPack(starter));
   }, 20_000); // Two full rounds: slow on small CI machines.
+
+  it("plays a saved pack whose rounds have sizes of their own, up to the host's limits", async () => {
+    const h = await server();
+    const { a, host, players, d } = await table(h);
+    const saved = await host.mutate("/api/packs", { pack: writtenPack([2, 1], [3, 2]) });
+    expect(saved.status).toBe(201);
+    const { id, pack } = await saved.json();
+    const sizes = [
+      { categories: 2, cluesPerCategory: 1 },
+      { categories: 3, cluesPerCategory: 2 },
+    ];
+    const listed = await (await host.request("/api/packs")).json();
+    expect(listed).toContainEqual(expect.objectContaining({ id, rounds: sizes, toGo: 0 }));
+
+    const limits = { rounds: 2, categoriesPerRound: 6, wagerClues: [1, 2] };
+    expect(a.host.settings).toMatchObject(limits);
+    await start(a, id, { categoriesPerRound: 2, finalRound: false });
+    expect(a.host.pack).toEqual({ id, title: "Test pack", rounds: sizes });
+    const played: string[][] = [];
+    while (a.host.phase !== "results") {
+      if (a.host.phase === "roundIntro") await a.ok({ type: "continue" });
+      await converged(a, [...players, d.wire]);
+      for (const { view } of [a, ...players, d.wire]) {
+        expect(view.round).toMatchObject({ index: played.length, total: 2 });
+        expect(view.board!.categories.map(({ cells }) => cells.length)).toEqual(
+          played.length === 0 ? [1, 1] : [2, 2],
+        );
+      }
+      played.push(a.host.board!.categories.map(({ title }) => title));
+      for (const cell of cells(a)) {
+        h.advance(400);
+        await a.ok({ type: "selectClue", clueId: cell.clueId });
+        await finishClue(a);
+      }
+    }
+    expect(played).toEqual([
+      ["Topic 1", "Topic 2"],
+      ["Topic 3", "Topic 4"],
+    ]);
+    await converged(a, [...players, d.wire]);
+    privateFrames(a, [...players, d.wire], validatedPack(pack));
+  });
 
   it("rejects unauthorized roles and privileged payloads and revokes rotated display links", async () => {
     const h = await server();

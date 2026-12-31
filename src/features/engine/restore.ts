@@ -1,4 +1,10 @@
-import { parsePictureId, validateQuestionPack } from "@/features/content";
+import {
+  MAX_CATEGORIES,
+  MAX_ROUNDS,
+  parsePictureId,
+  roundSizes,
+  validateQuestionPack,
+} from "@/features/content";
 import { MAX_FINAL_ANSWER_LENGTH, MAX_NAME_LENGTH, MAX_PLAYERS, MIN_PLAYERS } from "./contract";
 import type { GameState } from "./state";
 import { freezeAfterRestart, validSettings } from "./rules";
@@ -140,7 +146,7 @@ for (const [kind, fields] of Object.entries(eventFields))
   eventChecks[kind] = object({ kind: oneOf(kind), ...fields });
 const event: Check = (v) => Object.values(eventChecks).some((check) => check(v));
 const stateShape = object({
-  schema: oneOf("ham-quiz/game@1"),
+  schema: oneOf("ham-quiz/game@2"),
   revision: nonnegative,
   roomCode: string,
   rng: (v) => nonnegative(v) && Number(v) <= 0xffffffff,
@@ -213,6 +219,9 @@ export function restore(raw: unknown): GameState | null {
       }),
     );
     // Additive migrations. Invalid present fields still fail validation.
+    const isOlder =
+      !!json && typeof json === "object" && "schema" in json && json.schema === "ham-quiz/game@1";
+    if (isOlder) Object.assign(json, { schema: "ham-quiz/game@2" });
     if (
       json &&
       typeof json === "object" &&
@@ -255,7 +264,14 @@ export function restore(raw: unknown): GameState | null {
     }
     if (!stateShape(json)) return null;
     const s = json as GameState; // All fields checked above; relations checked below.
-    if (s.pack && !validSettings(s.settings, s.pack)) return null;
+    if (!validSettings(s.settings)) return null;
+    if (isOlder) {
+      // They cut these two to the size of their pack. A limit that leaves nothing out is none.
+      const sizes = s.pack ? roundSizes(s.pack.dimensions) : [];
+      if (sizes.length <= s.settings.rounds) s.settings.rounds = MAX_ROUNDS;
+      if (sizes.every(({ categories }) => categories <= s.settings.categoriesPerRound))
+        s.settings.categoriesPerRound = MAX_CATEGORIES;
+    }
     const members = [...s.players, ...s.waitingPlayers];
     const ids = new Set(members.map((p) => p.id));
     const playing = new Set(s.players.map((p) => p.id));
@@ -279,7 +295,7 @@ export function restore(raw: unknown): GameState | null {
       if (
         !s.pack ||
         s.players.length < MIN_PLAYERS ||
-        s.boards.length !== s.settings.rounds ||
+        s.boards.length > s.settings.rounds ||
         !s.boards[s.roundIndex] ||
         !s.controllerId
       )
@@ -287,19 +303,17 @@ export function restore(raw: unknown): GameState | null {
     }
     if ((s.phase === "clue") !== (s.clue !== null) || (s.phase === "final") !== (s.final !== null))
       return null;
+    // Any category may be on a board, but only once: games from before rounds had sizes of
+    // their own put others there than a new game would.
+    const unplayed = new Map(s.pack?.categories.map((category) => [category.id, category]));
     for (const [r, board] of s.boards.entries()) {
-      const categories = s.pack!.categories.slice(
-        r * s.settings.categoriesPerRound,
-        (r + 1) * s.settings.categoriesPerRound,
-      );
-      if (board.roundIndex !== r || board.categories.length !== categories.length) return null;
-      for (const [i, category] of board.categories.entries()) {
-        const source = categories[i];
-        const clues = [...source.clues].sort((a, b) => a.tier - b.tier);
+      if (board.roundIndex !== r || !board.categories.length) return null;
+      for (const { id, cells } of board.categories) {
+        const clues = [...(unplayed.get(id)?.clues ?? [])].sort((a, b) => a.tier - b.tier);
         if (
-          category.id !== source.id ||
-          category.cells.length !== clues.length ||
-          category.cells.some((cell, j) => cell.clueId !== clues[j].id)
+          !unplayed.delete(id) ||
+          cells.length !== clues.length ||
+          cells.some((cell, j) => cell.clueId !== clues[j].id)
         )
           return null;
       }

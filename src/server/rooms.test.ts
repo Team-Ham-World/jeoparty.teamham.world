@@ -256,7 +256,7 @@ describe("WebSocket and room actor", () => {
     expect(a.messages[0]).toMatchObject({
       t: "hello",
       role: "host",
-      protocol: 4,
+      protocol: 5,
     });
     expect(
       b.messages

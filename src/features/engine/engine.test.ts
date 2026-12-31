@@ -6,8 +6,12 @@ import {
   pictureSrc,
   type QuestionPack,
 } from "@/features/content";
+import { olderPack, writtenPack } from "@/test/packs";
 import { engine } from "./engine";
 import type { Actor, Command, RejectionCode, SettingsPatch } from "./contract";
+
+/** Rooms from before their settings were upper limits. */
+const OLDER_ROOM = "ham-quiz/game@1";
 
 function pack(name = "sample-pack-3x3"): QuestionPack {
   const result = parseQuestionPackJson(
@@ -123,44 +127,47 @@ describe("lobby, settings and permissions", () => {
     g.reject({ type: "endGame" }, "wrongPhase");
     g.reject({ type: "adjustScore", playerId: "a", delta: 1, reason: "x" }, "wrongPhase");
   });
-  it("takes the board from the pack's size and keeps the host's other settings", () => {
+  it("keeps the host's settings, whatever the size of the pack", () => {
     const g = game();
-    g.lobby();
-    expect(g.s.settings).toEqual({
-      categoriesPerRound: 3,
-      rounds: 1,
+    const settings = {
+      rounds: 2,
+      categoriesPerRound: 6,
       wagerClues: [1, 2],
       finalRound: true,
       fairBuzzing: false,
       falseStartLockout: true,
       timers: { enabled: true, buzzWindowMs: 10000, answerWindowMs: 10000, finalAnswerMs: 45000 },
+    };
+    g.lobby();
+    expect(g.s.settings).toEqual(settings);
+    const own: SettingsPatch = { finalRound: false, categoriesPerRound: 5, wagerClues: [3, 0] };
+    g.run({ type: "updateSettings", patch: own });
+    for (const p of [writtenPack([1, 1]), writtenPack([4, 5], [6, 3]), olderPack(8)]) {
+      g.run({ type: "setPack", pack: p });
+      expect(g.s.settings).toEqual({ ...settings, ...own });
+    }
+  });
+  it("tells the host how big each round of the pack is", () => {
+    const g = game();
+    const size = (categories: number, cluesPerCategory: number) => ({
+      categories,
+      cluesPerCategory,
     });
-    const own: SettingsPatch = { finalRound: false, timers: { buzzWindowMs: 20000 } };
-    g.run({ type: "updateSettings", patch: { ...own, wagerClues: [3, 0] } });
-    g.run({ type: "setPack", pack: { ...pack(), title: "Same size, new words" } });
-    expect(g.s.settings).toMatchObject({ ...own, categoriesPerRound: 3, wagerClues: [3, 0] });
-    g.run({ type: "setPack", pack: pack("ham-starter-pack") });
-    expect(g.s.settings).toMatchObject({
-      ...own,
-      categoriesPerRound: 6,
-      rounds: 2,
-      wagerClues: [3, 0],
-      fairBuzzing: false,
+    g.lobby(writtenPack([5, 4], [6, 5]), { rounds: 1, categoriesPerRound: 2 });
+    expect(engine.hostView(g.s, 0).pack).toEqual({
+      id: "pack-1",
+      title: "Test pack",
+      rounds: [size(5, 4), size(6, 5)],
     });
-    const tiny = pack();
-    tiny.categories = tiny.categories.slice(0, 1);
-    tiny.categories[0].clues = tiny.categories[0].clues.slice(0, 1);
-    tiny.dimensions = { categories: 1, cluesPerCategory: 1 };
-    const settings = engine.defaultSettings(tiny);
-    expect(settings.wagerClues).toEqual([1, 1]);
-    g.run({ type: "setPack", pack: tiny });
-    expect(g.s.settings).toMatchObject({ categoriesPerRound: 1, rounds: 1, wagerClues: [1, 0] });
-    g.run({ type: "startGame" });
+    g.run({ type: "setPack", pack: olderPack(8) });
+    expect(engine.hostView(g.s, 0).pack!.rounds).toEqual([size(6, 5), size(2, 5)]);
+    for (const view of [engine.displayView(g.s, 0), engine.playerView(g.s, "a", 0)!])
+      expect(view.pack).toEqual({ id: "pack-1", title: "Test pack" });
   });
   it.each<SettingsPatch>([
-    { rounds: 2 },
+    { rounds: 3 as 2 }, // Whatever the types say, this comes from a client.
     { categoriesPerRound: 0 },
-    { categoriesPerRound: 4 },
+    { categoriesPerRound: 7 },
     { categoriesPerRound: 1.5 },
     { wagerClues: [-1, 0] },
     { wagerClues: [4, 0] },
@@ -185,27 +192,26 @@ describe("lobby, settings and permissions", () => {
     g.run({ type: "updateSettings", patch: { wagerClues: [0, null] } });
     expect(g.s.settings.wagerClues).toEqual([0, 3]);
   });
-  it("accepts bounds and constrains wager counts to actual cells", () => {
+  it("accepts the settings at their bounds", () => {
     const g = game();
     g.lobby();
-    g.run({
-      type: "updateSettings",
-      patch: {
+    for (const patch of [
+      {
+        rounds: 1,
         categoriesPerRound: 1,
-        wagerClues: [3, 3],
-        timers: { buzzWindowMs: 3000, answerWindowMs: 60000, finalAnswerMs: 180000 },
+        wagerClues: [0, 0],
+        timers: { buzzWindowMs: 3000, answerWindowMs: 3000, finalAnswerMs: 10000 },
       },
-    });
-    const p = pack();
-    p.categories.forEach((c) => {
-      c.clues = c.clues.slice(0, 1);
-    });
-    p.dimensions.cluesPerCategory = 1;
-    g.run({ type: "setPack", pack: p });
-    g.reject(
-      { type: "updateSettings", patch: { categoriesPerRound: 1, wagerClues: [2, 0] } },
-      "invalidSettings",
-    );
+      {
+        rounds: 2,
+        categoriesPerRound: 6,
+        wagerClues: [3, 3],
+        timers: { buzzWindowMs: 60000, answerWindowMs: 60000, finalAnswerMs: 180000 },
+      },
+    ] satisfies SettingsPatch[]) {
+      g.run({ type: "updateSettings", patch });
+      expect(g.s.settings).toMatchObject(patch);
+    }
   });
   it("validates names, duplicates, seats, renames, lobby removals and presence", () => {
     const g = game();
@@ -292,11 +298,11 @@ describe("boards, control, ordinary clues and wagers", () => {
     expect(outcomes.size).toBeGreaterThan(1);
   });
   it("sorts clues by tier with stable ties and doubles the default when no other round exists", () => {
-    const p = pack();
+    const p = writtenPack([1, 3], [1, 3]);
     p.categories[0].clues.reverse();
     p.categories[0].clues[1].tier = p.categories[0].clues[2].tier;
     const g = game();
-    g.start(p, { categoriesPerRound: 1, rounds: 2, wagerClues: [3, 3] });
+    g.start(p, { wagerClues: [3, 3] });
     expect(g.s.boards[0].categories[0].cells.map((c) => c.clueId)).toEqual([
       p.categories[0].clues[1].id,
       p.categories[0].clues[2].id,
@@ -304,6 +310,67 @@ describe("boards, control, ordinary clues and wagers", () => {
     ]);
     expect(g.s.boards[0].categories[0].cells.every((c) => c.wager)).toBe(true);
     expect(g.s.boards[1].categories[0].cells.map((c) => c.value)).toEqual([400, 800, 1200]);
+  });
+  describe("the size of the boards", () => {
+    /** Each board's categories by number, and its rows. */
+    function boards(p: QuestionPack, patch: SettingsPatch = {}) {
+      const g = game();
+      g.start(p, patch);
+      return g.s.boards.map(({ categories }) => ({
+        topics: categories.map(({ id }) => Number(id.replace("category-", ""))),
+        rows: [...new Set(categories.map(({ cells }) => cells.length))],
+      }));
+    }
+
+    it("is the size of each round in the pack", () => {
+      expect(boards(writtenPack([5, 4], [6, 5]))).toEqual([
+        { topics: [1, 2, 3, 4, 5], rows: [4] },
+        { topics: [6, 7, 8, 9, 10, 11], rows: [5] },
+      ]);
+      expect(boards(writtenPack([1, 1]))).toEqual([{ topics: [1], rows: [1] }]);
+      expect(boards(writtenPack([2, 5], [1, 2]))).toEqual([
+        { topics: [1, 2], rows: [5] },
+        { topics: [3], rows: [2] },
+      ]);
+    });
+    it("stops at the host's limits, in each round for itself", () => {
+      const p = writtenPack([2, 4], [6, 5]);
+      expect(boards(p, { categoriesPerRound: 4 })).toEqual([
+        { topics: [1, 2], rows: [4] },
+        { topics: [3, 4, 5, 6], rows: [5] },
+      ]);
+      expect(boards(p, { categoriesPerRound: 1 })).toEqual([
+        { topics: [1], rows: [4] },
+        { topics: [3], rows: [5] },
+      ]);
+      expect(boards(p, { rounds: 1 })).toEqual([{ topics: [1, 2], rows: [4] }]);
+    });
+    it("has six categories in the first round of an older pack, and the rest in the second", () => {
+      expect(boards(olderPack(3))).toEqual([{ topics: [1, 2, 3], rows: [5] }]);
+      expect(boards(olderPack(8))).toEqual([
+        { topics: [1, 2, 3, 4, 5, 6], rows: [5] },
+        { topics: [7, 8], rows: [5] },
+      ]);
+    });
+    it("never has more wager clues than clues", () => {
+      const g = game();
+      g.start(writtenPack([1, 2], [2, 1]), { wagerClues: [3, 1] });
+      expect(
+        g.s.boards.map(({ categories }) =>
+          categories.flatMap(({ cells }) => cells.map(({ wager }) => wager)),
+        ),
+      ).toEqual([[true, true], expect.arrayContaining([true, false])]);
+    });
+    it("counts only the rounds that are played", () => {
+      const total = (p: QuestionPack, patch: SettingsPatch = {}) => {
+        const g = game();
+        g.start(p, patch);
+        return engine.displayView(g.s, 0).round!.total;
+      };
+      expect(total(writtenPack(2))).toBe(1);
+      expect(total(writtenPack(2, 1))).toBe(2);
+      expect(total(writtenPack(2, 1), { rounds: 1 })).toBe(1);
+    });
   });
   it("runs reading, buzzing, incorrect lockout, reopening, correct control and completion", () => {
     const g = game();
@@ -536,6 +603,32 @@ describe("final round, results and complete games", () => {
       g.finishClue();
     }
     expect(g.s.final!.prompt).toBe(p.categories[2].finalClue!.prompt);
+  });
+  it("prefers a final clue from a category that isn't played, also from the other round", () => {
+    const withFinals = (...topics: number[]) => {
+      const p = writtenPack([2, 1], [2, 1]);
+      const [{ finalClue }] = p.categories;
+      delete p.categories[0].finalClue;
+      for (const topic of topics)
+        p.categories[topic - 1].finalClue = { ...finalClue!, id: `f${topic}` };
+      return p;
+    };
+    const played = (p: QuestionPack, patch: SettingsPatch) => {
+      const g = game();
+      g.start(p, { wagerClues: [0, 0], ...patch });
+      g.run({ type: "adjustScore", playerId: "a", delta: 10, reason: "Correction" });
+      while (g.s.phase !== "final") {
+        if (g.s.phase === "roundIntro") g.run({ type: "continue" });
+        g.select();
+        g.finishClue();
+      }
+      return g.s.final!.categoryTitle;
+    };
+    // Topics 1 and 3 are on the boards, so 2 comes before them and before 4.
+    expect(played(withFinals(1, 2, 3, 4), { categoriesPerRound: 1 })).toBe("Topic 2");
+    expect(played(withFinals(1, 3, 4), { categoriesPerRound: 1 })).toBe("Topic 4");
+    expect(played(withFinals(3), { categoriesPerRound: 1 })).toBe("Topic 3");
+    expect(played(withFinals(1, 3), { rounds: 1 })).toBe("Topic 3");
   });
   it("only starts with a finished pack", () => {
     const g = game();
@@ -779,6 +872,76 @@ describe("timers, pause, presence and recovery", () => {
     expect(g.s.timer).toMatchObject({ endsAt: null, remainingMs: 8500 });
     expect(g.s.paused!.reason).toBe("restored");
   });
+  it("continues a game from before rounds had sizes of their own", () => {
+    // Eight categories in one list: the host played them as two rounds of three.
+    const g = game();
+    g.start(writtenPack(3, 5), { categoriesPerRound: 3, wagerClues: [0, 0] });
+    const pack = olderPack(8);
+    for (const topic of [5, 7, 8])
+      pack.categories[topic - 1].finalClue = {
+        id: `final-${topic}`,
+        tier: "final",
+        type: "text",
+        prompt: `Final of ${topic}`,
+        answer: "Final answer",
+      };
+    const restored = engine.restore({ ...g.s, schema: OLDER_ROOM, pack })!;
+    expect(restored.boards).toEqual(g.s.boards);
+    expect(restored.boards.flatMap((b) => b.categories.map((c) => c.id))).toEqual(
+      [1, 2, 3, 4, 5, 6].map((topic) => `category-${topic}`),
+    );
+    expect(restored.settings).toEqual(g.s.settings);
+    let s = restored;
+    const run = (command: Command) => {
+      const result = engine.apply(s, host, command, 100);
+      if (!result.ok) throw new Error(`${command.type}: ${result.rejection.code}`);
+      s = result.state;
+    };
+    run({ type: "resume" });
+    run({ type: "adjustScore", playerId: "a", delta: 10, reason: "Correction" });
+    while (s.phase !== "final") {
+      if (s.phase === "roundIntro") run({ type: "continue" });
+      const { clueId } = s.boards[s.roundIndex].categories
+        .flatMap((c) => c.cells)
+        .find((c) => c.state === "available")!;
+      run({ type: "selectClue", clueId });
+      run({ type: "reveal", clueId });
+      run({ type: "returnToBoard", clueId });
+    }
+    expect(s.final!.prompt).toBe("Final of 7"); // The first one that wasn't on a board.
+  });
+  /** What a lobby saved with these settings comes back with: [rounds, categories per round]. */
+  function restoredLimits(
+    schema: string,
+    p: QuestionPack | null,
+    rounds: 1 | 2,
+    categoriesPerRound: number,
+  ) {
+    const g = game();
+    if (p) g.run({ type: "setPack", pack: p });
+    const settings = { ...g.s.settings, rounds, categoriesPerRound };
+    const restored = engine.restore({ ...g.s, schema, settings })!;
+    return [restored.settings.rounds, restored.settings.categoriesPerRound];
+  }
+  it("takes an older room's limits that leave nothing out of its pack for no limits at all", () => {
+    // Its settings had the size of its pack, and one round before the first pack.
+    const saved = (p: QuestionPack | null, rounds: 1 | 2, categories: number) =>
+      restoredLimits(OLDER_ROOM, p, rounds, categories);
+    expect(saved(null, 1, 6)).toEqual([2, 6]);
+    expect(saved(olderPack(3), 1, 3)).toEqual([2, 6]);
+    expect(saved(olderPack(3), 1, 2)).toEqual([2, 2]);
+    expect(saved(olderPack(12), 1, 6)).toEqual([1, 6]);
+    expect(saved(writtenPack(4, 5), 1, 4)).toEqual([1, 4]);
+    expect(saved(writtenPack(4, 5), 2, 5)).toEqual([2, 6]);
+  });
+  it("keeps a room's limits, also those that leave nothing out of the pack it has now", () => {
+    const { schema } = game().s;
+    expect(schema).not.toBe(OLDER_ROOM);
+    for (const p of [null, olderPack(3), olderPack(12), writtenPack(2), writtenPack(4, 5)])
+      for (const rounds of [1, 2] as const)
+        for (const categories of [1, 2, 3, 4, 5, 6])
+          expect(restoredLimits(schema, p, rounds, categories)).toEqual([rounds, categories]);
+  });
   it("rejects unusable saved structures and mismatched references", () => {
     const g = game();
     g.start();
@@ -799,8 +962,12 @@ describe("timers, pause, presence and recovery", () => {
       { ...g.s, timer: { id: "t" } },
       { ...g.s, lastEvent: { revision: 1, event: { kind: "resumed", leakedAnswer: "secret" } } },
       { ...g.s, players: [{ ...g.s.players[0], answer: "leak" }, g.s.players[1]] },
-      { ...g.s, settings: { ...g.s.settings, rounds: 2 } },
+      { ...g.s, settings: { ...g.s.settings, rounds: 3 } },
+      { ...g.s, settings: { ...g.s.settings, categoriesPerRound: 7 } },
       { ...g.s, boards: [] },
+      { ...g.s, boards: [{ ...g.s.boards[0], categories: [] }] },
+      { ...g.s, boards: [...g.s.boards, { ...g.s.boards[0], roundIndex: 1 }] }, // The same again.
+      { ...g.s, boards: [{ ...g.s.boards[0], roundIndex: 1 }] },
       { ...g.s, players: [g.s.players[0], g.s.players[0]] },
     ];
     for (const value of variants) expect(engine.restore(value), JSON.stringify(value)).toBeNull();

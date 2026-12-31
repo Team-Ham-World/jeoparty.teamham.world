@@ -9,7 +9,8 @@ import {
   validateQuestionPack,
 } from "./index";
 import { parsePictureId, pictureOf, pictureRefs, pictureSrc } from "./pictures";
-import type { QuestionPack, ValidationError } from "./types";
+import { roundSizes, roundsOf } from "./rounds";
+import type { QuestionPack, RoundSize, ValidationError } from "./types";
 
 // Node-only test fixture: never import the answer-bearing pack in a UI module.
 const sampleJson = readFileSync(
@@ -47,7 +48,7 @@ describe("validateQuestionPack", () => {
   it("accepts a smaller custom pack with omitted text types and optional metadata", () => {
     const pack = sample();
     pack.categories = pack.categories.slice(0, 3);
-    pack.dimensions = { categories: 3, cluesPerCategory: 3 };
+    pack.dimensions = [{ categories: 3, cluesPerCategory: 3 }];
     for (const category of pack.categories) {
       category.clues = category.clues.slice(0, 3);
       for (const clue of category.clues) delete clue.type;
@@ -127,31 +128,6 @@ describe("validateQuestionPack", () => {
     expect(errorsFor(pack)).toContainEqual({
       path: "categories[0].clues[0].tier",
       message: "Expected an integer tier between 1 and 5.",
-    });
-  });
-
-  it("reports both category and clue dimension mismatches", () => {
-    const pack = sample();
-    pack.dimensions.categories = 11;
-    pack.categories[0].clues.pop();
-    expect(errorsFor(pack)).toEqual(
-      expect.arrayContaining([
-        { path: "dimensions.categories", message: "Declared 11 categories, but found 12." },
-        {
-          path: "categories[0].clues",
-          message: "Expected 5 clues from dimensions.cluesPerCategory, but found 4.",
-        },
-      ]),
-    );
-  });
-
-  it.each([0, -1, 2.5, "5"])("rejects invalid dimensions %s", (value) => {
-    const pack = sample();
-    const dimensions: Record<string, unknown> = pack.dimensions;
-    dimensions.cluesPerCategory = value;
-    expect(errorsFor(pack)).toContainEqual({
-      path: "dimensions.cluesPerCategory",
-      message: "Expected a positive safe integer.",
     });
   });
 
@@ -299,6 +275,112 @@ describe("validateQuestionPack", () => {
   });
 });
 
+describe("the size of a pack", () => {
+  /** The sample with these rounds, cut to size. */
+  function sized(...rounds: RoundSize[]): QuestionPack {
+    const pack = sample();
+    const all = pack.categories;
+    const categories = rounds.flatMap((round, index) =>
+      all.slice(index * 6, index * 6 + round.categories).map((category) => ({
+        ...category,
+        clues: category.clues.slice(0, round.cluesPerCategory),
+      })),
+    );
+    return { ...pack, dimensions: rounds, categories };
+  }
+  const size = (categories: number, cluesPerCategory: number) => ({ categories, cluesPerCategory });
+
+  it("is up to each round", () => {
+    for (const rounds of [
+      [size(1, 1)],
+      [size(5, 4), size(6, 5)],
+      [size(6, 2), size(1, 5)],
+      [size(6, 5), size(6, 5)],
+    ]) {
+      const pack = sized(...rounds);
+      expect(validateQuestionPack(pack)).toEqual({ ok: true, data: pack });
+      expect(roundSizes(pack.dimensions)).toEqual(rounds);
+      expect(roundsOf(pack).map((round) => round.length)).toEqual(
+        rounds.map(({ categories }) => categories),
+      );
+      expect(roundsOf(pack).flat()).toEqual(pack.categories);
+    }
+  });
+
+  it("is one or two rounds of at most six categories with five clues each", () => {
+    const pack = sized(size(6, 5), size(6, 5));
+    pack.dimensions = [size(7, 6), size(5, 0)];
+    expect(errorsFor(pack)).toEqual([
+      { path: "dimensions[0].categories", message: "Must be at most 6 categories." },
+      { path: "dimensions[0].cluesPerCategory", message: "Must be at most 5 clues per category." },
+      { path: "dimensions[1].cluesPerCategory", message: "Expected a positive safe integer." },
+    ]);
+    pack.dimensions = [size(4, 5), size(4, 5), size(4, 5)];
+    expect(errorsFor(pack)).toEqual([{ path: "dimensions", message: "Expected 1 to 2 rounds." }]);
+    pack.dimensions = [];
+    expect(errorsFor(pack)).toContainEqual({
+      path: "dimensions",
+      message: "Expected 1 to 2 rounds.",
+    });
+  });
+
+  it("has to be the size of what is in it", () => {
+    const pack = sized(size(5, 4), size(6, 5));
+    pack.dimensions = [size(5, 4), size(5, 5)];
+    expect(errorsFor(pack)).toEqual([
+      { path: "dimensions", message: "Declared 10 categories, but found 11." },
+    ]);
+    // One category further along: the first of round 2 now counts as round 1's.
+    pack.dimensions = [size(6, 4), size(5, 5)];
+    expect(errorsFor(pack)).toEqual([
+      { path: "categories[5].clues", message: "Expected 4 clues from dimensions, but found 5." },
+    ]);
+  });
+
+  it("may still be one for all categories together, with six in the first round", () => {
+    for (const [count, rounds] of [
+      [3, [size(3, 5)]],
+      [6, [size(6, 5)]],
+      [8, [size(6, 5), size(2, 5)]],
+      [12, [size(6, 5), size(6, 5)]],
+    ] as const) {
+      const pack = { ...sized(...rounds), dimensions: size(count, 5) };
+      expect(validateQuestionPack(pack)).toEqual({ ok: true, data: pack });
+      expect(roundSizes(pack.dimensions)).toEqual(rounds);
+      expect(roundsOf(pack).map((round) => round.length)).toEqual(
+        rounds.map(({ categories }) => categories),
+      );
+    }
+  });
+
+  it("is checked the same way when it is one for all categories", () => {
+    const pack = { ...sample(), dimensions: size(11, 5) };
+    pack.categories[0].clues.pop();
+    expect(errorsFor(pack)).toEqual([
+      { path: "dimensions", message: "Declared 11 categories, but found 12." },
+      { path: "categories[0].clues", message: "Expected 5 clues from dimensions, but found 4." },
+    ]);
+  });
+
+  it.each([0, -1, 2.5, "5", undefined])("rejects %s as a number of clues", (value) => {
+    const wrong = { categories: 12, cluesPerCategory: value };
+    for (const [dimensions, path] of [
+      [wrong, "dimensions.cluesPerCategory"],
+      [[wrong], "dimensions[0].cluesPerCategory"],
+    ] as const)
+      expect(errorsFor({ ...sample(), dimensions })).toContainEqual({
+        path,
+        message: "Expected a positive safe integer.",
+      });
+  });
+
+  it.each([null, "12 × 5", undefined])("rejects %s for the size of a pack", (dimensions) => {
+    expect(errorsFor({ ...sample(), dimensions })).toEqual([
+      { path: "dimensions", message: "Expected an object." },
+    ]);
+  });
+});
+
 describe("a pack with one final clue", () => {
   it("needs one in the whole pack, in any category", () => {
     const pack = sample();
@@ -320,7 +402,7 @@ describe("a pack that is still being written", () => {
   function draft() {
     const pack = sample();
     pack.categories = pack.categories.slice(0, 3);
-    pack.dimensions = { categories: 3, cluesPerCategory: 2 };
+    pack.dimensions = [{ categories: 3, cluesPerCategory: 2 }];
     for (const category of pack.categories) category.clues = category.clues.slice(0, 2);
     pack.title = " ";
     const [, half, blank] = pack.categories;
@@ -356,7 +438,7 @@ describe("a pack that is still being written", () => {
       ["categories[0].clues", (pack) => pack.categories[0].clues.pop()],
       ["categories[0].clues[0].prompt", (pack) => (pack.categories[0].clues[0].prompt = null!)],
       ["categories[0].clues[0].id", (pack) => (pack.categories[0].clues[0].id = pack.id)],
-      ["dimensions.categories", (pack) => pack.categories.pop()],
+      ["dimensions", (pack) => pack.categories.pop()],
     ];
     for (const [path, spoil] of cases) {
       const pack = draft();
@@ -464,8 +546,7 @@ describe("content resource limits", () => {
   });
   it("bounds declared dimensions and arrays independently", () => {
     const pack = sample();
-    pack.dimensions.categories = 13;
-    pack.dimensions.cluesPerCategory = 6;
+    pack.dimensions = { categories: 13, cluesPerCategory: 6 };
     pack.categories.push({
       ...structuredClone(pack.categories[0]),
       id: "extra-category",

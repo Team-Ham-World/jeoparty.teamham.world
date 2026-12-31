@@ -24,7 +24,7 @@ export function useLiveChoice<T>(
   // `until`: the first revision that has it. Not known (Infinity) before the server has answered.
   const [choice, setChoice] = useState<{ value: T; until: number } | null>(null);
   const unsent = useRef<{ value: T } | null>(null);
-  const sending = useRef<Promise<void> | null>(null);
+  const isSending = useRef(false);
   const isWaiting = choice !== null && revision < choice.until;
 
   function choose(value: T) {
@@ -33,28 +33,21 @@ export function useLiveChoice<T>(
       until: Infinity,
     }));
     unsent.current = { value: unsent.current ? combine(unsent.current.value, value) : value };
-    sending.current ??= sendAll(); // Already running? Then it sends this one next.
+    if (!isSending.current) void sendAll(); // Otherwise this one is next.
   }
 
   async function sendAll() {
+    isSending.current = true;
     let outcome: CommandOutcome | null = null;
     while (unsent.current) {
       const next = unsent.current.value;
       unsent.current = null;
       [outcome] = await Promise.all([send(next), pause(MIN_GAP_MS)]);
     }
-    sending.current = null;
+    isSending.current = false;
     const until = outcome?.ok ? outcome.revision : 0;
     setChoice((last) => last && { ...last, until });
   }
 
-  return {
-    choice: isWaiting ? choice.value : null,
-    isWaiting,
-    choose,
-    /** Resolves when the server has answered everything chosen so far. */
-    settled: async () => {
-      await sending.current;
-    },
-  };
+  return { choice: isWaiting ? choice.value : null, isWaiting, choose };
 }

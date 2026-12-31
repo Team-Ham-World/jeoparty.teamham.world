@@ -906,8 +906,8 @@
     min-width: 5rem;
   }
 
-  .lobby-setting .input[data-unit] {
-    min-width: 7.5rem;
+  .lobby-settings > :last-child .input {
+    min-width: 7.5rem; /* All the times are as wide as "180 sec". */
   }
 
   .lobby-setting .segmented {

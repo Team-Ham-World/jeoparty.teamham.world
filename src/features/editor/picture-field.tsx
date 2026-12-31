@@ -70,6 +70,7 @@ export function PictureField({
   onDescribe: (alt: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   return (
     <div className="ed-picture">
       {picture ? (
@@ -105,6 +106,7 @@ export function PictureField({
           }}
         />
         <button
+          ref={addButton}
           type="button"
           className="btn btn--small"
           aria-busy={uploading || undefined}
@@ -123,7 +125,14 @@ export function PictureField({
           )}
         </button>
         {picture ? (
-          <button type="button" className="btn btn--small btn--quiet" onClick={onRemove}>
+          <button
+            type="button"
+            className="btn btn--small"
+            onClick={() => {
+              onRemove();
+              addButton.current?.focus(); // This button goes with the picture.
+            }}
+          >
             Remove <span className="sr-only">picture</span>
           </button>
         ) : (

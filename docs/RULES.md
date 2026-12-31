@@ -27,9 +27,9 @@ Music and sound effects are optional on the host and display. Each screen starts
 
 | Setting | Default | Bounds |
 |---|---|---|
-| `categoriesPerRound` | min(6, pack categories) | 1–6 and ≤ pack categories ÷ rounds |
-| `rounds` | 2 if the pack has ≥ 2 × categoriesPerRound categories, else 1 | 1–2 |
-| `wagerClues` | `[1, 2]`, clamped to available cells | each 0–3, ≤ cells in that round |
+| `rounds` | 2 | 1–2 |
+| `categoriesPerRound` | 6 | 1–6 |
+| `wagerClues` | `[1, 2]` | each 0–3 |
 | `finalRound` | `true` | — |
 | `fairBuzzing` | `true` | boolean, independent of lockout |
 | `falseStartLockout` | `true` | boolean, independent of fair buzzing |
@@ -38,16 +38,17 @@ Music and sound effects are optional on the host and display. Each screen starts
 | `timers.answerWindowMs` | 10 000 | 3 000–60 000 |
 | `timers.finalAnswerMs` | 45 000 | 10 000–180 000 |
 
-Choosing a pack keeps the host's settings, with one exception: a pack of another size brings its own `categoriesPerRound` and `rounds`, because those depend on the size. `wagerClues` stay as they are, or go down to what fits.
+The first three are upper limits: a game plays what the pack has, up to there. A pack with one round plays one round, a round with four categories plays four, and a board never has more wager clues than clues. So the settings don't depend on the pack, and choosing another one leaves them as they are.
 
 ## Boards
 
-- Round `r` (0-based) uses pack categories `[r·C, (r+1)·C)` where C = `categoriesPerRound`. Each column shows all of its category's clues ordered by tier, then pack order.
+- A pack has one or two rounds, and each has its own size: 1–6 categories with 1–5 clues each, as many in every category of that round. An older pack only says how many categories it has in all: its first six are round 1, the rest are round 2.
+- Round `r` (0-based) plays the first `categoriesPerRound` categories of the pack's round `r`, or all of them when it has fewer. Each column shows all of its category's clues ordered by tier, then pack order.
 - Values: round 0 uses the scoring round `defaultRoundId`. Round 1 uses the first *other* scoring round in pack order, otherwise the default values × 2. A clue's value is `pointsByTier[clue.tier]` of its round. Each `pointsByTier` value in a pack is at most 1,000,000. Clue IDs never determine points.
-- Wager clues: `wagerClues[r]` cells per round, placed by the game's seeded random generator, preferring cells that are not the round's lowest tier. Players and the display cannot see where they are until selected. The host can.
+- Wager clues: `wagerClues[r]` cells per round, or every cell of a smaller board, placed by the game's seeded random generator, preferring cells that are not the round's lowest tier. Players and the display cannot see where they are until selected. The host can.
 - Final round clue: a category may have a `finalClue`, and a pack needs at least one. Use the first pack category that has one and isn't on any board. If there is none, use a seeded-random category on the boards that has one.
 - A clue or final clue may have one picture. The picture is public exactly when its prompt is public. The host always sees both. Phones show pictures on wager clues and the final round, where there is no buzzer.
-- The room plays its own copy of the pack, and the lobby settings use that copy's dimensions. In the lobby the copy follows the host's saved pack: saving the pack updates it, and so do **Start** and **Play again**, as long as the saved pack is finished. From the start of a game to its end the copy doesn't change.
+- The room plays its own copy of the pack, and the lobby shows the size of that copy. In the lobby the copy follows the host's saved pack: saving the pack updates it, and so do **Start** and **Play again**, as long as the saved pack is finished. From the start of a game to its end the copy doesn't change.
 
 ## Control
 
@@ -101,7 +102,7 @@ Standings sort by score. Every player with the top score wins (shared win), even
 - Pausing during collection freezes the candidates and decides the winner immediately on resume, with a fresh answer timer. No candidates are added while paused. Pausing before `opensAt` preserves the remaining lead. In either mode, resuming an open window without candidates issues a new opening ID, restarts phone reaction measurement, and preserves the remaining buzz time. The fresh opening uses any remaining lead. A restart follows the same rules, frozen at the last saved command time. Transport latency samples start fresh, and older saved games receive the two default-on settings.
 - If the host's last connection drops during a game, the game auto-pauses (`hostOffline`). Resuming is always the host's explicit action.
 - Joining reserves a seat. The host and players appear connected once their first game socket attaches, and away once their last socket disconnects. Player disconnects do not change the game; the host decides whether to wait, judge, or reveal the answer. Voluntary departure removes lobby and waiting members immediately. During play, retain the player's scores and attempts through results, mark them disconnected, and free their seat on play again. Reconnecting before then cancels the departure.
-- After a backend restart, games in progress are restored **paused** (`restored`), with scores, clue progress, and remaining timer time intact. A game saved while a right answer still waited for the host to reveal it (the rule before 2026-12-28) comes back with that answer revealed. Acknowledged actions are saved before they are acknowledged or broadcast.
+- After a backend restart, games in progress are restored **paused** (`restored`), with scores, clue progress, and remaining timer time intact. A game saved while a right answer still waited for the host to reveal it (the rule before 2026-12-28) comes back with that answer revealed. A room saved before `rounds` and `categoriesPerRound` were upper limits had them cut to the size of its pack; there, one that leaves nothing out of the pack counts as no limit. A room saved since keeps its settings exactly. Acknowledged actions are saved before they are acknowledged or broadcast.
 - Clients ignore views with older revisions, show *offline/stale* while disconnected, and disable game actions until a fresh view arrives.
 
 ## Score correction

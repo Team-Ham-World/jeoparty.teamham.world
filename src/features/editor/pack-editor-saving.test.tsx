@@ -12,12 +12,14 @@ import {
   saveStatus,
   type,
 } from "@/test/pack-editor";
-import { writtenPack } from "@/test/packs";
+import { olderPack, writtenPack } from "@/test/packs";
 import { packDraftKey, readStoredDraft } from "./pack-autosave";
 import { blankPack } from "./pack-draft";
 
 /** What is in the way of saving, above the board. It can be out of view, so the page goes there. */
 const trouble = () => document.getElementById("ed-trouble");
+const dialog = () => screen.queryByRole("dialog");
+const openClue = () => click(/^Topic 1 for 200/);
 /** Whether the browser would ask before it closes the tab. */
 const isTabGuarded = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 
@@ -33,7 +35,7 @@ describe("saving", () => {
     expect(onSave).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         title: "Some day",
-        dimensions: { categories: 1, cluesPerCategory: 1 },
+        dimensions: [{ categories: 6, cluesPerCategory: 5 }],
       }),
       undefined, // no new title: it isn't a copy
     );
@@ -49,6 +51,7 @@ describe("saving", () => {
     await act(async () => fireEvent(document.body, event));
     expect(event.defaultPrevented).toBe(true);
     type("Pack title", "Second");
+    await openClue();
     await act(async () => fireEvent.keyDown(field("Clue"), { key: "s", metaKey: true }));
     expect(onSave.mock.calls.map(([{ title }]) => title)).toEqual(["First", "Second"]);
     // A plain s is a letter, and with nothing to save the shortcut does nothing.
@@ -64,7 +67,7 @@ describe("saving", () => {
     type("Pack title", "Sent");
     await click("Save");
     expect(saveStatus()).toHaveTextContent("Saving…");
-    expect(button("Save")).toBeDisabled();
+    expect(button("Saving…")).toBeDisabled();
     type("Pack title", "Typed since");
     await act(async () => resolve("p1"));
     expect(field("Pack title")).toHaveValue("Typed since");
@@ -72,6 +75,7 @@ describe("saving", () => {
     await click("Save");
     expect(onSave.mock.calls[1][0].title).toBe("Typed since");
     expect(saveStatus()).toHaveTextContent(/^Saved$/);
+    expect(button("Saved")).toBeDisabled();
   });
 
   it("says why a save failed, and offers it again", async () => {
@@ -82,6 +86,19 @@ describe("saving", () => {
     expect(screen.getByText("The server is on a break.")).toBeVisible();
     expect(saveStatus()).toHaveTextContent("Unsaved changes");
     expect(button("Save")).toBeEnabled();
+  });
+
+  it("says it in the clue that is open, which covers everything else", async () => {
+    const onSave = saveMock().mockRejectedValueOnce(new Error("The server is on a break."));
+    render(editor({ onSave }));
+    await openClue();
+    type("Clue", "Rewritten");
+    await act(async () => press("s", { ctrlKey: true }));
+    expect(dialog()).toContainElement(screen.getByText("The server is on a break."));
+    await act(async () => press("s", { ctrlKey: true }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(saveStatus()).toHaveTextContent(/^Saved$/);
+    expect(field("Clue")).toHaveFocus();
   });
 
   it("lists what the server refuses, with a way to each place", async () => {
@@ -106,9 +123,17 @@ describe("saving", () => {
     expect(trouble()).toHaveFocus();
 
     fireEvent.click(within(alert).getByRole("button", { name: "Topic 1 for 600" }));
+    expect(dialog()).toHaveAccessibleName("Topic 1 for 600");
     expect(field("Clue")).toHaveFocus();
-    expect(field("Clue")).toHaveValue("Prompt 1.3");
-    expect(field("Clue")).toHaveAccessibleDescription(expect.stringContaining(message));
+    const saysSo = expect.stringContaining(message);
+    expect(field("Clue")).toHaveAccessibleDescription(saysSo);
+    await click("Next clue"); // Nothing is wrong with that one.
+    expect(field("Clue")).not.toHaveAccessibleDescription(saysSo);
+    await click("Done");
+    fireEvent.click(within(alert).getByRole("button", { name: "Topic 1, final clue" }));
+    expect(screen.getByRole("tab", { name: "Final" })).toHaveAttribute("aria-selected", "true");
+    expect(dialog()).toHaveAccessibleName("Topic 1, final clue");
+    await click("Done");
     fireEvent.click(within(alert).getByRole("button", { name: "Pack" }));
     expect(field("Pack title")).toHaveFocus();
   });
@@ -154,8 +179,9 @@ describe("hosting from the editor", () => {
     expect(button("Host a game")).toBeEnabled();
   });
 
-  it("isn't offered while something is missing", () => {
+  it("isn't offered while something is missing", async () => {
     render(editor());
+    await openClue();
     type("Answer", "");
     expect(screen.queryByRole("button", { name: "Host a game" })).toBeNull();
   });
@@ -168,6 +194,7 @@ describe("hosting from the editor", () => {
     const onSave = saveMock();
     render(editor({ isForLobby: true, onHost, onSave }));
     expect(screen.queryByRole("button", { name: "Host a game" })).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull(); // The packs aren't where this came from.
     type("Pack title", "Renamed");
     await act(async () => {
       fireEvent.click(button("Back to the lobby"));
@@ -183,6 +210,7 @@ describe("hosting from the editor", () => {
     const onHost = hostMock();
     const onSave = saveMock();
     render(editor({ isForLobby: true, onHost, onSave }));
+    await openClue();
     type("Answer", "");
     expect(button(/^1 to go/)).toBeInTheDocument();
     await click("Back to the lobby");
@@ -190,17 +218,56 @@ describe("hosting from the editor", () => {
     expect(onHost).toHaveBeenCalledExactlyOnceWith("p1");
   });
 
+  it("doesn't bring back what was removed while it is on the way out", async () => {
+    const { promise, reject } = Promise.withResolvers<string>();
+    render(editor({ initial: writtenPack(2), onSave: saveMock().mockReturnValueOnce(promise) }));
+    const names = () => screen.getAllByRole("textbox", { name: /^Category/, hidden: true });
+    await click("Remove Topic 2");
+    button("Host a game").focus();
+    await click("Host a game");
+    expect(saveStatus()).toHaveTextContent("Saving…");
+    press("z", { ctrlKey: true });
+    expect(names()).toHaveLength(1);
+    await act(async () => reject(new Error("Nope.")));
+    press("z", { ctrlKey: true });
+    expect(names()).toHaveLength(2);
+  });
+
+  it("doesn't open the next gap on the way out", async () => {
+    const { promise, reject } = Promise.withResolvers<string>();
+    const initial = writtenPack();
+    initial.categories[0].clues[0].answer = "";
+    render(editor({ initial, isForLobby: true, onSave: saveMock().mockReturnValueOnce(promise) }));
+    type("Pack title", "Renamed");
+    await click("Back to the lobby");
+    expect(button(/^1 to go/)).toBeDisabled();
+    await act(async () => reject(new Error("Nope.")));
+    await click(/^1 to go/);
+    expect(dialog()).toHaveAccessibleName("Topic 1 for 200");
+  });
+
   it("takes no more edits on the way out, because they would go with the page", async () => {
     const { promise, reject } = Promise.withResolvers<string>();
     const onHost = hostMock();
-    render(editor({ onHost, onSave: saveMock().mockReturnValueOnce(promise) }));
+    const onSave = saveMock().mockReturnValueOnce(promise);
+    render(editor({ initial: writtenPack(2), onHost, onSave }));
     const isLocked = () => field("Pack title").closest("[inert]") !== null;
     type("Pack title", "Renamed");
+    await click("Remove Topic 2");
     expect(isLocked()).toBe(false);
     await click("Host a game");
     expect(isLocked()).toBe(true);
+    // The Undo of Safari itself still writes in a locked field.
+    type("Pack title", "Test pack");
+    type("Category 1 title", "");
+    type("Points in row 1", "100");
+    expect(field("Pack title")).toHaveValue("Renamed");
+    expect(field("Category 1 title")).toHaveValue("Topic 1");
+    expect(field("Points in row 1")).toHaveValue("200");
     await act(async () => reject(new Error("Nope.")));
     expect(isLocked()).toBe(false);
+    expect(button("Remove the row for 200").closest("[inert]")).toBeNull(); // As if nobody typed.
+    expect(button("Undo")).toBeInTheDocument();
     await click("Host a game");
     expect(onHost).toHaveBeenCalledExactlyOnceWith("p1");
     expect(isLocked()).toBe(true);
@@ -341,18 +408,20 @@ describe("unsaved draft recovery", () => {
 
   it("goes on with the first gap of the restored pack", async () => {
     const { unmount } = render(editor({ draftKey: key }));
+    await click(/^Topic 1 for 600/);
     type("Answer", "");
     unmount();
     render(editor({ draftKey: key }));
     await click("Restore");
-    expect(field("Answer")).toHaveFocus();
+    expect(button("Topic 1 for 600, Prompt 1.3, No answer")).toHaveFocus();
+    expect(dialog()).toBeNull();
   });
 
   it("puts Restore first, because a dialog focuses its first button", () => {
     leaveWithEdit();
     render(editor({ draftKey: key }));
-    const dialog = screen.getByRole("dialog", { name: "Restore your unsaved edits?" });
-    expect(dialog.querySelector("button")).toHaveTextContent("Restore");
+    const question = screen.getByRole("dialog", { name: "Restore your unsaved edits?" });
+    expect(question.querySelector("button")).toHaveTextContent("Restore");
   });
 
   it("discard keeps the loaded pack and forgets the draft", async () => {
@@ -389,7 +458,7 @@ describe("unsaved draft recovery", () => {
   });
 
   it("gives a row its usual points when an old draft has none, or more than can be saved", async () => {
-    const draft = writtenPack(7);
+    const draft = writtenPack(6, 1);
     const pointsByTier = { 1: 0, 2: 400, 3: 600, 4: 800, 5: 5_000_000 };
     draft.scoring.rounds = [
       { ...draft.scoring.rounds[0], pointsByTier },
@@ -470,7 +539,7 @@ describe("save conflicts", () => {
     expect(trouble()).toHaveFocus();
     expect(field("Pack title")).toHaveValue("My version");
     // Saving again could only fail again, so that leads back to the way out.
-    field("Clue").focus();
+    field("Description").focus();
     await click("Save");
     expect(trouble()).toHaveFocus();
     expect(onSave).toHaveBeenCalledTimes(1);
@@ -488,11 +557,27 @@ describe("save conflicts", () => {
     expect(saveStatus()).toHaveTextContent(/^Saved$/);
   });
 
-  it("leads there from the field it was saved in", async () => {
+  it("can still bring back what was removed before the copy, and that keeps its title", async () => {
+    render(
+      editor({ initial: writtenPack(2), onSave: saveMock().mockRejectedValueOnce(conflict()) }),
+    );
+    await click("Remove Topic 1");
+    await click("Save");
+    await click("Save as a new pack");
+    await click("Undo");
+    expect(field("Category 1 title")).toHaveValue("Topic 1");
+    expect(field("Pack title")).toHaveValue("Test pack (copy)");
+  });
+
+  it("leads there from the field it was saved in, and out of a clue", async () => {
     render(editor({ onSave: saveMock().mockRejectedValue(conflict()) }));
     type("Pack title", "My version");
     field("Pack title").focus();
     await act(async () => press("s", { ctrlKey: true }));
+    expect(trouble()).toHaveFocus();
+    await openClue();
+    await act(async () => press("s", { ctrlKey: true }));
+    expect(dialog()).toBeNull();
     expect(trouble()).toHaveFocus();
   });
 
@@ -501,21 +586,14 @@ describe("save conflicts", () => {
     ["is about to, in another field", () => field("Answer").focus(), () => field("Answer")],
     [
       "is about to, in the same field of another clue",
-      () => click(/^Topic 1 for 400/),
+      () => click("Next clue"),
       () => field("Clue"),
     ],
-    [
-      "has moved on along the board",
-      () => {
-        button(/^Topic 1 for 200/).focus();
-        press("ArrowDown");
-      },
-      () => button(/^Topic 1 for 400/),
-    ],
+    ["has gone back to the board", () => click("Done"), () => button(/^Topic 1 for 200/)],
   ])("doesn't take the cursor from an author who %s", async (_what, goOn, where) => {
     const { promise, reject } = Promise.withResolvers<string>();
     render(editor({ onSave: saveMock().mockReturnValueOnce(promise) }));
-    field("Clue").focus();
+    await openClue();
     type("Clue", "Sent");
     await act(async () => press("s", { ctrlKey: true }));
     await goOn();
@@ -544,11 +622,11 @@ describe("save conflicts", () => {
   describe("with a restored draft", () => {
     afterEach(() => sessionStorage.clear());
 
-    async function restoreOldDraft(onSave = saveMock()) {
+    async function restoreOldDraft(onSave = saveMock(), initial = writtenPack()) {
       const key = packDraftKey("account-1", "p1");
-      const draft = { pack: { ...writtenPack(), title: "My draft" }, baseUpdatedAt: "version-1" };
+      const draft = { pack: { ...initial, title: "My draft" }, baseUpdatedAt: "version-1" };
       sessionStorage.setItem(key, JSON.stringify(draft));
-      render(editor({ draftKey: key, savedUpdatedAt: "version-2", onSave }));
+      render(editor({ initial, draftKey: key, savedUpdatedAt: "version-2", onSave }));
       await click("Restore");
     }
 
@@ -569,6 +647,48 @@ describe("save conflicts", () => {
       await act(async () => resolve("p2"));
       expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
       expect(field("Pack title")).toHaveValue("My draft (copy)");
+    });
+
+    it.each([
+      ["of a row", [[1], [2], [2]], 1, "725"],
+      // No row says what tier 2 is worth here. But its author has to know.
+      [
+        "that no row shows",
+        [
+          [2, 3, 3],
+          [1, 3, 3],
+        ],
+        2,
+        "200",
+      ],
+    ] as const)(
+      "waits for its author, also if only the points %s are different in an older pack",
+      async (_what, tiers, tier, shown) => {
+        const initial = writtenPack([tiers.length, tiers[0].length]);
+        for (const [c, { clues }] of initial.categories.entries())
+          for (const [row, clue] of clues.entries()) clue.tier = tiers[c][row];
+        const pack = structuredClone(initial);
+        pack.scoring.rounds[0].pointsByTier[tier] = 725;
+        const key = packDraftKey("account-1", "p1");
+        const draft = JSON.stringify({ pack, baseUpdatedAt: "version-1" });
+        sessionStorage.setItem(key, draft);
+        render(editor({ initial, draftKey: key, savedUpdatedAt: "version-1" }));
+        expect(sessionStorage.getItem(key)).toBe(draft);
+        await click("Restore");
+        expect(field("Points in row 1")).toHaveValue(shown);
+        expect(saveStatus()).toHaveTextContent("Unsaved changes");
+      },
+    );
+
+    it("has the saved pack again after discarding it, also if that has no points for round 2", async () => {
+      await restoreOldDraft(saveMock(), olderPack(8));
+      expect(saveStatus()).toHaveTextContent("Unsaved changes");
+      await click("Discard draft");
+      const question = screen.getByRole("dialog", { name: "Discard your unsaved draft?" });
+      fireEvent.click(within(question).getByRole("button", { name: "Discard draft" }));
+      expect(field("Pack title")).toHaveValue("Test pack");
+      expect(saveStatus()).toHaveTextContent("Saved");
+      expect(sessionStorage).toHaveLength(0);
     });
   });
 

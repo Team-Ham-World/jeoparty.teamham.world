@@ -10,6 +10,7 @@ export type {
   DifficultyTier,
   FinalClue,
   QuestionPack,
+  RoundSize,
   ScoringConfig,
   ScoringRound,
   ValidationError,
@@ -25,6 +26,7 @@ export {
   pictureRefs,
   replacePictures,
 } from "./pictures";
+export { MAX_CATEGORIES, MAX_CLUES, MAX_ROUNDS, clueCount, roundSizes, roundsOf } from "./rounds";
 export { copyTitle, packGaps, validatePackDraft, validateQuestionPack } from "./validate-pack";
 
 /** Parse the JSON of a finished v3 pack without importing answer-bearing content or doing I/O. */

@@ -124,6 +124,21 @@
           "oklch(95% 0.009 297)"
         ]
       },
+      "quiet": {
+        "role": "neutral",
+        "displayName": "Quiet",
+        "canonical": "oklch(70.4% 0.038 297.7)",
+        "tonalRamp": [
+          "oklch(15% 0.013 298)",
+          "oklch(26% 0.023 298)",
+          "oklch(38% 0.034 298)",
+          "oklch(49% 0.038 298)",
+          "oklch(61% 0.038 298)",
+          "oklch(72% 0.036 298)",
+          "oklch(84% 0.023 298)",
+          "oklch(95% 0.010 298)"
+        ]
+      },
       "paper-dim": {
         "role": "neutral",
         "displayName": "Paper Dim",
@@ -741,6 +756,16 @@
         "purpose": "A toast arrives."
       },
       {
+        "name": "clue-box",
+        "value": "0.4s, and 0.28s back",
+        "purpose": "A clue of a pack opens out of its box, and goes back into it."
+      },
+      {
+        "name": "rearrange",
+        "value": "0.42s",
+        "purpose": "The categories and rows of a pack trade places or close a gap."
+      },
+      {
         "name": "control",
         "value": "0.07s to 0.22s",
         "purpose": "Buttons, switches, and the press of the buzzer (0.07s)."
@@ -774,10 +799,6 @@
         "value": "640px"
       },
       {
-        "name": "editor-board-on-its-side",
-        "value": "700px"
-      },
-      {
         "name": "pages-stack",
         "value": "760px"
       },
@@ -790,16 +811,20 @@
         "value": "960px"
       },
       {
-        "name": "editor-clue-beside-board",
-        "value": "1100px"
-      },
-      {
         "name": "host-narrow",
         "value": "1180px"
       },
       {
         "name": "board-on-its-side",
         "value": "36rem of board"
+      },
+      {
+        "name": "editor-narrow-columns",
+        "value": "35rem of board"
+      },
+      {
+        "name": "editor-wide-columns",
+        "value": "56rem of board"
       },
       {
         "name": "phone-on-its-side",
@@ -930,7 +955,7 @@
       },
       {
         "name": "The Word With Color Rule",
-        "body": "Color never says anything alone. Every seat color stands next to a name, and every state has a word (\"Locked out\", \"Away\", \"Wager in\"). Someone who sees no color at all loses nothing. A browser's high-contrast mode takes every color away: there, the buzzer, the buttons and the clue cells get an outline, and big words do without the plate the browser draws behind text, which would cover the line above.",
+        "body": "Color never says anything alone. Every seat color stands next to a name, and every state has a word (\"Locked out\", \"Away\", \"Wager in\"). Someone who sees no color at all loses nothing. A browser's high-contrast mode takes every color away: there, the buzzer, the buttons, the clue cells and an open clue in the pack editor get an outline, and big words do without the plate the browser draws behind text, which would cover the line above.",
         "section": "colors"
       },
       {
@@ -950,7 +975,7 @@
       },
       {
         "name": "The Nothing Cut Off Rule",
-        "body": "What a person typed is never shortened with \"…\". It narrows, wraps, shrinks or scrolls. Four small places are allowed to: the round's title in the TV's top line, the account name in the top bar, a very long final answer in its score tab on the TV, and an answer in a cell of the pack editor's board. The final answer was just up in large, and nobody can scroll a TV. The cell is two lines of an overview, and opening it shows the whole answer beside the board.",
+        "body": "What a person typed is never shortened with \"…\". It narrows, wraps, shrinks or scrolls. Five small places are allowed to: the round's title in the TV's top line, the account name in the top bar, a very long final answer in its score tab on the TV, an answer in a box of the pack editor's board, and the name of what was just removed from that board. The final answer was just up in large, and nobody can scroll a TV. The box is three lines of an overview, and opening it shows all of it. What was removed gets one line, because it lies over the board on a phone.",
         "section": "typography"
       },
       {
@@ -997,7 +1022,7 @@
       "**Don't** add a second typeface, a shadow, a glow, a texture or an illustration. Where a picture of the game is needed, show a small copy of the real screen, as the home page does.",
       "**Don't** put a colored stripe on the side of a card, an outline around a filled one, or a small label in capitals above a heading.",
       "**Don't** animate the buzzer lighting, or move anything while a thumb may be over it.",
-      "**Don't** shorten what someone typed with \"…\", apart from the four places in the Nothing Cut Off Rule.",
+      "**Don't** shorten what someone typed with \"…\", apart from the five places in the Nothing Cut Off Rule.",
       "**Don't** explain a screen with a paragraph. If it needs one, change the screen. A control gets a few words at most: \"¼ second for tapping early\".",
       "**Don't** show pings, which clues hide a wager, or an answer before its reveal anywhere but on the host's screen.",
       "**Don't** borrow the look of other HAM apps. This one is meant to be its own."

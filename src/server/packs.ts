@@ -8,6 +8,7 @@ import {
   parseQuestionPackJson,
   pictureRefs,
   replacePictures,
+  roundSizes,
   type QuestionPack,
 } from "@/features/content";
 import type { PackDocument, PackSummary } from "@/features/network/protocol";
@@ -27,8 +28,7 @@ function summarize(pack: QuestionPack) {
   return {
     title: pack.title,
     description: pack.description ?? null,
-    categories: pack.dimensions.categories,
-    cluesPerCategory: pack.dimensions.cluesPerCategory,
+    rounds: roundSizes(pack.dimensions),
     toGo: packGaps(pack).length,
   };
 }
@@ -103,13 +103,18 @@ export class Packs {
           "SELECT id, summary_json, updated_at FROM packs WHERE owner_id = ? ORDER BY updated_at DESC",
           ownerId,
         )
-        .map((row): PackSummary => ({
-          toGo: 0, // Packs saved before drafts existed are all finished.
-          ...JSON.parse(row.summary_json),
-          id: row.id,
-          source: "mine",
-          updatedAt: row.updated_at,
-        })),
+        .map((row): PackSummary => {
+          const { categories, cluesPerCategory, ...summary } = JSON.parse(row.summary_json);
+          return {
+            toGo: 0, // Packs saved before drafts existed are all finished.
+            // Packs saved before rounds had sizes of their own have one for all their categories.
+            rounds: roundSizes({ categories, cluesPerCategory }),
+            ...summary,
+            id: row.id,
+            source: "mine",
+            updatedAt: row.updated_at,
+          };
+        }),
     ];
   }
 

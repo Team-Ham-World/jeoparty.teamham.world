@@ -9,7 +9,7 @@
  * reads the clock, random numbers, the network or storage. Time arrives as
  * `now` (epoch ms) and randomness comes from a seed stored in the game state.
  */
-import type { QuestionPack } from "@/features/content";
+import type { QuestionPack, RoundSize } from "@/features/content";
 
 export type PlayerId = string; // Server-assigned opaque public id. Never a HAM `sub`.
 export type ClueId = string;
@@ -23,6 +23,7 @@ export const MAX_FINAL_ANSWER_LENGTH = 200;
 export const MAX_ADJUSTMENT_REASON_LENGTH = 120;
 export const MAX_ADJUSTMENT_DELTA = 100_000;
 export const MIN_WAGER = 5;
+export const MAX_WAGER_CLUES = 3; // in a round
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -34,6 +35,10 @@ export interface TimerSettings {
   finalAnswerMs: number;
 }
 
+/**
+ * The first three are upper limits: a game plays what its pack has, up to there. So the settings
+ * don't depend on the pack.
+ */
 export interface GameSettings {
   rounds: 1 | 2;
   categoriesPerRound: number;
@@ -394,7 +399,8 @@ export interface PlayerView extends ViewCommon {
 
 export interface HostView extends ViewCommon {
   audience: "host";
-  pack: Pick<QuestionPack, "id" | "title" | "dimensions"> | null;
+  /** With the size of each round, however many of them the settings let the game play. */
+  pack: { id: string; title: string; rounds: RoundSize[] } | null;
   board: BoardView<HostBoardCellView> | null;
   settings: GameSettings;
   /** Host command types accepted in the current state (payload checks still apply). */
@@ -419,7 +425,6 @@ export interface CreateGameInput {
 export interface EngineApi {
   /** A new game in the lobby with no pack and no players. */
   createGame(input: CreateGameInput): GameState;
-  defaultSettings(pack: QuestionPack): GameSettings;
   /** Validate, then apply. Never throws for bad input; returns a rejection. */
   apply(state: GameState, actor: Actor, command: Command, now: number): EngineResult;
   /** The server schedules a `timerExpired` system command for this deadline. */

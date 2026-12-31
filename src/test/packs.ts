@@ -1,17 +1,26 @@
 import type { Category, DifficultyTier, QuestionPack } from "@/features/content";
 
+const TIERS: DifficultyTier[] = [1, 2, 3, 4, 5];
+
 /**
- * A finished pack the way the server stores it: "Topic 1", "Topic 2" and so on,
- * each with five clues ("Prompt 1.1", "Answer 1.1"), and one final clue in the first.
+ * A finished pack the way the server stores it. Say how many categories each round has, with five
+ * clues each, or [categories, clues]. They are "Topic 1", "Topic 2" and so on through both rounds,
+ * with "Prompt 1.1", "Answer 1.1", and one final clue in the first.
  */
-export function writtenPack(categoryCount = 1): QuestionPack {
-  const tiers: DifficultyTier[] = [1, 2, 3, 4, 5];
-  const categories = Array.from({ length: categoryCount }, (_, index): Category => {
+export function writtenPack(...rounds: (number | [categories: number, clues: number])[]) {
+  const dimensions = (rounds.length > 0 ? rounds : [1]).map((round) => {
+    const [categories, cluesPerCategory] = Array.isArray(round) ? round : [round, TIERS.length];
+    return { categories, cluesPerCategory };
+  });
+  const clueCounts = dimensions.flatMap(({ categories, cluesPerCategory }) =>
+    Array<number>(categories).fill(cluesPerCategory),
+  );
+  const categories = clueCounts.map((clueCount, index): Category => {
     const topic = index + 1;
     return {
       id: `category-${topic}`,
       title: `Topic ${topic}`,
-      clues: tiers.map((tier) => ({
+      clues: TIERS.slice(0, clueCount).map((tier) => ({
         id: `clue-${topic}-${tier}`,
         tier,
         type: "text",
@@ -34,7 +43,7 @@ export function writtenPack(categoryCount = 1): QuestionPack {
     id: "pack-1",
     title: "Test pack",
     custom: true,
-    dimensions: { categories: categoryCount, cluesPerCategory: tiers.length },
+    dimensions,
     scoring: {
       defaultRoundId: "round-1",
       rounds: [
@@ -46,5 +55,11 @@ export function writtenPack(categoryCount = 1): QuestionPack {
       ],
     },
     categories,
-  };
+  } satisfies QuestionPack as QuestionPack;
+}
+
+/** The same pack from before rounds had sizes of their own: one size for all the categories. */
+export function olderPack(categories: number): QuestionPack {
+  const pack = writtenPack(categories);
+  return { ...pack, dimensions: { categories, cluesPerCategory: TIERS.length } };
 }

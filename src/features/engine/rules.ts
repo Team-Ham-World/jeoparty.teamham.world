@@ -1,28 +1,13 @@
-import { pictureOf } from "@/features/content";
-import type { Category, QuestionPack } from "@/features/content";
-import { MIN_WAGER } from "./contract";
+import { MAX_CATEGORIES, MAX_ROUNDS, pictureOf, roundsOf } from "@/features/content";
+import type { QuestionPack } from "@/features/content";
+import { MAX_WAGER_CLUES, MIN_WAGER } from "./contract";
 import type { GameEvent, GameSettings, PauseReason, ResultsView, TimerKind } from "./contract";
 import type { GameState } from "./state";
 
-/** The settings that depend on how big a pack is: its own rounds, and as many `wagerClues` as fit. */
-export function boardSettings(
-  pack: QuestionPack,
-  [first, second]: GameSettings["wagerClues"],
-): Pick<GameSettings, "categoriesPerRound" | "rounds" | "wagerClues"> {
-  const categoriesPerRound = Math.min(6, pack.categories.length);
-  const rounds = pack.categories.length >= 2 * categoriesPerRound ? 2 : 1;
-  const cells = categoriesPerRound * pack.dimensions.cluesPerCategory;
-  return {
-    categoriesPerRound,
-    rounds,
-    wagerClues: [Math.min(first, cells), Math.min(second, cells)],
-  };
-}
-
-/** A new room's settings. The first pack then sets its own board size. */
+/** A new room's settings. The rounds, categories and wager clues are upper limits for any pack. */
 export const startingSettings: GameSettings = {
-  categoriesPerRound: 6,
-  rounds: 1,
+  rounds: MAX_ROUNDS,
+  categoriesPerRound: MAX_CATEGORIES,
   wagerClues: [1, 2],
   finalRound: true,
   fairBuzzing: true,
@@ -30,30 +15,24 @@ export const startingSettings: GameSettings = {
   timers: { enabled: true, buzzWindowMs: 10_000, answerWindowMs: 10_000, finalAnswerMs: 45_000 },
 };
 
-export function defaultSettings(pack: QuestionPack): GameSettings {
-  const settings = structuredClone(startingSettings);
-  return { ...settings, ...boardSettings(pack, settings.wagerClues) };
-}
-
-export function validSettings(settings: GameSettings, pack: QuestionPack): boolean {
-  const { categoriesPerRound: c, rounds: r, wagerClues: w, timers: t } = settings;
+export function validSettings(settings: GameSettings): boolean {
+  const { categoriesPerRound, rounds, wagerClues, timers } = settings;
   const integer = (x: number, min: number, max: number) =>
     Number.isSafeInteger(x) && x >= min && x <= max;
   return (
-    (r === 1 || r === 2) &&
-    integer(c, 1, 6) &&
-    c * r <= pack.categories.length &&
-    Array.isArray(w) &&
-    w.length === 2 &&
-    w.every((n) => integer(n, 0, Math.min(3, c * pack.dimensions.cluesPerCategory))) &&
+    integer(rounds, 1, MAX_ROUNDS) &&
+    integer(categoriesPerRound, 1, MAX_CATEGORIES) &&
+    Array.isArray(wagerClues) &&
+    wagerClues.length === 2 &&
+    wagerClues.every((n) => integer(n, 0, MAX_WAGER_CLUES)) &&
     typeof settings.finalRound === "boolean" &&
     typeof settings.fairBuzzing === "boolean" &&
     typeof settings.falseStartLockout === "boolean" &&
-    !!t &&
-    typeof t.enabled === "boolean" &&
-    integer(t.buzzWindowMs, 3000, 60_000) &&
-    integer(t.answerWindowMs, 3000, 60_000) &&
-    integer(t.finalAnswerMs, 10_000, 180_000)
+    !!timers &&
+    typeof timers.enabled === "boolean" &&
+    integer(timers.buzzWindowMs, 3000, 60_000) &&
+    integer(timers.answerWindowMs, 3000, 60_000) &&
+    integer(timers.finalAnswerMs, 10_000, 180_000)
   );
 }
 
@@ -66,13 +45,13 @@ export function randomIndex(state: GameState, length: number): number {
 export function buildBoards(state: GameState, pack: QuestionPack) {
   const first = pack.scoring.rounds.find((r) => r.id === pack.scoring.defaultRoundId)!;
   const second = pack.scoring.rounds.find((r) => r.id !== first.id);
-  return Array.from({ length: state.settings.rounds }, (_, roundIndex) => {
-    const scoring = roundIndex === 0 ? first : (second ?? first);
-    const multiplier = roundIndex === 1 && !second ? 2 : 1;
-    const c = state.settings.categoriesPerRound;
-    const categories = pack.categories
-      .slice(roundIndex * c, (roundIndex + 1) * c)
-      .map((category) => ({
+  const { rounds, categoriesPerRound, wagerClues } = state.settings;
+  return roundsOf(pack)
+    .slice(0, rounds)
+    .map((round, roundIndex) => {
+      const scoring = roundIndex === 0 ? first : (second ?? first);
+      const multiplier = roundIndex === 1 && !second ? 2 : 1;
+      const categories = round.slice(0, categoriesPerRound).map((category) => ({
         id: category.id,
         title: category.title,
         cells: [...category.clues]
@@ -84,25 +63,25 @@ export function buildBoards(state: GameState, pack: QuestionPack) {
             wager: false,
           })),
       }));
-    const cells = categories.flatMap((category) => category.cells);
-    const tiers = new Map(
-      pack.categories.flatMap((category) =>
-        category.clues.map((clue) => [clue.id, clue.tier] as const),
-      ),
-    );
-    const lowest = Math.min(...cells.map((cell) => tiers.get(cell.clueId)!));
-    let candidates = cells.filter((cell) => tiers.get(cell.clueId)! > lowest);
-    for (let i = 0; i < state.settings.wagerClues[roundIndex]; i++) {
-      if (!candidates.length) candidates = cells.filter((cell) => !cell.wager);
-      const [cell] = candidates.splice(randomIndex(state, candidates.length), 1);
-      cell.wager = true;
-    }
-    return {
-      roundIndex,
-      roundTitle: roundIndex === 0 || second ? scoring.title : "Round 2",
-      categories,
-    };
-  });
+      const cells = categories.flatMap((category) => category.cells);
+      const tiers = new Map(
+        pack.categories.flatMap((category) =>
+          category.clues.map((clue) => [clue.id, clue.tier] as const),
+        ),
+      );
+      const lowest = Math.min(...cells.map((cell) => tiers.get(cell.clueId)!));
+      let candidates = cells.filter((cell) => tiers.get(cell.clueId)! > lowest);
+      for (let i = 0; i < Math.min(wagerClues[roundIndex], cells.length); i++) {
+        if (!candidates.length) candidates = cells.filter((cell) => !cell.wager);
+        const [cell] = candidates.splice(randomIndex(state, candidates.length), 1);
+        cell.wager = true;
+      }
+      return {
+        roundIndex,
+        roundTitle: roundIndex === 0 || second ? scoring.title : "Round 2",
+        categories,
+      };
+    });
 }
 
 export const currentBoard = (state: GameState) => state.boards[state.roundIndex] ?? null;
@@ -224,24 +203,23 @@ export function lockFinal(state: GameState) {
 export function advanceRound(state: GameState, now: number, events: GameEvent[]) {
   state.clue = null;
   state.timer = null;
-  if (state.roundIndex + 1 < state.settings.rounds) {
+  if (state.roundIndex + 1 < state.boards.length) {
     state.roundIndex++;
     state.controllerId = [...state.players].sort((a, b) => a.score - b.score)[0].id;
     state.phase = "roundIntro";
     event(state, events, { kind: "roundStarted", roundIndex: state.roundIndex });
   } else if (state.settings.finalRound && state.players.some((p) => p.score > 0)) {
-    const { categories } = state.pack!;
-    const played = state.settings.rounds * state.settings.categoriesPerRound;
-    const withFinal = (list: Category[]) =>
-      list.flatMap(({ title, finalClue }) => (finalClue ? [{ title, finalClue }] : []));
-    const [unused] = withFinal(categories.slice(played));
-    const onBoards = withFinal(categories.slice(0, played));
-    // A finished pack has at least one final clue, so one of the two lists has it.
-    const { title, finalClue } = unused ?? onBoards[randomIndex(state, onBoards.length)];
+    const played = new Set(state.boards.flatMap((board) => board.categories.map(({ id }) => id)));
+    const withFinal = state.pack!.categories.filter((category) => category.finalClue);
+    // A finished pack has at least one final clue, so this always finds a category.
+    const category =
+      withFinal.find(({ id }) => !played.has(id)) ??
+      withFinal[randomIndex(state, withFinal.length)];
+    const finalClue = category.finalClue!;
     const eligible = state.players.filter((p) => p.score > 0);
     state.final = {
       stage: "wagers",
-      categoryTitle: title,
+      categoryTitle: category.title,
       prompt: finalClue.prompt,
       picture: pictureOf(finalClue),
       answer: finalClue.answer,

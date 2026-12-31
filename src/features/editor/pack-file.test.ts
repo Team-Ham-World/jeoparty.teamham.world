@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PictureId, QuestionPack } from "@/features/content";
-import { writtenPack } from "@/test/packs";
+import { olderPack, writtenPack } from "@/test/packs";
 import { exportFileName, readPackFile, withoutPictures } from "./pack-file";
 
 const fileOf = (pack: QuestionPack) => new File([JSON.stringify(pack)], "friday.json");
@@ -14,20 +14,49 @@ describe("importing a pack", () => {
     await expect(readPackFile(fileOf(pack))).resolves.toEqual({ pack });
   });
 
-  it("leaves out rows, categories and final clues with nothing in them, and keeps notes", async () => {
-    const pack = writtenPack(3);
+  it("keeps every clue and category, blank ones too, but no blank final clue", async () => {
+    const pack = writtenPack([3, 4], [2, 5]);
+    pack.scoring.rounds.push({ ...pack.scoring.rounds[0], id: "round-2", title: "Round 2" });
     pack.categories[0].clues[0].notes = "Say it slowly.";
-    const empty = { prompt: "", answer: "" };
+    const blank = { prompt: "", answer: "" };
+    Object.assign(pack.categories[1].clues[3], blank);
+    Object.assign(pack.categories[2], { title: "" });
     const file = structuredClone(pack);
-    for (const { clues } of file.categories) Object.assign(clues[4], empty);
-    file.categories[1].finalClue = { id: "final-2", tier: "final", type: "text", ...empty };
-    Object.assign(file.categories[2], { title: " " });
-    for (const clue of file.categories[2].clues) Object.assign(clue, empty);
-
-    pack.categories.length = 2;
-    for (const category of pack.categories) category.clues.length = 4;
-    pack.dimensions = { categories: 2, cluesPerCategory: 4 };
+    file.categories[1].finalClue = { id: "final-2", tier: "final", type: "text", ...blank };
     await expect(readPackFile(fileOf(file))).resolves.toEqual({ pack });
+  });
+
+  it("gives an older file the sizes of its rounds", async () => {
+    const read = await readPackFile(fileOf(olderPack(8)));
+    expect(read).toMatchObject({
+      pack: {
+        dimensions: [
+          { categories: 6, cluesPerCategory: 5 },
+          { categories: 2, cluesPerCategory: 5 },
+        ],
+      },
+    });
+  });
+
+  it("begins with the scoring round that an older file calls its default", async () => {
+    const pack = olderPack(8);
+    const [round] = pack.scoring.rounds;
+    pack.scoring = {
+      defaultRoundId: "third",
+      rounds: ["first", "second", "third", "fourth"].map((id, index) => ({
+        ...round,
+        id,
+        title: `The ${id}`,
+        pointsByTier: { 1: 100 + index, 2: 200 + index, 3: 300, 4: 400, 5: 500 },
+      })),
+    };
+    const { rounds } = pack.scoring;
+    await expect(readPackFile(fileOf(pack))).resolves.toMatchObject({
+      pack: {
+        // Round 2 is the first of the others. The rest stays in the file, in its order.
+        scoring: { defaultRoundId: "third", rounds: [2, 0, 1, 3].map((index) => rounds[index]) },
+      },
+    });
   });
 
   it("says where the first problem is, in the words of the board", async () => {
@@ -40,6 +69,15 @@ describe("importing a pack", () => {
     pack.scoring.rounds[0].pointsByTier[1] = 200;
     await expect(readPackFile(fileOf(pack))).resolves.toEqual({
       problem: expect.stringContaining("Category 2, clue 4, answer: "),
+    });
+  });
+
+  it("says how many clues are missing in a category", async () => {
+    const pack = writtenPack(2, 2);
+    pack.categories[3].clues.length = 4;
+    await expect(readPackFile(fileOf(pack))).resolves.toEqual({
+      problem:
+        "Couldn’t import friday.json. Category 4, clues: Every category in a round needs the same number of clues: 5 here, but this one has 4.",
     });
   });
 
@@ -71,7 +109,7 @@ describe("importing a pack", () => {
     expect(clues[0].picture).toEqual(picture("a")); // the pack that was read stays as it is
   });
 
-  it("leaves out a clue that was only such a picture", () => {
+  it("blanks a clue that was only such a picture", () => {
     const pack = writtenPack();
     const [{ clues, finalClue }] = pack.categories;
     for (const clue of [clues[4], finalClue!])
@@ -86,7 +124,7 @@ describe("importing a pack", () => {
       refused.map((path) => ({ path, message: "Not stored." })),
     );
     expect(rest.clues).toEqual(["Topic 1 for 1,000", "Topic 1, final clue"]);
-    expect(rest.pack.dimensions).toEqual({ categories: 1, cluesPerCategory: 4 });
+    expect(rest.pack.categories[0].clues[4]).not.toHaveProperty("picture");
     expect(rest.pack.categories[0]).not.toHaveProperty("finalClue");
   });
 });

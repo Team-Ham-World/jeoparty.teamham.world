@@ -306,7 +306,7 @@ describe("security review regressions", () => {
       );
       db.run(
         "INSERT INTO packs(id, owner_id, pack_json, updated_at) VALUES ('old', 'a', ?, 'date')",
-        JSON.stringify(sample),
+        JSON.stringify({ ...sample, dimensions: { categories: 8, cluesPerCategory: 5 } }),
       );
       const packs = new Packs(db, new Pictures(db, Date.now));
       const legacy = { ...sample, title: "x".repeat(121) };
@@ -323,8 +323,60 @@ describe("security review regressions", () => {
       expect(packs.list("a").find((pack) => pack.id === "old")).toMatchObject({
         title: sample.title,
         toGo: 0, // Every pack was finished before drafts could be saved.
+        rounds: [
+          { categories: 6, cluesPerCategory: 5 },
+          { categories: 2, cluesPerCategory: 5 },
+        ],
         source: "mine",
       });
+    } finally {
+      db.close();
+    }
+  });
+
+  it("lists packs from before each round had its own size next to newer ones", () => {
+    const db = new Database(":memory:");
+    try {
+      db.run(
+        "INSERT INTO accounts(account_id, issuer, client_id, subject, public_id, created_at, updated_at) VALUES ('a', 'issuer', 'quiz', 'subject', 'p', 1, 1)",
+      );
+      const unfinished = structuredClone(sample);
+      unfinished.categories[0].clues[0].answer = "";
+      const { id } = new Packs(db, new Pictures(db, Date.now)).save(unfinished, "a");
+      db.run(
+        "INSERT INTO packs(id, owner_id, pack_json, updated_at, summary_json) VALUES ('old', 'a', 'not read', 'date', ?)",
+        JSON.stringify({
+          title: "Old and unfinished",
+          description: null,
+          categories: 8,
+          cluesPerCategory: 2,
+          toGo: 3,
+        }),
+      );
+      const started = new Packs(db, new Pictures(db, Date.now)); // By the next release.
+      expect(started.list("a").filter(({ source }) => source === "mine")).toEqual([
+        {
+          id: "old",
+          title: "Old and unfinished",
+          description: null,
+          rounds: [
+            { categories: 6, cluesPerCategory: 2 },
+            { categories: 2, cluesPerCategory: 2 },
+          ],
+          toGo: 3,
+          source: "mine",
+          updatedAt: "date",
+        },
+        {
+          id,
+          title: sample.title,
+          description: sample.description,
+          rounds: [{ categories: 3, cluesPerCategory: 3 }],
+          toGo: 1,
+          source: "mine",
+          updatedAt: expect.any(String),
+        },
+      ]);
     } finally {
       db.close();
     }

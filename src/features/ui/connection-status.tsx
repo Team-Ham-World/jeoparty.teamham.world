@@ -114,7 +114,7 @@ export function closedCopy(
         title: "Disconnected",
         body:
           role === "display"
-            ? "This screen can’t reach the room. Ask the host for a new link."
+            ? "This screen can’t reach the room. Reload it, or ask the host for a new link."
             : "We can’t reach this room right now.",
         action: "reload",
         actionLabel: "Try again",

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { clueCount } from "@/features/content";
 import type { PackSummary } from "@/features/network/protocol";
 import { ConfirmDialog } from "@/features/ui/dialog";
 import { plural } from "@/features/ui/format";
@@ -186,21 +187,27 @@ function PackCard({
 }) {
   return (
     <li className="panel pack-card" aria-busy={busy || undefined}>
-      {/* The pack's board, one cell per clue, so its size shows at a glance. */}
-      <span
-        className="pack-card__board"
-        style={
-          { "--cols": pack.categories, "--rows": pack.cluesPerCategory } as React.CSSProperties
-        }
-        aria-hidden="true"
-      />
+      {/* Its boards, one cell per clue, so its size shows at a glance. */}
+      <span className="pack-card__boards" aria-hidden="true">
+        {pack.rounds.map((round, index) => (
+          <span
+            key={index}
+            style={
+              {
+                "--cols": round.categories,
+                "--rows": round.cluesPerCategory,
+              } as React.CSSProperties
+            }
+          />
+        ))}
+      </span>
       <h3 className="pack-card__title name">{packName(pack)}</h3>
       {pack.description ? <p className="pack-card__desc">{pack.description}</p> : null}
       <p className="pack-card__facts">
         <span className="num">
           {pack.toGo > 0
             ? `${pack.toGo} to go`
-            : `${plural(pack.categories, "category", "categories")} × ${plural(pack.cluesPerCategory, "clue")}`}
+            : `${plural(pack.rounds.length, "round")} · ${plural(clueCount(pack.rounds), "clue")}`}
         </span>
         {pack.updatedAt ? <span>Updated {dateFormat.format(new Date(pack.updatedAt))}</span> : null}
       </p>

@@ -1,13 +1,13 @@
 /**
- * Pure helpers for editing a QuestionPack.
+ * A pack while it is open in the editor, and pure helpers that change it.
  *
- * While a pack is open in the editor it is filled up to whole boards: six
- * categories, each with five clues and a final clue. So there is always a cell
- * to write in, and nothing has to be added or sized first. `packForSave` leaves
- * out whatever stayed blank. Every helper returns a new pack and never changes
- * the one it was given.
+ * It is a `Sheet` then: rounds, each with rows and categories. That is exactly
+ * what the board shows and exactly what gets saved, blank parts too. Every helper
+ * returns a new sheet and never changes the one it was given.
  */
 import {
+  MAX_CATEGORIES,
+  MAX_CLUES,
   packGaps,
   type Category,
   type Clue,
@@ -18,13 +18,36 @@ import {
 } from "@/features/content";
 import { formatScore } from "@/features/ui/format";
 
+/** The clues of a row all have the same tier when they are saved: 1 in the top row. */
 export const TIERS: DifficultyTier[] = [1, 2, 3, 4, 5];
-/** A round plays at most six categories, so that is one board. */
-export const BOARD_COLUMNS = 6;
-/** The row below the clues, for the final clues. */
-export const FINAL_ROW = TIERS.length;
 /** The most a row can be worth in a saved pack. */
 export const MAX_POINTS = 1_000_000;
+
+/** There is always a final clue to write in. One that stays blank isn't saved. */
+export type SheetCategory = Category & { finalClue: FinalClue };
+
+export interface SheetRound {
+  title: string;
+  /** What each row is worth, from the top. */
+  points: number[];
+  /** Every one has a clue per row. */
+  categories: SheetCategory[];
+  /** The round in `scoring.rounds` as it was opened, with whatever else a file says about it. */
+  opened: ScoringRound;
+}
+
+export interface Sheet {
+  title: string;
+  description: string;
+  rounds: SheetRound[];
+  /** Rounds in `scoring.rounds` that have no board. Adding a round uses the first of them. */
+  spare: ScoringRound[];
+  /** The pack as it was opened. It has what the editor doesn't show, like the notes in a file. */
+  opened: QuestionPack;
+}
+
+/** The editor shows one part of the pack at a time: a round by its index, or the final clues. */
+export type Tab = number | "final";
 
 /** Random id that also works on plain-http LAN addresses (no randomUUID there). */
 function newId(): string {
@@ -36,25 +59,26 @@ function newId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+const times = <T>(count: number, make: (index: number) => T): T[] =>
+  Array.from({ length: count }, (_, index) => make(index));
+
+const isEmpty = (text: string) => text.trim() === "";
+
 // ------------------------------------------------------------------ blank parts
 
-function blankClue(tier: DifficultyTier): Clue {
-  return { id: newId(), tier, type: "text", prompt: "", answer: "" };
+function blankClue(row: number): Clue {
+  return { id: newId(), tier: TIERS[row], type: "text", prompt: "", answer: "" };
 }
 
 function blankFinal(): FinalClue {
   return { id: newId(), tier: "final", type: "text", prompt: "", answer: "" };
 }
 
-function blankCategories(count: number): Category[] {
-  return Array.from({ length: count }, () => ({
-    id: newId(),
-    title: "",
-    clues: TIERS.map(blankClue),
-    finalClue: blankFinal(),
-  }));
+function blankCategory(rows: number): SheetCategory {
+  return { id: newId(), title: "", clues: times(rows, blankClue), finalClue: blankFinal() };
 }
 
+/** A new pack: one round, as big as a round can be. */
 export function blankPack(): QuestionPack {
   const roundId = newId();
   return {
@@ -62,7 +86,7 @@ export function blankPack(): QuestionPack {
     id: newId(),
     title: "",
     custom: true,
-    dimensions: { categories: 0, cluesPerCategory: 0 },
+    dimensions: [{ categories: MAX_CATEGORIES, cluesPerCategory: MAX_CLUES }],
     scoring: {
       defaultRoundId: roundId,
       rounds: [
@@ -73,288 +97,361 @@ export function blankPack(): QuestionPack {
         },
       ],
     },
-    categories: [],
+    categories: times(MAX_CATEGORIES, () => blankCategory(MAX_CLUES)),
   };
 }
 
-const isEmpty = (text: string) => text.trim() === "";
-
-/** Everything the editor shows. A file can say more, like notes, and that is content too. */
-const CLUE_FIELDS = ["id", "tier", "type", "prompt", "answer", "picture"];
-const CATEGORY_FIELDS = ["id", "title", "clues", "finalClue"];
-const saysMore = (part: Category | Clue | FinalClue, shown: string[]) =>
-  Object.keys(part).some((key) => !shown.includes(key));
-
-const hasNoText = ({ prompt, answer, picture }: Clue | FinalClue) =>
-  isEmpty(prompt) && isEmpty(answer) && !picture;
-
-export function isBlankClue(clue: Clue | FinalClue): boolean {
-  return hasNoText(clue) && !saysMore(clue, CLUE_FIELDS);
+export function isBlankClue({ prompt, answer, picture }: Clue | FinalClue): boolean {
+  return isEmpty(prompt) && isEmpty(answer) && !picture;
 }
 
-export function isBlankCategory(category: Category): boolean {
-  const { title, clues, finalClue } = category;
-  return (
-    isEmpty(title) &&
-    clues.every(isBlankClue) &&
-    (!finalClue || isBlankClue(finalClue)) &&
-    !saysMore(category, CATEGORY_FIELDS)
-  );
+/** Blank, and without anything that only a file can say, like notes. */
+export function isUnused(clue: Clue | FinalClue): boolean {
+  const shown = ["id", "tier", "type", "prompt", "answer", "picture"];
+  return isBlankClue(clue) && Object.keys(clue).every((key) => shown.includes(key));
 }
 
 // -------------------------------------------------------------- opening, saving
 
-/** Fills a pack up to whole boards. What it already has keeps its ids and every other field. */
-export function openPack(pack: QuestionPack): QuestionPack {
-  const tiersOf = ({ clues }: Category) => clues.map(({ tier }) => tier).sort((a, b) => a - b);
-  const tiers = pack.categories[0] ? tiersOf(pack.categories[0]) : [];
-  // Usually every category has the same tiers once each, say 1, 2 and 4: then row three is free.
-  // Any other mix fills the rows from the top, easiest first, which is also how a game shows it.
-  const isRowPerTier =
-    new Set(tiers).size === tiers.length &&
-    pack.categories.every((category) => tiersOf(category).join() === tiers.join());
+export function openPack(pack: QuestionPack): Sheet {
+  const { dimensions, categories } = pack;
+  const { rounds, defaultRoundId } = pack.scoring;
+  // An older pack has one list for both rounds, and the first six are round 1 (docs/RULES.md).
+  // Round 2 has all the others. A draft can hold too many, and then its author takes some out here.
+  const first = Array.isArray(dimensions) ? dimensions[0].categories : MAX_CATEGORIES;
+  const scoring = rounds.find(({ id }) => id === defaultRoundId) ?? rounds[0];
+  const others = rounds.filter(({ id }) => id !== scoring.id);
+  const sheet: Sheet = {
+    title: pack.title,
+    description: pack.description ?? "",
+    rounds: [openRound(categories.slice(0, first), scoring)],
+    spare: others,
+    opened: pack,
+  };
+  if (categories.length > first) {
+    const [own = doubled(scoring, pack), ...spare] = others;
+    sheet.rounds.push(openRound(categories.slice(first), own));
+    sheet.spare = spare;
+  }
+  return sheet;
+}
 
-  const categories = pack.categories.map((category) => {
-    const unused = TIERS.filter((tier) => !category.clues.some((clue) => clue.tier === tier));
-    const blanks = unused.slice(0, TIERS.length - category.clues.length).map(blankClue);
-    const easiestFirst = (clues: Clue[]) => [...clues].sort((a, b) => a.tier - b.tier);
-    return {
-      ...category,
-      clues: isRowPerTier
-        ? easiestFirst([...category.clues, ...blanks])
-        : [...easiestFirst(category.clues), ...blanks],
-      finalClue: category.finalClue ?? blankFinal(),
-    };
-  });
-  const boards = categories.length > BOARD_COLUMNS ? 2 : 1;
+function openRound(categories: Category[], scoring: ScoringRound): SheetRound {
+  const columns = categories.map(({ clues }) => [...clues].sort((a, b) => a.tier - b.tier));
+  const rows = Math.max(...columns.map(({ length }) => length));
+  /**
+   * Usually all clues in a row have the same tier. An older pack can have different ones there, and
+   * then the row keeps its own: 1 at the top. If none of them has that, the first one counts.
+   */
+  const tierOf = (row: number) => {
+    const tiers = columns.filter((clues) => row < clues.length).map((clues) => clues[row].tier);
+    return tiers.includes(TIERS[row]) ? TIERS[row] : tiers[0];
+  };
   return {
-    ...pack,
-    categories: [
-      ...categories,
-      ...blankCategories(Math.max(0, boards * BOARD_COLUMNS - categories.length)),
-    ],
+    title: scoring.title,
+    points: times(rows, (row) => scoring.pointsByTier[tierOf(row)]),
+    categories: categories.map((category, column) => ({
+      ...category,
+      clues: times(rows, (row) => columns[column][row] ?? blankClue(row)),
+      finalClue: category.finalClue ?? blankFinal(),
+    })),
+    opened: scoring,
+  };
+}
+
+const double = (points: number) => Math.min(MAX_POINTS, points * 2);
+
+/** An id that nothing in the pack has. A pack always gets the same one, or it would look changed. */
+function freeRoundId(pack: QuestionPack): string {
+  const text = JSON.stringify(pack);
+  let number = 2;
+  while (text.includes(`"round-${number}"`)) number += 1;
+  return `round-${number}`;
+}
+
+/** Round 2 pays double when a pack gives it no values of its own (docs/RULES.md). */
+function doubled({ pointsByTier: points }: ScoringRound, pack: QuestionPack): ScoringRound {
+  return {
+    id: freeRoundId(pack),
+    title: "Round 2",
+    pointsByTier: {
+      1: double(points[1]),
+      2: double(points[2]),
+      3: double(points[3]),
+      4: double(points[4]),
+      5: double(points[5]),
+    },
   };
 }
 
 /**
- * What gets saved: only the categories somebody started, only the rows somebody
- * used in one of them, and only the final clues with something in them. A pack
- * with nothing in it yet keeps one category with one clue.
+ * Whether a game with the pack as it was opened pays what the board shows. An older pack can have
+ * clues of different values in a row, and here a row has only one. And where round 2 has no values
+ * of its own a game doubles those of round 1, beyond what a row can be worth here.
  */
-export function packForSave(sheet: QuestionPack): QuestionPack {
-  const started = sheet.categories.filter((category) => !isBlankCategory(category));
-  const kept = started.length > 0 ? started : sheet.categories.slice(0, 1);
-  const usedRows = TIERS.map((_, row) => row).filter((row) =>
-    kept.some(({ clues }) => !isBlankClue(clues[row])),
-  );
-  const rows = usedRows.length > 0 ? usedRows : [0];
+export function paysAsShown({ rounds, opened }: Sheet): boolean {
+  const [{ opened: first }] = rounds;
+  return rounds.every(({ points, categories, opened: scoring }) => {
+    const hasOwn = opened.scoring.rounds.includes(scoring);
+    const inGame = (tier: DifficultyTier) =>
+      hasOwn ? scoring.pointsByTier[tier] : first.pointsByTier[tier] * 2;
+    return categories.every(({ clues }) =>
+      clues.every(({ tier }, row) => inGame(tier) === points[row]),
+    );
+  });
+}
 
-  const { description, ...pack } = sheet;
-  return {
-    ...pack,
-    ...(description && !isEmpty(description) && { description }),
-    dimensions: { categories: kept.length, cluesPerCategory: rows.length },
-    scoring: {
-      ...pack.scoring,
-      rounds: pack.scoring.rounds.map((round) =>
-        isEmpty(round.title)
-          ? { ...round, title: round.id === pack.scoring.defaultRoundId ? "Round 1" : "Round 2" }
-          : round,
-      ),
-    },
-    categories: kept.map(({ finalClue, ...category }) => ({
-      ...category,
-      clues: rows.map((row) => category.clues[row]),
-      ...(finalClue && !isBlankClue(finalClue) && { finalClue }),
+/** What gets saved: everything on the board. Only the final clues that stayed blank are left out. */
+export function packForSave({ title, description, rounds, spare, opened }: Sheet): QuestionPack {
+  const pack: QuestionPack = {
+    ...opened,
+    title,
+    description,
+    dimensions: rounds.map(({ categories, points }) => ({
+      categories: categories.length,
+      cluesPerCategory: points.length,
     })),
+    scoring: {
+      ...opened.scoring,
+      defaultRoundId: rounds[0].opened.id,
+      rounds: [
+        ...rounds.map((round, index) => ({
+          ...round.opened,
+          title: roundName(round, index),
+          pointsByTier: pointsByTier(round),
+        })),
+        ...spare.map((round) => ({ ...round, title: roundName(round, 1) })),
+      ],
+    },
+    categories: rounds.flatMap(({ categories }) =>
+      categories.map(({ finalClue, ...category }) => ({
+        ...category,
+        clues: category.clues.map((clue, row) => ({ ...clue, tier: TIERS[row] })),
+        ...(!isUnused(finalClue) && { finalClue }),
+      })),
+    ),
   };
+  if (isEmpty(description)) delete pack.description;
+  return pack;
+}
+
+/** A pack always says what all five tiers are worth. Those below the last row stay as they were. */
+function pointsByTier({ points, opened }: SheetRound): ScoringRound["pointsByTier"] {
+  const all = { ...opened.pointsByTier };
+  for (const [row, value] of points.entries()) all[TIERS[row]] = value;
+  return all;
 }
 
 /** The saved form as text, to see whether anything changed. The server decides the pack's id. */
-export function contentOf(sheet: QuestionPack): string {
+export function contentOf(sheet: Sheet): string {
   return JSON.stringify({ ...packForSave(sheet), id: null });
 }
 
 /** A copy gets its title when it is saved. An author who has typed another one since keeps that. */
-export function retitled(pack: QuestionPack, from: string, to: string): QuestionPack {
+export function retitled<T extends { title: string }>(pack: T, from: string, to: string): T {
   return pack.title === from ? { ...pack, title: to } : pack;
 }
 
-// -------------------------------------------------------------------- categories
+// ---------------------------------------------------------------------- rounds
 
-export function updateCategory(
-  sheet: QuestionPack,
-  categoryId: string,
-  update: (category: Category) => Category,
-): QuestionPack {
+/** "The easy ones", or "Round 1" while it has no name of its own. */
+export function roundName({ title }: { title: string }, index: number): string {
+  return isEmpty(title) ? `Round ${index + 1}` : title;
+}
+
+/** Another round as big as the first one. It pays double, unless the pack has a round to spare. */
+export function addRound(sheet: Sheet): Sheet {
+  const [first] = sheet.rounds;
+  const played = { ...first.opened, pointsByTier: pointsByTier(first) };
+  const [scoring = doubled(played, sheet.opened), ...spare] = sheet.spare;
+  const rows = first.points.length;
+  const second: SheetRound = {
+    title: scoring.title,
+    points: times(rows, (row) => scoring.pointsByTier[TIERS[row]]),
+    categories: first.categories.map(() => blankCategory(rows)),
+    opened: scoring,
+  };
+  return { ...sheet, rounds: [first, second], spare };
+}
+
+/** Its name and points go too, so adding it again starts afresh. */
+export function removeRound2(sheet: Sheet): Sheet {
+  return { ...sheet, rounds: sheet.rounds.slice(0, 1), spare: [] };
+}
+
+function changeRound(
+  sheet: Sheet,
+  index: number,
+  change: (round: SheetRound) => Partial<SheetRound>,
+): Sheet {
   return {
     ...sheet,
-    categories: sheet.categories.map((category) =>
-      category.id === categoryId ? update(category) : category,
-    ),
+    rounds: sheet.rounds.map((round, i) => (i === index ? { ...round, ...change(round) } : round)),
   };
 }
 
-export function moveCategory(sheet: QuestionPack, from: number, to: number): QuestionPack {
-  const categories = [...sheet.categories];
-  const [moved] = categories.splice(from, 1);
-  categories.splice(to, 0, moved);
-  return { ...sheet, categories };
+export function renameRound(sheet: Sheet, round: number, title: string): Sheet {
+  return changeRound(sheet, round, () => ({ title }));
 }
 
-/** The categories after it move up, and the board gets a blank one at the end. */
-export function removeCategory(sheet: QuestionPack, categoryId: string): QuestionPack {
-  const rest = sheet.categories.filter(({ id }) => id !== categoryId);
-  // Not in a draft with more than two boards, which the editor before this one could leave behind.
-  const isTooLong = rest.length >= 2 * BOARD_COLUMNS;
-  return { ...sheet, categories: isTooLong ? rest : [...rest, ...blankCategories(1)] };
+// ---------------------------------------------------------- categories and rows
+
+const without = <T>(list: T[], index: number): T[] => list.filter((_, i) => i !== index);
+
+function swapped<T>(list: T[], a: number, b: number): T[] {
+  const result = [...list];
+  [result[a], result[b]] = [list[b], list[a]];
+  return result;
 }
 
-export function addSecondBoard(sheet: QuestionPack): QuestionPack {
-  return { ...sheet, categories: [...sheet.categories, ...blankCategories(BOARD_COLUMNS)] };
+export function renameCategory(sheet: Sheet, round: number, column: number, title: string): Sheet {
+  return changeRound(sheet, round, ({ categories }) => ({
+    categories: categories.map((category, i) => (i === column ? { ...category, title } : category)),
+  }));
 }
 
-/** Round 2's own name and values go too, so adding it again starts afresh. */
-export function removeSecondBoard(sheet: QuestionPack): QuestionPack {
-  const { rounds, defaultRoundId } = sheet.scoring;
-  return {
-    ...sheet,
-    scoring: { ...sheet.scoring, rounds: rounds.filter(({ id }) => id === defaultRoundId) },
-    categories: sheet.categories.slice(0, BOARD_COLUMNS),
-  };
+export function addCategory(sheet: Sheet, round: number): Sheet {
+  return changeRound(sheet, round, ({ categories, points }) => ({
+    categories: [...categories, blankCategory(points.length)],
+  }));
 }
 
-/** Whether round 2 has anything to lose: a category, or a name or values of its own. */
-export function isSecondBoardWritten(sheet: QuestionPack): boolean {
-  return contentOf(removeSecondBoard(sheet)) !== contentOf(sheet);
+export function removeCategory(sheet: Sheet, round: number, column: number): Sheet {
+  return changeRound(sheet, round, ({ categories }) => ({
+    categories: without(categories, column),
+  }));
 }
 
-/** "Internet Lore", or "Category 3" while it has no title. */
-export function categoryName(sheet: QuestionPack, categoryId: string): string {
-  const index = sheet.categories.findIndex(({ id }) => id === categoryId);
-  return sheet.categories[index]?.title.trim() || `Category ${index + 1}`;
+/** The two categories trade places. */
+export function moveCategory(sheet: Sheet, round: number, from: number, to: number): Sheet {
+  return changeRound(sheet, round, ({ categories }) => ({
+    categories: swapped(categories, from, to),
+  }));
 }
 
-// ------------------------------------------------------------------------- clues
+export function setPoints(sheet: Sheet, round: number, row: number, value: number): Sheet {
+  return changeRound(sheet, round, ({ points }) => ({
+    points: points.map((old, i) => (i === row ? value : old)),
+  }));
+}
+
+/** The points go on in the same steps: 1,200 after 800 and 1,000. */
+export function addRow(sheet: Sheet, round: number): Sheet {
+  return changeRound(sheet, round, ({ points, categories }) => {
+    const last = points[points.length - 1];
+    const step = points.length > 1 ? last - points[points.length - 2] : last;
+    return {
+      points: [...points, Math.min(MAX_POINTS, last + Math.max(0, step))],
+      categories: categories.map((category) => ({
+        ...category,
+        clues: [...category.clues, blankClue(points.length)],
+      })),
+    };
+  });
+}
+
+export function removeRow(sheet: Sheet, round: number, row: number): Sheet {
+  return changeRound(sheet, round, ({ points, categories }) => ({
+    points: without(points, row),
+    categories: categories.map((category) => ({
+      ...category,
+      clues: without(category.clues, row),
+    })),
+  }));
+}
+
+/** The clues of the two rows trade places. The points stay where they are. */
+export function moveRow(sheet: Sheet, round: number, from: number, to: number): Sheet {
+  return changeRound(sheet, round, ({ categories }) => ({
+    categories: categories.map((category) => ({
+      ...category,
+      clues: swapped(category.clues, from, to),
+    })),
+  }));
+}
+
+/** "Internet Lore", or "Category 8" while it has no title. The numbers go on through round 2. */
+export function categoryName(sheet: Sheet, categoryId: string): string {
+  const all = sheet.rounds.flatMap(({ categories }) => categories);
+  const index = all.findIndex(({ id }) => id === categoryId);
+  return all[index]?.title.trim() || `Category ${index + 1}`;
+}
+
+// ----------------------------------------------------------------------- clues
 
 export interface FoundClue {
-  category: Category;
-  /** Column among all categories, so 6 is the first one on the second board. */
+  round: number;
   column: number;
-  /** 0 to 4 for the board's rows, FINAL_ROW for a final clue. */
-  row: number;
+  row: number | "final";
+  category: SheetCategory;
   clue: Clue | FinalClue;
 }
 
 /** By id: a clue can move, or be gone, while its picture is still uploading. */
-export function findClue(sheet: QuestionPack, clueId: string): FoundClue | null {
-  for (const [column, category] of sheet.categories.entries()) {
-    const row = category.clues.findIndex(({ id }) => id === clueId);
-    if (row >= 0) return { category, column, row, clue: category.clues[row] };
-    if (category.finalClue?.id === clueId)
-      return { category, column, row: FINAL_ROW, clue: category.finalClue };
+export function findClue(sheet: Sheet, clueId: string): FoundClue | null {
+  for (const [round, { categories }] of sheet.rounds.entries()) {
+    for (const [column, category] of categories.entries()) {
+      const { clues, finalClue } = category;
+      const row = clues.findIndex(({ id }) => id === clueId);
+      if (row >= 0) return { round, column, row, category, clue: clues[row] };
+      if (finalClue.id === clueId)
+        return { round, column, row: "final", category, clue: finalClue };
+    }
   }
   return null;
 }
 
-type ClueText = Pick<Clue, "prompt" | "answer" | "picture">;
-
 export function updateClue(
-  sheet: QuestionPack,
+  sheet: Sheet,
   clueId: string,
-  update: (clue: Clue | FinalClue) => Partial<ClueText>,
-): QuestionPack {
+  update: (clue: Clue | FinalClue) => Partial<Pick<Clue, "prompt" | "answer" | "picture">>,
+): Sheet {
+  if (!findClue(sheet, clueId)) return sheet;
   const change = <T extends Clue | FinalClue>(clue: T): T => {
     if (clue.id !== clueId) return clue;
     const changed = { ...clue, ...update(clue) };
-    if (!hasNoText(changed)) return changed;
-    // Emptied. What a file said about the old clue goes too, or its cell would still be in use.
+    if (!isBlankClue(changed)) return changed;
+    // Emptied. What a file said about the old clue goes with it.
     const { id, tier, prompt, answer } = changed;
     return { id, tier, type: "text", prompt, answer } as T;
   };
   return {
     ...sheet,
-    categories: sheet.categories.map((category) => ({
-      ...category,
-      clues: category.clues.map(change),
-      ...(category.finalClue && { finalClue: change(category.finalClue) }),
+    rounds: sheet.rounds.map((round) => ({
+      ...round,
+      categories: round.categories.map((category) => ({
+        ...category,
+        clues: category.clues.map(change),
+        finalClue: change(category.finalClue),
+      })),
     })),
   };
 }
 
-/** Two clues of a category trade places, and with that their values. */
-export function swapClues(
-  sheet: QuestionPack,
-  categoryId: string,
-  rowA: number,
-  rowB: number,
-): QuestionPack {
-  return updateCategory(sheet, categoryId, (category) => {
-    const clues = [...category.clues];
-    const [a, b] = [clues[rowA], clues[rowB]];
-    clues[rowA] = { ...b, tier: a.tier };
-    clues[rowB] = { ...a, tier: b.tier };
-    return { ...category, clues };
-  });
+/** Two clues of a category trade places, and with that what they are worth. */
+export function moveClue(
+  sheet: Sheet,
+  { round, column }: Pick<FoundClue, "round" | "column">,
+  from: number,
+  to: number,
+): Sheet {
+  return changeRound(sheet, round, ({ categories }) => ({
+    categories: categories.map((category, i) =>
+      i === column ? { ...category, clues: swapped(category.clues, from, to) } : category,
+    ),
+  }));
 }
 
-/** Writing order: down each category, then the final clues. Null after the last one. */
-export function nextClueId(sheet: QuestionPack, clueId: string): string | null {
-  const order = [
-    ...sheet.categories.flatMap(({ clues }) => clues),
-    ...sheet.categories.flatMap(({ finalClue }) => finalClue ?? []),
-  ].map(({ id }) => id);
-  return order[order.indexOf(clueId) + 1] ?? null;
+/** The ids of a tab's clues in the order they are written: down each category, then the next one. */
+export function clueOrder(sheet: Sheet, tab: Tab): string[] {
+  const clues =
+    tab === "final"
+      ? sheet.rounds.flatMap(({ categories }) => categories.map(({ finalClue }) => finalClue))
+      : sheet.rounds[tab].categories.flatMap((category) => category.clues);
+  return clues.map(({ id }) => id);
 }
 
-// ----------------------------------------------------------------------- scoring
-
-type RoundScoring = Pick<ScoringRound, "title" | "pointsByTier">;
-
-function scoringRound(sheet: QuestionPack, roundIndex: number): ScoringRound | undefined {
-  const { rounds, defaultRoundId } = sheet.scoring;
-  return rounds.find(({ id }) => (id === defaultRoundId) === (roundIndex === 0));
-}
-
-/** What a round is called and pays. Without its own values, round 2 pays double (docs/RULES.md). */
-export function roundScoring(sheet: QuestionPack, roundIndex: number): RoundScoring {
-  const own = scoringRound(sheet, roundIndex);
-  if (own) return own;
-  const first = roundScoring(sheet, 0).pointsByTier;
-  return {
-    title: "Round 2",
-    pointsByTier: {
-      1: first[1] * 2,
-      2: first[2] * 2,
-      3: first[3] * 2,
-      4: first[4] * 2,
-      5: first[5] * 2,
-    },
-  };
-}
-
-/** The first change to round 2 gives it values of its own, and those can't go over the limit. */
-export function updateRoundScoring(
-  sheet: QuestionPack,
-  roundIndex: number,
-  patch: Partial<RoundScoring>,
-): QuestionPack {
-  const own = scoringRound(sheet, roundIndex);
-  const changed = { id: newId(), ...roundScoring(sheet, roundIndex), ...patch };
-  const pointsByTier = { ...changed.pointsByTier };
-  for (const tier of TIERS) pointsByTier[tier] = Math.min(MAX_POINTS, pointsByTier[tier]);
-  return {
-    ...sheet,
-    scoring: {
-      ...sheet.scoring,
-      rounds: own
-        ? sheet.scoring.rounds.map((round) => (round === own ? { ...round, ...patch } : round))
-        : [...sheet.scoring.rounds, { ...changed, pointsByTier }],
-    },
-  };
-}
-
-// ------------------------------------------------------------- gaps and problems
+// ------------------------------------------------------------ gaps and problems
 
 /** Somewhere in the pack: its title (no ids), a category's title, or a clue. */
 export interface Spot {
@@ -362,39 +459,40 @@ export interface Spot {
   clueId: string | null;
 }
 
-/** What the open pack calls the place that `path` points to in the saved one. */
-export function spotAt(path: string, saved: QuestionPack, sheet: QuestionPack): Spot {
+/** The place that a path of the saved pack points to, like "categories[7].clues[0].answer". */
+export function spotAt(path: string, sheet: Sheet): Spot {
   const match = /^categories\[(\d+)\](?:\.clues\[(\d+)\]|\.(finalClue))?/.exec(path);
-  const category = match && saved.categories[Number(match[1])];
+  const categories = sheet.rounds.flatMap((round) => round.categories);
+  const category = match && categories[Number(match[1])];
   if (!category) return { categoryId: null, clueId: null };
-  const clue = match[3]
-    ? sheet.categories.find(({ id }) => id === category.id)?.finalClue
-    : category.clues[Number(match[2])];
+  const clue = match[3] ? category.finalClue : category.clues[Number(match[2])];
   return { categoryId: category.id, clueId: clue?.id ?? null };
 }
 
-/** "Famous Barns for 200", "Famous Barns, final clue", "Famous Barns", or "Pack". */
-export function describeSpot({ categoryId, clueId }: Spot, sheet: QuestionPack): string {
-  if (!categoryId) return "Pack";
-  const found = clueId ? findClue(sheet, clueId) : null;
-  const name = categoryName(sheet, categoryId);
-  if (!found) return name;
-  if (found.clue.tier === "final" || found.row === FINAL_ROW) return `${name}, final clue`;
-  const { pointsByTier } = roundScoring(sheet, Math.floor(found.column / BOARD_COLUMNS));
-  return `${name} for ${formatScore(pointsByTier[found.clue.tier])}`;
+/** The tab that shows it. Null for the title of the pack, which is above all of them. */
+export function tabOf({ categoryId, clueId }: Spot, sheet: Sheet): Tab | null {
+  const round = sheet.rounds.findIndex(({ categories }) =>
+    categories.some(({ id }) => id === categoryId),
+  );
+  if (round < 0) return null;
+  return clueId && findClue(sheet, clueId)?.row === "final" ? "final" : round;
 }
 
-/**
- * What still has to be written before the pack can be played the way it stands
- * here. That includes the rest of round 2: a game only plays whole rounds, so it
- * would leave out a round 2 that is still short of categories.
- */
-export function gapsIn(sheet: QuestionPack): Spot[] {
-  const saved = packForSave(sheet);
-  const missing =
-    sheet.categories.length > BOARD_COLUMNS ? sheet.categories.filter(isBlankCategory) : [];
-  return [
-    ...packGaps(saved).map((path) => spotAt(path, saved, sheet)),
-    ...missing.map(({ id }) => ({ categoryId: id, clueId: null })),
-  ];
+/** "Famous Barns for 200", "Famous Barns, final clue", "Famous Barns", or "Pack". */
+export function describeSpot({ categoryId, clueId }: Spot, sheet: Sheet): string {
+  if (!categoryId) return "Pack";
+  const name = categoryName(sheet, categoryId);
+  const found = clueId ? findClue(sheet, clueId) : null;
+  if (!found) return name;
+  if (found.row === "final") return `${name}, final clue`;
+  return `${name} for ${formatScore(sheet.rounds[found.round].points[found.row])}`;
+}
+
+/** What still has to be written before the pack can be played, in the order of the tabs. */
+export function gapsIn(sheet: Sheet): Spot[] {
+  const paths = packGaps(packForSave(sheet));
+  const isFinal = (path: string) => path.endsWith(".finalClue");
+  return [...paths.filter((path) => !isFinal(path)), ...paths.filter(isFinal)].map((path) =>
+    spotAt(path, sheet),
+  );
 }

@@ -65,14 +65,17 @@
     gap: 0.6rem;
   }
 
-  /* One cell per clue: --cols categories by --rows clues. */
-  .pack-card__board {
-    align-self: end;
-    width: calc(var(--cols) * 20px - 4px);
-    max-width: 100%;
-    height: calc(var(--rows) * 14px - 4px);
-    max-height: 100%;
+  .pack-card__boards {
+    display: flex;
+    align-items: end;
+    gap: 1rem;
     margin-bottom: 0.4rem;
+  }
+
+  /* One cell per clue: --cols categories by --rows clues. */
+  .pack-card__boards > span {
+    width: calc(var(--cols) * 20px - 4px);
+    height: calc(var(--rows) * 14px - 4px);
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='14'%3E%3Crect width='16' height='10' rx='3' fill='%23847d99'/%3E%3C/svg%3E");
   }
 
@@ -121,63 +124,180 @@
   }
 
   /* ----------------------------------------------------------------- editor */
-  /* The bar, the pack and the open clue below each other. In a wide window the
-     clue stands beside the other two (at the end of this file). */
+  /* One idea: a shape, cut into its parts. The outer corners are round, the
+     cuts between the parts are thin. A category is one, and so is an open clue. */
   .ed {
+    --cut: 3px;
+    --in: 5px;
+    --out: 20px;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
   }
 
-  /* No box of its own until then, so the bar stays in view all the way down. */
-  .ed-main {
-    display: contents;
+  /* Its words are lighter than elsewhere, and so are the icons beside them. */
+  .ed .icon path {
+    stroke-width: 2.6;
   }
 
-  .ed-bar {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
-    padding: 0.6rem var(--gutter-r) 0.6rem var(--gutter-l);
-    background: var(--dark);
-  }
-
-  /* What scrolls under the bar fades out below it. */
-  .ed-bar::after {
-    content: "";
-    position: absolute;
-    inset: 100% 0 auto;
-    height: 1.25rem;
-    background: linear-gradient(var(--dark), transparent);
-    pointer-events: none;
-  }
-
-  /* Its arrow lines up with the page, not its padding. */
-  .ed-bar > .btn--quiet {
-    padding-left: 0.6rem;
-    margin-left: -0.6rem;
-  }
-
-  /* Zero basis: the bar stays one row while the state's longest word still fits. */
-  .ed-bar__status {
-    flex: 1 1 0;
+  /* ---------------------------------------------------- fields that grow */
+  /* A hidden copy of the text lies under the field and sets its height. There
+     is no box around it: what it stands on lights up while it has the cursor. */
+  .ed-grow {
+    display: grid;
     min-width: 0;
   }
 
-  .ed-bar__status .tag {
-    font-size: var(--fs-sm);
-    white-space: normal;
+  .ed-grow::after {
+    content: attr(data-text) " ";
+    visibility: hidden;
   }
 
-  /* Scrolled to when a save fails, to right below the bar and its fade. */
+  .ed-grow::after,
+  .ed-grow > textarea {
+    grid-area: 1 / 1;
+    min-width: 100%;
+    font: inherit;
+    letter-spacing: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .ed-grow > textarea {
+    width: 0; /* As wide as the copy, not as the browser would have it. */
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    resize: none;
+    color: inherit;
+    background: none;
+    border: 0;
+  }
+
+  .ed-grow > textarea::placeholder {
+    color: var(--quiet);
+    opacity: 1;
+  }
+
+  /* The outline is still there with high-contrast colors, which take the backgrounds away. */
+  :is(.ed-grow > textarea, .ed-points > input):focus-visible {
+    outline-color: transparent;
+  }
+
+  /* ------------------------------------------------- the pack, and what to do */
+  .ed-top {
+    --title: clamp(var(--fs-2xl), 5vw, var(--fs-5xl));
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  /* Not there in an editor that was opened from a lobby. */
+  .ed-back {
+    width: 44px;
+    padding: 0;
+    margin-inline: -0.75rem 0.75rem;
+  }
+
+  /* In the middle of the title's first line. */
+  .ed-back,
+  .ed-actions {
+    align-self: start;
+    margin-top: calc((1.1 * var(--title) - 44px) / 2);
+  }
+
+  .ed-words {
+    display: grid;
+    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 2px;
+  }
+
+  .ed-title,
+  .ed-description {
+    margin-inline: -0.6rem;
+    padding-inline: 0.6rem;
+    border-radius: var(--r-sm);
+    transition: background-color 160ms;
+  }
+
+  .ed-title {
+    font-size: var(--title);
+    font-weight: 850;
+    font-stretch: 92%;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+  }
+
+  .ed-description {
+    padding-block: 0.15rem;
+    font-size: var(--fs-lg);
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--soft);
+  }
+
+  /* 44 px for fingers, with a single line in the middle of it. */
+  @media (pointer: coarse) {
+    :is(.ed-title, .ed-description)::after,
+    :is(.ed-title, .ed-description) > textarea {
+      padding-block: max(0px, (44px - 1lh) / 2);
+    }
+  }
+
+  :is(.ed-title, .ed-description):hover {
+    background: var(--raise);
+  }
+
+  :is(.ed-title, .ed-description):focus-within {
+    background: var(--lift);
+  }
+
+  .ed-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    grid-column: 3;
+    margin-left: 0.75rem;
+  }
+
+  /* On a phone the words get all of the width, below the buttons. */
+  @media (max-width: 760px) {
+    .ed-top {
+      grid-template-columns: auto minmax(0, 1fr);
+      row-gap: 0.9rem;
+    }
+
+    .ed-back,
+    .ed-actions {
+      margin-top: 0;
+    }
+
+    .ed-actions {
+      grid-column: 2;
+      gap: 0.25rem;
+      margin-left: 0;
+    }
+
+    .ed-words {
+      grid-area: 2 / 1 / auto / -1;
+    }
+
+    .ed-actions .btn {
+      padding-inline: 0.85rem;
+    }
+
+    .ed-actions .btn--quiet {
+      padding-inline: 0.5rem;
+    }
+  }
+
+  /* Everything that keeps a pack from being saved. */
   .ed-trouble {
     display: grid;
     gap: 1.25rem;
-    scroll-margin-top: 5.25rem;
+    scroll-margin-top: 1rem;
     border-radius: var(--r-lg);
   }
 
@@ -218,316 +338,901 @@
     cursor: pointer;
   }
 
-  /* ---------------------------------------------------- fields that grow */
-  /* A hidden copy of the text lies under the field and sets its height. */
-  .ed-grow {
-    display: grid;
-    min-width: 0;
-  }
-
-  .ed-grow::after {
-    content: attr(data-text) " ";
-    visibility: hidden;
-  }
-
-  .ed-grow::after,
-  .ed-grow > textarea {
-    grid-area: 1 / 1;
-    width: 100%;
-    min-width: 0;
-    min-height: 46px;
-    padding: 0.55rem 0.85rem;
-    font: inherit;
-    font-weight: 600;
-    line-height: 1.4;
-    letter-spacing: inherit;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    border: 1.5px solid var(--edge);
-    border-radius: var(--r-sm);
-  }
-
-  .ed-grow > textarea {
-    margin: 0;
-    overflow: hidden;
-    resize: none;
-    color: var(--ink);
-    caret-color: var(--ink);
-    background: var(--field);
-    transition: border-color 140ms;
-  }
-
-  .ed-grow > textarea:hover {
-    border-color: var(--ink);
-  }
-
-  .ed-grow > textarea::placeholder,
-  .ed .input::placeholder {
-    color: var(--soft);
-    opacity: 0.8;
-  }
-
-  /* Written straight onto the page, as the heading it will be: an outline while
-     it is empty, and only the words once it isn't. */
-  .ed-inline::after,
-  .ed-inline > textarea {
-    min-height: 0;
-    padding: 0.3em 0.45em;
-    font-weight: inherit;
-    line-height: inherit;
-  }
-
-  /* 44 px for fingers, with a single line in the middle of it. */
-  @media (pointer: coarse) {
-    .ed-inline::after,
-    .ed-inline > textarea {
-      min-height: 44px;
-      padding-block: max(0.3em, (44px - 3px - 1lh) / 2);
-    }
-  }
-
-  .ed-inline > textarea {
-    border-color: transparent;
-  }
-
-  .ed-inline > textarea:placeholder-shown {
-    border-color: var(--line);
-  }
-
-  .ed-inline > textarea[data-needed] {
-    border-color: var(--edge);
-  }
-
-  .ed-inline > textarea:hover {
-    border-color: var(--edge);
-  }
-
-  .ed-inline > textarea::placeholder {
-    color: var(--soft);
-    opacity: 1;
-  }
-
-  /* ----------------------------------------------------- the pack's boards */
+  /* ----------------------------------------------------- the pack's parts */
   .ed-pack {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.5rem;
+    gap: 1.1rem;
   }
 
-  .ed-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.25rem;
+  .ed-tabs,
+  .ed-tabs__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 1.6rem;
+    min-width: 0;
   }
 
-  .ed-title {
-    font-size: clamp(var(--fs-3xl), 4vw, var(--fs-5xl));
-    font-weight: 900;
-    line-height: 1.05;
-    letter-spacing: -0.015em;
-    margin-inline: -0.45em 0;
-  }
-
-  .ed-description {
+  .ed-tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.4rem 0;
     font-size: var(--fs-lg);
-    font-weight: 550;
-    line-height: 1.35;
-    color: var(--soft);
-    margin-inline: -0.45em 0;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.012em;
+    text-align: left;
+    overflow-wrap: anywhere;
+    color: var(--quiet);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transition: color 160ms;
   }
 
-  /* Words line up with the page's edge; an outline sticks out of it a little. */
-  .ed-title:has(:placeholder-shown),
-  .ed-description:has(:placeholder-shown) {
-    margin-inline: 0;
+  .ed-tab:is(:hover, [aria-selected="true"], .ed-tab--name) {
+    color: var(--ink);
   }
 
+  .ed-tab--name {
+    cursor: text;
+  }
+
+  .ed-tab:focus-visible {
+    border-radius: var(--in);
+  }
+
+  .ed-tab__count {
+    min-width: 1.35rem;
+    padding: 0 0.35rem;
+    font-size: var(--fs-xs);
+    line-height: 1.35rem;
+    text-align: center;
+    letter-spacing: 0;
+    color: var(--press);
+    background: var(--line);
+    border-radius: 7px;
+  }
+
+  /* A border, because high-contrast colors take backgrounds away. */
+  .ed-tab__line {
+    position: absolute;
+    inset: auto 0 0;
+    border-bottom: 2.5px solid var(--ink);
+    border-radius: 2px;
+  }
+
+  .ed-tabs__side {
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: right;
+    color: var(--quiet);
+  }
+
+  .ed-tabs__side:empty {
+    display: none;
+  }
+
+  .ed-tabs__side > button {
+    min-height: 44px;
+    padding: 0;
+    font-weight: 600;
+    text-align: right;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transition: color 160ms;
+  }
+
+  .ed-tabs__side > button:hover {
+    color: var(--ink);
+  }
+
+  /* Something was removed, and can come back. It stands beside the tabs, where it covers nothing.
+     In a small window there is no room for that: there it lies at the bottom of the screen. */
+  .ed-undo {
+    display: flex;
+    flex: 0 1 auto;
+    gap: var(--cut);
+    min-width: 0;
+    margin-left: auto;
+  }
+
+  .ed-undo:not(:empty) {
+    animation: ed-undo 300ms var(--ease);
+  }
+
+  @keyframes ed-undo {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+  }
+
+  .ed-undo > * {
+    min-height: 44px;
+    padding: 0.4rem 1rem;
+    font-weight: 600;
+    line-height: 1.2;
+    background: var(--line);
+    border: 0;
+  }
+
+  .ed-undo > span {
+    display: flex;
+    align-items: center;
+    gap: 0.3em;
+    min-width: 0;
+    white-space: nowrap;
+    border-radius: 16px var(--in) var(--in) 16px;
+  }
+
+  /* One line, however long the name is: at the bottom of a phone, more would cover the last row. */
+  .ed-undo b {
+    max-width: 16rem;
+    overflow: hidden;
+    font-weight: inherit;
+    text-overflow: ellipsis;
+  }
+
+  .ed-undo > button {
+    flex: none;
+    font-weight: 750;
+    color: var(--dark);
+    background: var(--paper);
+    border-radius: var(--in) 16px 16px var(--in);
+    cursor: pointer;
+    transition: background-color 160ms;
+  }
+
+  .ed-undo > button:hover {
+    background: var(--press);
+  }
+
+  @media (max-width: 960px) {
+    .ed-undo {
+      position: fixed;
+      inset: auto 0 calc(1.25rem + env(safe-area-inset-bottom, 0px));
+      z-index: 20;
+      width: fit-content;
+      max-width: calc(100% - 1.5rem);
+      margin-inline: auto;
+      background: var(--dark);
+      border-radius: 21px;
+    }
+
+    .ed-undo:not(:empty) {
+      padding: 5px;
+    }
+
+    /* Whatever gets the cursor stops above it. */
+    :root:has(.ed-undo:not(:empty)) {
+      scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* Below the tabs when there is no room for it beside them. */
+    .ed-tabs__side {
+      flex: 1 1 5.5rem;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .ed-tabs,
+    .ed-tabs__list {
+      column-gap: 1.1rem;
+    }
+
+    .ed-tabs__side {
+      font-size: var(--fs-xs);
+    }
+  }
+
+  /* ------------------------------------------------------------- the board */
+  .ed-view {
+    container: ed / inline-size;
+    animation: ed-appear 260ms ease-out;
+  }
+
+  @keyframes ed-appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* When the columns don't all fit it scrolls sideways, from edge to edge of the screen.
+     Rows get lower in a low window, so that five of them still fit. */
+  .ed-scroll {
+    --pts: 5.5rem;
+    --num: calc((var(--pts) - 0.5rem) / 2.4); /* see pointsWidths */
+    --col: 5.25rem;
+    --gap: 7px;
+    --head: 5.75rem;
+    --row: clamp(3.5rem, (100dvh - 24rem) / 5, 4.625rem);
+    --name: 1.0625rem;
+    --text: var(--fs-sm);
+    --wide: 84%;
+    --pad: 0.75rem;
+    margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gutter-r));
+    padding: 0 var(--gutter-r) 0.25rem var(--gutter-l);
+    overflow-x: auto;
+    scroll-padding-inline: calc(var(--gutter-l) + var(--pts) + var(--gap)) var(--gutter-r);
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  @container ed (min-width: 56rem) {
+    .ed-scroll {
+      --pts: 7rem;
+      --col: 7.5rem;
+      --gap: 8px;
+      --head: 6.75rem;
+      --row: clamp(3.5rem, (100dvh - 24rem) / 5, 5rem);
+      --name: 1.3125rem;
+      --text: var(--fs-md);
+      --wide: 93%;
+      --pad: 1rem;
+      overflow: visible;
+    }
+  }
+
+  @container ed (max-width: 35rem) {
+    .ed-scroll {
+      --pts: 4.25rem;
+      --col: 7.75rem;
+      --gap: 6px;
+      --head: 5.25rem;
+      --name: 1.125rem;
+    }
+  }
+
+  /* As wide as its columns, so that the points can stay in view all the way to the last one. The
+     buttons for another category and another row come after its last lines, in a column and a row
+     that are only there with them. */
   .ed-board {
-    --turned: 0;
+    position: relative;
     display: grid;
-    grid-template-columns: 5.25rem repeat(6, minmax(0, 1fr));
-    grid-auto-columns: minmax(0, 1fr); /* for a seventh category */
-    grid-template-rows: auto repeat(6, minmax(3.25rem, auto));
-    gap: 6px;
+    width: min-content;
+    min-width: 100%;
+    grid-template-rows: minmax(var(--head), auto) repeat(var(--rows, 1), minmax(var(--row), 1fr));
+    grid-template-columns: var(--pts) repeat(var(--cols), minmax(var(--col), 1fr));
+    grid-auto-columns: 2.875rem;
+    gap: var(--cut) var(--gap);
   }
 
-  .ed-values,
+  .ed-finals > .ed-board {
+    grid-template-columns: repeat(var(--cols), minmax(var(--col), 1fr));
+  }
+
+  .ed-finals > .ed-board + .ed-board {
+    margin-top: 1.1rem;
+  }
+
   .ed-col {
+    position: relative;
     display: grid;
     grid-row: 1 / -1;
     grid-template-rows: subgrid;
     grid-template-columns: minmax(0, 1fr);
-    scroll-margin-top: 4.75rem;
+    min-width: 0;
   }
 
-  .ed-values__round,
-  .ed-col__title {
-    align-self: end;
-    font-weight: 800;
+  /* A category's name, on top of its clues. */
+  .ed-name {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+    padding: 0.9rem var(--pad) 0.8rem;
+    font-size: var(--name-size, var(--name));
+    font-weight: 700;
+    font-stretch: var(--name-width, 92%);
     line-height: 1.1;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.008em;
+    overflow-wrap: anywhere;
+    background: var(--raise);
+    border-radius: var(--out) var(--out) var(--in) var(--in);
+    transition:
+      background-color 160ms,
+      color 160ms;
   }
 
-  /* What a row is worth. The dots say that it can be changed. (An input cuts off
-     what sticks out of its line, so the line is tall enough for them.) */
+  /* Only there while the names are measured (use-fitted-names.ts). */
+  .ed-probe {
+    position: absolute;
+    visibility: hidden;
+    white-space: nowrap;
+  }
+
+  .ed-probe > span {
+    display: block;
+    width: max-content;
+  }
+
+  /* What a row is worth, beside it: only a thin number, and no box. */
   .ed-points {
+    position: sticky;
+    left: -0.6rem;
+    z-index: 3;
+    grid-column: 1;
+    display: grid;
+    margin-left: -0.6rem;
+    padding-left: 0.6rem;
+    font-size: var(--num);
+    font-weight: 300;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    border-radius: 14px;
+    transition:
+      background-color 160ms,
+      color 160ms;
+  }
+
+  .ed-points > input {
     width: 100%;
     min-width: 0;
-    padding: 0 0.4rem;
-    font-size: var(--fs-lg);
-    font-weight: 900;
-    line-height: 2;
-    letter-spacing: -0.012em;
-    text-decoration: underline dotted 2px var(--edge);
-    text-underline-offset: 0.35em;
-    background: transparent;
-    border: 1.5px solid transparent;
-    border-radius: var(--r-sm);
+    padding: 0;
+    background: none;
+    border: 0;
   }
 
-  .ed-points:hover {
-    border-color: var(--edge);
+  .ed-points > input::selection {
+    color: var(--dark);
+    background: color-mix(
+      in srgb,
+      var(--edge) 99%,
+      transparent
+    ); /* Safari darkens an opaque one. */
   }
 
-  .ed-values__final {
-    display: grid;
-    align-content: center;
-    margin-top: 0.75rem;
-    padding-left: calc(0.4rem + 1.5px);
-    font-size: var(--fs-lg);
-    font-weight: 900;
-    line-height: 1.1;
-    letter-spacing: -0.012em;
+  .ed-points,
+  .ed-name:has(textarea) {
+    cursor: text;
   }
 
-  .ed-values__final span {
-    font-size: var(--fs-xs);
-    font-weight: 650;
-    letter-spacing: 0;
+  :is(.ed-points, .ed-name:has(textarea)):hover {
+    background: var(--lift);
+  }
+
+  :is(.ed-points, .ed-name:has(textarea)):focus-within {
+    background: var(--line);
+  }
+
+  .ed-name:focus-within ::placeholder {
     color: var(--soft);
   }
 
-  .ed-cell {
+  .ed-rail {
+    position: sticky;
+    left: calc(-1 * var(--gutter-l));
+    z-index: 2;
+    grid-area: 1 / 1 / -1;
+    margin-inline: calc(-1 * var(--gutter-l)) calc(-1 * var(--gap));
+    background: linear-gradient(90deg, var(--dark) calc(100% - 0.6rem), transparent);
+    pointer-events: none;
+  }
+
+  /* A clue's box, with its answer in it. */
+  .ed-tile {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
     min-width: 0;
-    padding: 0.35rem 0.6rem;
+    padding: 0.35rem var(--pad);
     text-align: left;
-    background: transparent;
-    border: 1.5px solid var(--line);
-    border-radius: var(--r-sm);
+    color: var(--press);
+    background: var(--lift);
+    border: 1.5px solid transparent;
+    border-radius: var(--in);
+    outline-offset: -3px;
     cursor: pointer;
     transition:
-      background-color 140ms,
-      border-color 140ms;
+      background-color 160ms,
+      border-color 160ms,
+      color 160ms;
   }
 
-  .ed-cell[data-final] {
-    margin-top: 0.75rem;
+  .ed-tile:last-child {
+    border-radius: var(--in) var(--in) var(--out) var(--out);
   }
 
-  .ed-cell__value {
-    font-size: var(--fs-lg);
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: -0.012em;
+  /* Three lines of it: this is the overview. All of it stands in the dialog. */
+  .ed-tile__text {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: var(--text);
+    font-weight: 520;
+    font-stretch: var(--wide);
+    line-height: 1.24;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .ed-tile__text > .icon {
+    display: inline;
+    margin-right: 0.35em;
+    vertical-align: -0.16em;
     color: var(--soft);
   }
 
-  .ed-cell[data-needed] {
-    border-color: var(--edge);
+  /* Something is missing: a plus, or a line of what there is and the word for the rest. */
+  .ed-tile--open {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    color: var(--quiet);
+    background: none;
+    border-color: var(--line);
   }
 
-  .ed-cell[data-needed] .ed-cell__value {
+  .ed-tile--open > .icon {
+    align-self: center;
+    color: var(--edge);
+    transition: color 160ms;
+  }
+
+  .ed-tile--open > .ed-tile__text {
+    -webkit-line-clamp: 1;
+  }
+
+  .ed-tile > strong {
+    font-size: var(--fs-xs);
+    font-weight: 650;
+    font-stretch: 90%;
+    line-height: 1.3;
     color: var(--ink);
   }
 
-  /* Two lines of it: this is the overview, and all of it stands in the panel. */
-  .ed-cell__text {
-    display: -webkit-box;
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    font-size: var(--fs-sm);
-    font-weight: 650;
-    font-stretch: 90%;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+  .ed-tile:is(:hover, :focus-visible) {
+    color: var(--ink);
+    background: var(--line);
   }
 
-  .ed-cell--written {
-    background: var(--well);
-    border-color: transparent;
+  .ed-tile--open:is(:hover, :focus-visible) {
+    color: var(--quiet);
+    background: var(--raise);
+    border-color: var(--edge);
   }
 
-  /* Words instead of the value. On a phone there is only room for the value. */
-  @media not all and (max-width: 700px) {
-    .ed-cell:is(.ed-cell--written, .ed-cell--partial):not([data-other-value]) .ed-cell__value {
-      display: none;
+  .ed-tile--open:is(:hover, :focus-visible) > .icon {
+    color: var(--ink);
+  }
+
+  /* Pointing at a clue lights up what it belongs to: its category, and what it is worth. */
+  @media (hover: hover) {
+    .ed-board:has(.ed-tile:is(:hover, :focus-visible))
+      :is(.ed-name, .ed-points):not(:focus-within) {
+      color: var(--quiet);
+    }
+
+    .ed-col:has(.ed-tile:is(:hover, :focus-visible)) > .ed-name:not(:focus-within),
+    .ed-board:has(.ed-tile[data-row="0"]:is(:hover, :focus-visible)) > .ed-points[data-row="0"],
+    .ed-board:has(.ed-tile[data-row="1"]:is(:hover, :focus-visible)) > .ed-points[data-row="1"],
+    .ed-board:has(.ed-tile[data-row="2"]:is(:hover, :focus-visible)) > .ed-points[data-row="2"],
+    .ed-board:has(.ed-tile[data-row="3"]:is(:hover, :focus-visible)) > .ed-points[data-row="3"],
+    .ed-board:has(.ed-tile[data-row="4"]:is(:hover, :focus-visible)) > .ed-points[data-row="4"] {
+      color: var(--ink);
     }
   }
 
-  .ed-cell__picture {
-    color: var(--soft);
+  /* What can be done with a whole category or row. It takes the place of the first two boxes of
+     that line while its name or number has the cursor, until somebody types (`inert`). It is only
+     transparent before that, because Tab has to find it. As long as it can't be seen, or is on its
+     way out, a click is for the box below. It moves along with its category, so it comes and goes
+     with a transition: an animation would start again there. */
+  .ed-tools {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    gap: var(--cut);
+    background: var(--dark);
+    opacity: 0;
+    transform: translateY(-5px);
+    pointer-events: none;
+    transition: 160ms var(--ease);
+    transition-property: opacity, transform;
   }
 
-  .ed-cell:hover {
-    border-color: var(--ink);
+  /* The arrows are in the first box and "Remove" is in the second. For a category that one is below:
+     beside them it would be where an arrow was, once the category has moved, and a second click
+     would remove it. 44 px for each are for fingers. So where there is only one row, that is as
+     high as both. */
+  .ed-col > .ed-tools {
+    grid-row: 2 / span 2;
+    grid-template: 1fr 1fr / 1fr 1fr;
+    min-width: calc(88px + var(--cut));
   }
 
-  .ed-cell--written:hover {
-    background: color-mix(in oklab, var(--well), var(--ink) 12%);
-    border-color: transparent;
+  .ed-tools + .ed-tile:last-child {
+    min-height: calc(88px + var(--cut));
   }
 
-  /* The open clue. */
-  .ed-cell[aria-current] {
-    --ink: var(--dark);
-    --soft: var(--paper-dim);
+  .ed-col > .ed-tools > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .ed-tools--row {
+    grid-column: 2 / span min(2, var(--cols));
+    grid-template-columns: 1fr 1fr minmax(max-content, calc(50% - var(--gap) / 2));
+    min-width: max-content;
+    max-width: calc(100cqi - var(--pts) - var(--gap)); /* Not under the points, on a phone. */
+  }
+
+  :is(.ed-name, .ed-points):focus-within + .ed-tools:not([inert]),
+  .ed-tools:focus-within {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition:
+      opacity 160ms var(--ease),
+      transform 160ms var(--ease),
+      pointer-events 0s 160ms allow-discrete;
+  }
+
+  .ed-tools > button {
+    display: grid;
+    place-items: center;
+    min-width: 44px;
+    padding: 0 0.25rem;
+    font-size: var(--fs-sm);
+    font-weight: 650;
+    background: var(--line);
+    border: 1.5px solid transparent;
+    border-radius: var(--in);
+    outline-offset: -3px;
+    cursor: pointer;
+    transition: background-color 160ms;
+  }
+
+  .ed-tools > button:hover {
+    background: color-mix(in oklab, var(--line), var(--ink) 14%);
+  }
+
+  .ed-tools > button[aria-disabled] {
+    color: var(--edge);
+    background: var(--line);
+    cursor: default;
+  }
+
+  /* Another category, or another row. It isn't there yet, so an outline: as large as a name or a
+     number, and pointing at it shows all of the line that it adds. */
+  .ed-add {
+    position: relative;
+    padding: 0;
+    color: var(--quiet);
+    background: none;
+    border: 0;
+    outline: 0;
+    cursor: pointer;
+    transition: color 160ms;
+  }
+
+  .ed-add::before {
+    content: "";
+    position: absolute;
+    border: 1.5px solid var(--line);
+    transition:
+      inset 420ms var(--ease),
+      border-color 160ms,
+      border-radius 420ms;
+  }
+
+  .ed-add > .icon,
+  .ed-add > span {
+    position: absolute;
+  }
+
+  .ed-add > span {
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    line-height: 2.875rem;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 160ms;
+  }
+
+  .ed-add--category {
+    grid-area: 1 / -1 / -1;
+  }
+
+  .ed-add--category::before {
+    inset: 0 0 calc(100% - var(--head-now, var(--head)));
+    border-radius: var(--out) var(--out) var(--in) var(--in);
+  }
+
+  .ed-add--category > .icon {
+    top: calc(var(--head-now, var(--head)) / 2);
+    left: 50%;
+    translate: -50% -50%;
+  }
+
+  .ed-add--category > span {
+    top: calc(var(--head-now, var(--head)) + 1rem);
+    left: 0;
+    writing-mode: vertical-rl;
+  }
+
+  .ed-add--row {
+    grid-row: -1;
+    grid-column: 1 / -1;
+    height: 2.875rem;
+    margin-top: 0.4rem;
+  }
+
+  .ed-add--row::before {
+    inset: 0 calc(100% - var(--pts) + 0.9rem) 0 0;
+    border-radius: 14px;
+  }
+
+  .ed-add--row > .icon {
+    top: 50%;
+    left: calc((var(--pts) - 0.9rem) / 2);
+    translate: -50% -50%;
+  }
+
+  .ed-add--row > span {
+    top: 0;
+    left: calc(var(--pts) + var(--gap) + var(--pad));
+  }
+
+  /* It stays below the numbers when the board scrolls. For that it can only be as wide as what is
+     in view at the end of the way, beside the button for another category. */
+  @container ed (max-width: 56rem) {
+    .ed-add--row {
+      position: sticky;
+      left: 0;
+      width: min(100%, 100cqi - 2.875rem - var(--gap));
+    }
+  }
+
+  @media (hover: hover) {
+    .ed-add:hover {
+      color: var(--ink);
+    }
+
+    .ed-add:hover::before {
+      inset: 0;
+      border-color: var(--edge);
+    }
+
+    .ed-add--category:hover::before {
+      border-radius: var(--out);
+    }
+
+    .ed-add:hover > span {
+      opacity: 1;
+      transition: opacity 300ms 100ms;
+    }
+  }
+
+  .ed-add:focus-visible {
     color: var(--ink);
-    background: var(--paper);
-    border-color: transparent;
   }
 
-  .ed-round-2 {
-    justify-self: start;
-    font-weight: 700;
-    scroll-margin-top: 4.75rem;
+  .ed-add:focus-visible::before {
+    inset: 0;
+    border: 3px solid var(--ink);
+  }
+
+  .ed-add--category:focus-visible::before {
+    border-radius: var(--out);
+  }
+
+  .ed-add:focus-visible > span {
+    opacity: 1;
   }
 
   /* ---------------------------------------------------------- the open clue */
-  .ed-panel {
+  /* It grows out of its box (motion.ts), in the color of that box, and is cut into its parts on
+     the way. The words come last: in between they would be squeezed. */
+  .ed-dialog {
+    --field: var(--raise);
+    width: min(36rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    outline: 0;
+  }
+
+  .ed-dialog::backdrop {
+    background: #08070bd6;
+    animation: ed-appear 300ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ed-dialog::backdrop {
+      animation: none;
+    }
+  }
+
+  /* On the way back only its shape is left, over a page that can already be used again. */
+  .ed-leaving {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: #08070bd6;
+    pointer-events: none;
+    animation: ed-lighten 280ms forwards;
+  }
+
+  .ed-leaving > div {
+    position: absolute;
+    background: var(--lift);
+    border-radius: var(--r-lg);
+  }
+
+  @keyframes ed-lighten {
+    to {
+      background: transparent;
+    }
+  }
+
+  .ed-parts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cut);
+    background: #08070b;
+    border-radius: var(--r-lg);
+    outline: 2px solid transparent; /* Its edge, with high-contrast colors. */
+    outline-offset: -2px;
+    animation: ed-whole 400ms;
+  }
+
+  @keyframes ed-whole {
+    0%,
+    35% {
+      background: var(--lift);
+    }
+  }
+
+  .ed-part {
+    padding: 1.25rem 1.65rem 1.4rem;
+    background: var(--lift);
+    border-radius: var(--in);
+    animation: ed-appear 240ms 90ms backwards;
+    transition: background-color 160ms;
+  }
+
+  .ed-part--clue {
+    padding-block: 1.4rem 1.1rem;
+    background: var(--raise);
+    border-radius: var(--r-lg) var(--r-lg) var(--in) var(--in);
+  }
+
+  .ed-part:has(textarea) {
+    cursor: text;
+  }
+
+  .ed-clue-head,
+  .ed-clue-head > div {
     display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    scroll-margin: 4.75rem 0 1rem;
+    align-items: center;
+    gap: 0.15rem;
   }
 
-  .ed-panel__head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.75rem;
+  .ed-clue-head {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-bottom: 1.35rem;
+    cursor: default;
   }
 
-  .ed-panel__head .tag {
-    font-size: var(--fs-md);
-    font-weight: 850;
+  /* On a line of its own when its longest word doesn't fit beside the rest. */
+  .ed-clue-head > h2 {
+    flex: 1 1 min-content;
+    min-width: 0;
+    margin-right: 0.75rem;
+    overflow-wrap: break-word;
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
   }
 
-  .ed-prompt::after,
-  .ed-prompt > textarea {
-    min-height: 6rem;
+  .ed-move {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--quiet);
+    background: none;
+    border: 0;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    transition:
+      background-color 160ms,
+      color 160ms;
+  }
+
+  .ed-move:hover:not([aria-disabled]) {
+    color: var(--ink);
+    background: var(--lift);
+  }
+
+  .ed-move[aria-disabled] {
+    color: var(--line);
+    cursor: default;
+  }
+
+  .ed-worth {
+    margin-left: 0.6rem;
+    font-size: var(--fs-5xl);
+    font-weight: 300;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    transition: font-stretch 500ms var(--ease);
+  }
+
+  .ed-part .field__error {
+    margin-bottom: 1rem;
+  }
+
+  .ed-field > label {
+    display: block;
+    width: max-content;
+    margin-bottom: 0.45rem;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--quiet);
+    transition: color 160ms;
+  }
+
+  .ed-field:focus-within > label {
+    color: var(--ink);
+  }
+
+  .ed-field > .ed-grow {
+    animation: ed-next 300ms var(--ease);
+  }
+
+  @keyframes ed-next {
+    from {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+  }
+
+  .ed-prompt {
+    min-height: 3.4em;
+    font-size: var(--fs-2xl);
+    font-weight: 720;
+    font-stretch: 92%;
+    line-height: 1.14;
+    letter-spacing: -0.012em;
+  }
+
+  .ed-prompt--long {
+    font-size: var(--fs-xl);
+  }
+
+  .ed-prompt--longest {
+    font-size: var(--fs-lg);
+  }
+
+  .ed-answer {
+    font-size: var(--fs-lg);
+    font-weight: 600;
+    line-height: 1.3;
   }
 
   /* A small picture, with everything about it on its right. */
   .ed-picture {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.5rem 0.75rem;
+    gap: 0.5rem 0.9rem;
+    margin-top: 0.9rem;
   }
 
   .ed-picture > * {
@@ -544,13 +1249,22 @@
     grid-column: 2;
   }
 
-  /* So both of its buttons fit side by side. */
-  .ed-picture__preview ~ .row {
+  /* Only their words until somebody points at them, and those start where the text above does. */
+  .ed-picture .row {
     gap: 0.3rem;
+    margin-left: -0.75rem;
+    cursor: default;
   }
 
-  .ed-picture .btn--quiet {
-    padding-inline: 0.5rem;
+  .ed-picture .btn {
+    padding-inline: 0.75rem;
+    font-weight: 600;
+    color: var(--soft);
+    background: transparent;
+  }
+
+  .ed-picture .btn:hover {
+    color: var(--ink);
   }
 
   @media (pointer: coarse) {
@@ -559,211 +1273,68 @@
     }
   }
 
-  /* The words wrap when there is no room for them beside "Remove", on the narrowest phones. */
-  .ed-moves {
+  .ed-go {
     display: grid;
-    grid-template-columns: minmax(0, max-content) auto auto minmax(max-content, 1fr);
-    gap: 0.4rem;
+    grid-template-columns: 1fr 1.7fr;
+    gap: var(--cut);
+  }
+
+  .ed-go > button {
+    display: flex;
     align-items: center;
-    padding-top: 1rem;
-    border-top: 1.5px solid var(--line);
+    justify-content: center;
+    gap: 0.55em;
+    min-height: 60px;
+    padding: 0.5rem 1rem;
+    font-weight: 700;
+    border: 1.5px solid transparent;
+    border-radius: var(--in) var(--in) var(--in) var(--r-lg);
+    outline-offset: -7px;
+    cursor: pointer;
   }
 
-  .ed-moves > span {
-    grid-column: 1;
-    margin-right: 0.2rem;
-    font-size: var(--fs-sm);
-    font-weight: 750;
+  .ed-go > button:hover {
+    background: var(--line);
   }
 
-  .ed-moves > .btn--quiet {
-    justify-self: end;
-    margin-right: -0.85rem;
+  .ed-go > button:last-child {
+    color: var(--dark);
+    background: var(--paper);
+    border-radius: var(--in) var(--in) var(--r-lg) var(--in);
+    outline-color: var(--dark);
   }
 
-  .ed-move {
-    width: 36px;
-    padding: 0;
+  .ed-go > button:last-child:hover {
+    background: var(--press);
   }
 
-  @media (pointer: coarse) {
-    .ed-move {
-      width: 44px;
-    }
+  .ed-go > button:only-child {
+    grid-column: 1 / -1;
+    border-radius: var(--in) var(--in) var(--r-lg) var(--r-lg);
   }
 
-  /* Beside the board, from the top of the page on, and always in view. */
-  @media (min-width: 1100px) {
-    .ed {
-      grid-template-columns: minmax(0, 1fr) 23rem;
-      column-gap: 1.75rem;
-      align-items: start;
+  /* On a phone it hangs at the top: the keyboard comes up from below. */
+  @media (max-width: 560px) {
+    .ed-dialog {
+      width: calc(100% - 1.25rem);
+      max-height: calc(100dvh - 1.25rem);
+      margin-top: 0.625rem;
     }
 
-    .ed-main {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 1.25rem;
+    .ed-part:not(.ed-go > *) {
+      padding-inline: 1.2rem;
     }
 
-    .ed-bar {
-      margin-right: 0;
-      padding-right: 0;
+    .ed-clue-head {
+      margin-bottom: 1rem;
     }
 
-    /* As tall as the window below the page's header. A longer one scrolls. */
-    .ed-panel {
-      position: sticky;
-      top: 1rem;
-      max-height: calc(100dvh - 6.25rem);
-      overflow-y: auto;
-      scroll-padding-bottom: 5rem;
+    .ed-worth {
+      font-size: var(--fs-4xl);
     }
 
-    /* "Next" stays in view, and what scrolls under it fades out, as under the bar.
-       It covers the panel's padding too: that would otherwise show what is below. */
-    .ed-panel__next {
-      position: sticky;
-      bottom: -1.5rem;
-      margin: 0 -1.5rem -1rem;
-      padding: 0 1.5rem 1rem;
-      background: var(--field);
-    }
-
-    .ed-panel__next::before {
-      content: "";
-      position: absolute;
-      inset: auto 0 100%;
-      height: 1rem;
-      background: linear-gradient(transparent, var(--field));
-      pointer-events: none;
-    }
-  }
-
-  /* On a phone the board is turned on its side: a category per row, and the open
-     clue right below its own. All of it is one column (see phoneOrder). */
-  @media (max-width: 700px) {
-    .ed {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 1rem;
-    }
-
-    .ed-pack,
-    .ed-board {
-      display: contents;
-    }
-
-    .ed-values,
-    .ed-col,
-    .ed-panel,
-    .ed-round-2 {
-      order: var(--order);
-    }
-
-    /* On a line of its own there, so its words start at the page's edge. */
-    .ed-round-2 > .btn--quiet {
-      margin-left: -0.85rem;
-    }
-
-    .ed-values,
-    .ed-col {
-      --turned: 1; /* tells PackBoard's arrow keys */
-      grid-template-rows: none;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 6px;
-    }
-
-    .ed-values__round,
-    .ed-col__title {
-      grid-column: 1 / -1;
-      font-size: var(--fs-lg);
-    }
-
-    .ed-values__round {
+    .ed-prompt:not(.ed-prompt--longest) {
       font-size: var(--fs-xl);
-    }
-
-    /* As in the title above: words line up with the page's edge. */
-    :is(.ed-values__round, .ed-col__title):not(:has(:placeholder-shown)) {
-      margin-left: -0.45em;
-    }
-
-    /* Narrow enough for "1,000" on a small phone. */
-    .ed-points,
-    .ed-values__final,
-    .ed-cell .ed-cell__value {
-      font-size: var(--fs-md);
-      font-stretch: 88%;
-      text-align: center;
-    }
-
-    .ed-points {
-      min-height: 44px;
-      padding: 0;
-    }
-
-    .ed-values__final {
-      margin: 0;
-      padding: 0;
-    }
-
-    .ed-values__final span {
-      display: none;
-    }
-
-    .ed-cell {
-      justify-content: center;
-      height: 3rem;
-      padding: 0 0.2rem;
-      text-align: center;
-    }
-
-    .ed-cell[data-final] {
-      margin: 0;
-    }
-
-    /* A written clue is a solid cell, one that still needs something an outline. */
-    .ed-cell__text,
-    .ed-cell__picture {
-      display: none;
-    }
-
-    .ed-cell--written .ed-cell__value {
-      color: var(--ink);
-    }
-
-    .ed-panel {
-      padding: 1.15rem 1rem 1.25rem;
-    }
-
-    /* A category moves up and down here, and a clue sideways. */
-    .ed-move .icon {
-      rotate: 90deg;
-    }
-
-    :is(.ed-move--up, .ed-move--down) .icon {
-      rotate: -90deg;
-    }
-
-    .ed-bar__more {
-      display: none;
-    }
-
-    .ed-bar__status .tag {
-      font-size: var(--fs-xs);
-    }
-  }
-
-  /* On the narrowest phones the state still fits beside the two buttons. */
-  @media (max-width: 23rem) {
-    .ed-bar__most {
-      display: none;
-    }
-
-    .ed-bar > .btn:not(.btn--quiet) {
-      padding-inline: 0.85rem;
     }
   }
 }

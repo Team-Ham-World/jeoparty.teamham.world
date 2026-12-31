@@ -9,11 +9,28 @@ optional metadata.
 | `validateQuestionPack`, `parseQuestionPackJson` | A finished pack, before a game plays it |
 | `validatePackDraft`, `parsePackDraftJson` | A pack somebody is still writing: titles, clues and answers may be blank and the final clue may be missing. Everything else is checked as usual |
 | `packGaps` | What a valid draft still needs, as field paths in board order. Empty exactly when the pack is finished |
+| `roundSizes`, `roundsOf`, `clueCount` | How big each round of a pack is, the categories of each, and how many clues that makes. They read older packs too |
 | `copyTitle` | What a second pack of the same name is called |
 
 Each pack declares its dimensions, categories, and scoring rounds. Every category
 has ordinary text clues with tiers 1–5 and may have a `finalClue` with tier
 `"final"`. A finished pack has at least one, because a game plays one.
+
+`dimensions` lists the size of each round, and `categories` has the first round's,
+then the second's:
+
+```json
+"dimensions": [
+  { "categories": 5, "cluesPerCategory": 4 },
+  { "categories": 6, "cluesPerCategory": 5 }
+]
+```
+
+A pack has one or two rounds, a round at most 6 categories (`MAX_CATEGORIES`), and
+a category at most 5 clues (`MAX_CLUES`). An older pack has a single size instead
+of the list, for up to 12 categories together: the first six are round 1, the rest
+round 2. Always read both forms with `roundSizes` or `roundsOf`.
+
 Every scoring round defines positive integer points for all five tiers, each at
 most 1,000,000; `defaultRoundId` references one of those rounds. IDs are unique across all
 pack, round, category, and clue definitions within a pack.
@@ -28,8 +45,8 @@ state keys are rejected, including inside extension metadata.
 
 Bundled packs live in `samples/`:
 
-- `ham-starter-pack.json`: 12 categories × 5 clues, two scoring rounds.
-- `sample-pack-3x3.json`: Ham Snack, 3 categories × 3 clues, one scoring round.
+- `ham-starter-pack.json`: two rounds of 6 categories × 5 clues.
+- `sample-pack-3x3.json`: Ham Snack, one round of 3 categories × 3 clues.
 
 Both include final-round content. Prompts and question-form answers are content;
 the engine owns board selection, timers, wagers, scores, and clue progress.

@@ -13,7 +13,6 @@ import type { GameState } from "./state";
 import {
   advanceRound,
   acceptBuzz,
-  boardSettings,
   decideBuzz,
   buildBoards,
   currentBoard,
@@ -144,12 +143,6 @@ export function execute(
       if (s.phase !== "lobby") return "wrongPhase";
       const parsed = validateQuestionPack(c.pack);
       if (!parsed.ok) return "invalidSettings";
-      const [before, after] = [s.pack?.dimensions, parsed.data.dimensions];
-      const isSameSize =
-        before?.categories === after.categories &&
-        before.cluesPerCategory === after.cluesPerCategory;
-      if (!isSameSize)
-        s.settings = { ...s.settings, ...boardSettings(parsed.data, s.settings.wagerClues) };
       s.pack = structuredClone(parsed.data);
       return null;
     }
@@ -164,7 +157,7 @@ export function execute(
         wagerClues: [first ?? s.settings.wagerClues[0], second ?? s.settings.wagerClues[1]],
         timers: { ...s.settings.timers, ...c.patch.timers },
       };
-      if (!validSettings(settings, s.pack)) return "invalidSettings";
+      if (!validSettings(settings)) return "invalidSettings";
       s.settings = settings;
       return null;
     }
@@ -216,7 +209,6 @@ export function execute(
       if (s.phase !== "lobby") return "wrongPhase";
       if (!s.pack) return "noPack";
       if (s.players.length < MIN_PLAYERS) return "notEnoughPlayers";
-      if (!validSettings(s.settings, s.pack)) return "invalidSettings";
       s.boards = buildBoards(s, s.pack);
       s.roundIndex = 0;
       s.controllerId = s.players[randomIndex(s, s.players.length)].id;

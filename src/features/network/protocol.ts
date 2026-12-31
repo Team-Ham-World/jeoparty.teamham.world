@@ -2,7 +2,7 @@
  * HAM Quiz wire protocol shared by the server and browser code.
  * Types and constants only: safe to import from client components.
  */
-import type { PictureId, QuestionPack, ValidationError } from "@/features/content";
+import type { PictureId, QuestionPack, RoundSize, ValidationError } from "@/features/content";
 import type {
   DisplayView,
   HostCommand,
@@ -12,7 +12,7 @@ import type {
   RejectionCode,
 } from "@/features/engine/contract";
 
-export const PROTOCOL_VERSION = 4 as const;
+export const PROTOCOL_VERSION = 5 as const;
 
 /** Room codes: 5 consonants (no vowels, so no accidental words). */
 export const ROOM_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ";
@@ -174,8 +174,8 @@ export interface PackSummary {
   id: string;
   title: string;
   description: string | null;
-  categories: number;
-  cluesPerCategory: number;
+  /** The size of each round. */
+  rounds: RoundSize[];
   /** How many things are still missing. 0 means the pack is finished and can be played. */
   toGo: number;
   source: "builtIn" | "mine";

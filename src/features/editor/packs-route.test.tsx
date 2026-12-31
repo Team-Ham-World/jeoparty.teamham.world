@@ -387,12 +387,14 @@ describe("pack editor route", () => {
 
       it("takes what was typed since to the copy, and not to the pack it came from", async () => {
         const { answer, unmount } = await saveAsNewPack();
+        await click(/^Topic 1 for 200/);
         type("Clue", "Typed since");
         unmount();
         await openEditor();
         expect(screen.getByText("Opening pack")).toBeVisible();
         await answer(document("copy", "version-1"));
         expect(screen.queryByRole("dialog")).toBeNull();
+        await click(/^Topic 1 for 200/);
         expect(field("Clue")).toHaveValue("Prompt 1.1");
         type("Clue", "For the first pack");
         expect(readStoredDraft(draftKey)?.pack.categories[0].clues[0].prompt).toBe(
@@ -775,8 +777,7 @@ describe("pack list route", () => {
     id: "p1",
     title: "Owner's pack",
     source: "mine",
-    categories: 1,
-    cluesPerCategory: 5,
+    rounds: [{ categories: 1, cluesPerCategory: 5 }],
     toGo: 0,
     updatedAt: "2026-11-18T00:00:00.000Z",
     description: null,
@@ -936,10 +937,10 @@ describe("pack list route", () => {
   it("starts a game with any finished pack", async () => {
     vi.mocked(createRoom).mockResolvedValue({ code: "BCDFG" });
     await openList();
-    expect(card(mine.title).getByText("1 category × 5 clues")).toBeVisible();
+    expect(card(mine.title).getByText("1 round · 5 clues")).toBeVisible();
     const waiting = card("Untitled pack");
     expect(waiting.getByText("12 to go")).toBeVisible();
-    expect(waiting.queryByText(/categor/)).toBeNull(); // the size of half a pack says nothing
+    expect(waiting.queryByText(/clues/)).toBeNull(); // the size of half a pack says nothing
     expect(waiting.queryByRole("button", { name: "Host a game" })).toBeNull();
 
     expect(card(builtIn.title).getByRole("button", { name: "Host a game" })).toBeEnabled();

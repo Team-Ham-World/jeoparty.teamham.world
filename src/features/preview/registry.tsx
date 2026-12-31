@@ -8,7 +8,7 @@ import type { CloseReason, RoomSummary } from "@/features/network/protocol";
 import { DisplayScreen } from "@/features/display/display-screen";
 import { packDraftKey, writeStoredDraft } from "@/features/editor/pack-autosave";
 import { PackEditor, type PackEditorProps } from "@/features/editor/pack-editor";
-import { blankPack, openPack, packForSave } from "@/features/editor/pack-draft";
+import { addRound, blankPack, openPack, packForSave } from "@/features/editor/pack-draft";
 import { PacksList } from "@/features/editor/packs-list";
 import { HostScreen } from "@/features/host/host-screen";
 import { HomeScreen } from "@/features/lobby/home-screen";
@@ -299,32 +299,47 @@ const WRITTEN: [title: string, clues: [prompt: string, answer: string][]][] = [
   ["Songs Without Words", []],
 ];
 
-/** `count` categories; without gaps, or with the ones above. */
-function samplePack({ isFinished = true, count = 3 } = {}): QuestionPack {
+/**
+ * A pack with these rounds, each as [categories, clues]: without gaps, or with the ones above. The
+ * first `finals` categories have a final clue.
+ */
+function samplePack({
+  rounds = [[3, 5]],
+  isFinished = true,
+  finals = 1,
+}: { rounds?: [number, number][]; isFinished?: boolean; finals?: number } = {}): QuestionPack {
   const sheet = openPack(blankPack());
-  const categories = Array.from({ length: count }, (_, c) => {
-    const [title, clues] = WRITTEN[isFinished ? c % 2 : c];
-    const blank = openPack(blankPack()).categories[0];
-    return {
-      ...blank,
-      title,
-      clues: blank.clues.map((clue, k) => ({
-        ...clue,
-        prompt: clues[k]?.[0] ?? "",
-        answer: clues[k]?.[1] ?? "",
-      })),
-    };
-  });
-  if (isFinished)
-    Object.assign(categories[0].finalClue!, {
-      prompt: "This chess computer beat the world champion in 1997.",
-      answer: "What is Deep Blue?",
-    });
+  const both = rounds.length > 1 ? addRound(sheet) : sheet;
+  let index = 0;
   return packForSave({
-    ...sheet,
+    ...both,
     title: "Friday Night Brain Melt",
     description: "Internet trivia and kitchen chemistry for the group chat.",
-    categories,
+    rounds: both.rounds.map((round, r) => {
+      const [columns, rows] = rounds[r];
+      return {
+        ...round,
+        points: round.points.slice(0, rows),
+        categories: round.categories.slice(0, columns).map((category) => {
+          const [title, clues] = WRITTEN[isFinished ? index % 2 : index % WRITTEN.length];
+          const isWithFinal = index++ < finals;
+          return {
+            ...category,
+            title,
+            clues: category.clues.slice(0, rows).map((clue, k) => ({
+              ...clue,
+              prompt: clues[k]?.[0] ?? "",
+              answer: clues[k]?.[1] ?? "",
+            })),
+            finalClue: {
+              ...category.finalClue,
+              prompt: isWithFinal ? "This chess computer beat the world champion in 1997." : "",
+              answer: isWithFinal ? "What is Deep Blue?" : "",
+            },
+          };
+        }),
+      };
+    }),
   });
 }
 
@@ -363,6 +378,8 @@ function StoredDraftEditor(props: Partial<PackEditorProps>) {
 const ME = "p-medchu";
 
 const RESTORE_THEN_SAVE = ["Restore", "Save"];
+const NEXT_GAP = ["2 to go"];
+const FINAL_TAB = ["Final"];
 
 export const PREVIEWS: PreviewEntry[] = [
   // ---------------------------------------------------------------- home
@@ -634,11 +651,7 @@ export const PREVIEWS: PreviewEntry[] = [
   host("lobby-own-pack", "Lobby: the host's own pack, settings open", "lobby", {
     press: ["Settings"],
     view: {
-      pack: {
-        id: PACKS[2].id,
-        title: PACKS[2].title,
-        dimensions: { categories: 6, cluesPerCategory: 5 },
-      },
+      pack: { id: PACKS[2].id, title: PACKS[2].title, rounds: PACKS[2].rounds },
       settings: { ...hostFixture("lobby").settings, rounds: 1, wagerClues: [1, 0] },
     },
   }),
@@ -806,21 +819,63 @@ export const PREVIEWS: PreviewEntry[] = [
     group: "Packs",
     title: "Editor: a pack in progress",
     viewport: "laptop",
-    render: () => <PreviewEditor initial={samplePack({ isFinished: false, count: 4 })} />,
+    render: () => (
+      <PreviewEditor initial={samplePack({ rounds: [[4, 5]], isFinished: false, finals: 0 })} />
+    ),
   },
   {
     id: "packs-editor-finished",
     group: "Packs",
     title: "Editor: a finished pack",
     viewport: "laptop",
-    render: () => <PreviewEditor initial={samplePack({ count: 6 })} />,
+    render: () => <PreviewEditor initial={samplePack({ rounds: [[6, 5]] })} />,
   },
   {
     id: "packs-editor-two-rounds",
     group: "Packs",
-    title: "Editor: two rounds, the second one started",
+    title: "Editor: two rounds of different sizes",
     viewport: "laptop",
-    render: () => <PreviewEditor initial={samplePack({ count: 8 })} />,
+    render: () => (
+      <PreviewEditor
+        initial={samplePack({
+          rounds: [
+            [6, 5],
+            [3, 4],
+          ],
+          finals: 9,
+        })}
+      />
+    ),
+  },
+  {
+    id: "packs-editor-clue",
+    group: "Packs",
+    title: "Editor: a clue, open",
+    viewport: "laptop",
+    render: () => (
+      <PressOnOpen labels={NEXT_GAP}>
+        <PreviewEditor initial={samplePack({ rounds: [[3, 5]], isFinished: false })} />
+      </PressOnOpen>
+    ),
+  },
+  {
+    id: "packs-editor-final",
+    group: "Packs",
+    title: "Editor: the final clues",
+    viewport: "laptop",
+    render: () => (
+      <PressOnOpen labels={FINAL_TAB}>
+        <PreviewEditor
+          initial={samplePack({
+            rounds: [
+              [6, 5],
+              [3, 4],
+            ],
+            finals: 2,
+          })}
+        />
+      </PressOnOpen>
+    ),
   },
   {
     id: "packs-editor-problems",

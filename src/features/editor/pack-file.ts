@@ -10,9 +10,8 @@ import { plural } from "@/features/ui/format";
 import { describeSpot, openPack, packForSave, spotAt } from "./pack-draft";
 
 /**
- * Reads a pack, finished or not, or says in a sentence what is wrong with the file. Rows and
- * categories with nothing in them are left out, as when the editor saves: then the pack list
- * misses the same things in it as the editor.
+ * Reads a pack, finished or not, or says in a sentence what is wrong with the file. It comes out the
+ * way the editor saves it, so an older file gets the sizes of its rounds.
  */
 export async function readPackFile(
   file: File,
@@ -46,7 +45,7 @@ export function withoutPictures(
   const rest = replacePictures(pack, (id) => (ids.has(id) ? null : id));
   return {
     pack: packForSave(openPack(rest)), // A clue that was only a picture is empty now.
-    clues: missing.map(({ path }) => describeSpot(spotAt(path, pack, sheet), sheet)),
+    clues: missing.map(({ path }) => describeSpot(spotAt(path, sheet), sheet)),
   };
 }
 
@@ -80,11 +79,9 @@ export function exportFileName(title: string): string {
 export function friendlyMessage(message: string): string {
   if (message === "Expected a non-empty string.") return "Can’t be empty.";
   if (message === "Expected a positive safe integer.") return "Use a whole number above 0.";
-  const clues = /^Expected (\d+) clues from dimensions\.cluesPerCategory, but found (\d+)\.$/.exec(
-    message,
-  );
+  const clues = /^Expected (\d+) clues from dimensions, but found (\d+)\.$/.exec(message);
   if (clues)
-    return `Every category needs the same number of clues as the first one (${clues[1]}); this one has ${clues[2]}.`;
+    return `Every category in a round needs the same number of clues: ${clues[1]} here, but this one has ${clues[2]}.`;
   return message;
 }
 

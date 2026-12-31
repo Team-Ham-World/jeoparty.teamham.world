@@ -17,6 +17,8 @@ UI/UX polish (2026-11-08): an [Impeccable](https://github.com/pbakaus/impeccable
 
 Easier setup (2026-12-28): the lobby and the [pack editor](PROJECT.md#pack-editor) were reworked so that making a game or a pack needs no explaining. Settings apply as they are changed, a pack is written on its own board and can be saved unfinished, an open lobby has every saved edit at once, and the big screen opens with one click. Judging an answer Correct now shows it to everyone at once.
 
+Packs by round (2026-12-31): the [pack editor](PROJECT.md#pack-editor) shows one round at a time, each clue opens in a dialog, and each round has its own number of categories and clues, up to 6×5.
+
 The host and TV have optional [music and sound effects](../README.md#sound-on-game-night).
 
 Evidence: `npm run check` (engine, content, server, security and UI tests), `npm run test:smoke` (production build plays a clue), `npm run test:e2e` (separate browsers for host, TV and players play complete games).

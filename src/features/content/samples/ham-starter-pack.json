@@ -7,10 +7,10 @@
   "metadata": {
     "notes": "Text clues only. Optional metadata is preserved; unsupported schema versions and clue types are rejected."
   },
-  "dimensions": {
-    "categories": 12,
-    "cluesPerCategory": 5
-  },
+  "dimensions": [
+    { "categories": 6, "cluesPerCategory": 5 },
+    { "categories": 6, "cluesPerCategory": 5 }
+  ],
   "scoring": {
     "defaultRoundId": "round-1",
     "notes": "A standard clue's tier is its intrinsic difficulty. Look up its points in the selected round's pointsByTier table; do not derive points from clue IDs or array positions. Existing IDs are stable opaque identifiers even where they contain legacy point values. Final clues use tier final and are not scored by these standard-round tables.",

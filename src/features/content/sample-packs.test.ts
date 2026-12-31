@@ -72,9 +72,9 @@ const invalidVariants: InvalidVariant[] = [
   {
     name: "wrong declared category count",
     change(pack) {
-      pack.dimensions.categories = 4;
+      pack.dimensions = [{ categories: 4, cluesPerCategory: 3 }];
     },
-    error: { path: "dimensions.categories", message: "Declared 4 categories, but found 3." },
+    error: { path: "dimensions", message: "Declared 4 categories, but found 3." },
   },
   {
     name: "incomplete ordinary category",
@@ -83,7 +83,7 @@ const invalidVariants: InvalidVariant[] = [
     },
     error: {
       path: "categories[2].clues",
-      message: "Expected 3 clues from dimensions.cluesPerCategory, but found 2.",
+      message: "Expected 3 clues from dimensions, but found 2.",
     },
   },
   {
@@ -137,7 +137,7 @@ describe("sample pack inventory", () => {
 
     expect(pack).toEqual(input);
     expect(pack.schemaVersion).toBe("3.0.0");
-    expect(pack.dimensions).toEqual({ categories: 3, cluesPerCategory: 3 });
+    expect(pack.dimensions).toEqual([{ categories: 3, cluesPerCategory: 3 }]);
     expect(pack.categories).toHaveLength(3);
     expect(pack.categories.flatMap((category) => category.clues)).toHaveLength(9);
     expect(pack.categories.map((category) => category.finalClue)).toHaveLength(3);

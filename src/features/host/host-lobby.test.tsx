@@ -16,12 +16,14 @@ const [BUILT_IN, SMALL, OWN, UNFINISHED] = PACKS;
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-const inUse = (pack: PackSummary): Partial<HostView> => ({
-  pack: {
-    id: pack.id,
-    title: pack.title,
-    dimensions: { categories: pack.categories, cluesPerCategory: pack.cluesPerCategory },
-  },
+const inUse = ({ id, title, rounds }: PackSummary): Partial<HostView> => ({
+  pack: { id, title, rounds },
+});
+
+/** The host's own pack with rounds of these sizes: [categories, clues]. */
+const sized = (...sizes: [categories: number, clues: number][]): PackSummary => ({
+  ...OWN,
+  rounds: sizes.map(([categories, cluesPerCategory]) => ({ categories, cluesPerCategory })),
 });
 
 const withSettings = (settings: Partial<HostView["settings"]>): Partial<HostView> => ({
@@ -119,7 +121,7 @@ describe("the game's settings in the lobby", () => {
     expect(screen.queryByRole("group", { name: "Game settings" })).toBeNull();
     expect(button("Settings")).toHaveAttribute("aria-expanded", "false");
     expect(summary()).toHaveTextContent(
-      "2 rounds · 6 categories each · 3 wager clues · Final round · Timers on",
+      "2 rounds · 12 categories · 3 wager clues · Final round · Timers on",
     );
 
     fireEvent.click(button("Settings"));
@@ -234,12 +236,13 @@ describe("the game's settings in the lobby", () => {
     expect(summary()).toHaveTextContent(/^1 round · 6 of 12 categories · No wager clues · /);
   });
 
-  it("say when one round leaves some of the pack out", () => {
-    const one = withSettings({ rounds: 1, categoriesPerRound: 6 });
-    openSettings({ ...inUse({ ...OWN, categories: 7 }), ...one });
-    expect(summary()).toHaveTextContent(/^1 round · 6 of 7 categories · /);
-    choose("Categories per round", 1);
-    expect(summary()).toHaveTextContent(/^1 round · 1 of 7 categories · /);
+  it("say what they leave out of the pack", () => {
+    openSettings(inUse(sized([5, 4], [6, 5])));
+    expect(summary()).toHaveTextContent(/^2 rounds · 11 categories · /);
+    choose("Categories per round", 5);
+    expect(summary()).toHaveTextContent(/^2 rounds · 10 of 11 categories · /);
+    fireEvent.click(rounds(1));
+    expect(summary()).toHaveTextContent(/^1 round · 5 of 11 categories · /);
   });
 
   it("keep a time that isn't one of the usual choices", () => {
@@ -267,73 +270,65 @@ describe("the game's settings in the lobby", () => {
     expect(screen.getByRole("checkbox", { name: "Fair buzzing" })).toBeDisabled();
   });
 
-  describe("only offer what the pack can hold", () => {
-    it("has fewer categories per round with two rounds", async () => {
-      const onSend = openSettings({
-        ...inUse(OWN), // 6 categories in all
-        ...withSettings({ rounds: 1, categoriesPerRound: 6 }),
-      });
-      expect(choicesOf("Categories per round")).toEqual(["1", "2", "3", "4", "5", "6"]);
+  describe("only offer what makes a difference with the pack", () => {
+    const perRound = () => screen.getByRole("combobox", { name: "Categories per round" });
 
-      fireEvent.click(rounds(2));
-      expect(choicesOf("Categories per round")).toEqual(["1", "2", "3"]);
-      expect(screen.getByRole("combobox", { name: "Categories per round" })).toHaveValue("3");
-      await settle();
-      expect(patches(onSend)).toEqual([{ rounds: 2, categoriesPerRound: 3 }]);
-    });
-
-    it("keeps a full board full when the rounds change, and a smaller one as it is", () => {
-      openSettings({
-        ...inUse(OWN),
-        ...withSettings({ rounds: 1, categoriesPerRound: 6 }),
-      });
-      const perRound = () => screen.getByRole("combobox", { name: "Categories per round" });
-      fireEvent.click(rounds(2));
-      fireEvent.click(rounds(1));
-      expect(perRound()).toHaveValue("6");
+    it("has as many categories as the biggest round, or all of them", async () => {
+      const onSend = openSettings(inUse(sized([5, 4], [6, 5])));
+      expect(choicesOf("Categories per round")).toEqual(["1", "2", "3", "4", "5", "All"]);
+      expect(perRound()).toHaveDisplayValue("All");
       choose("Categories per round", 2);
+      await settle();
+      choose("Categories per round", 6);
+      await settle();
+      expect(perRound()).toHaveDisplayValue("All");
+      expect(patches(onSend)).toEqual([{ categoriesPerRound: 2 }, { categoriesPerRound: 6 }]);
+    });
+
+    it("goes by the first round when the game has only that one", async () => {
+      const onSend = openSettings({
+        ...inUse(sized([3, 4], [6, 5])),
+        ...withSettings({ categoriesPerRound: 4 }),
+      });
+      expect(perRound()).toHaveDisplayValue("4");
+      fireEvent.click(rounds(1));
+      expect(choicesOf("Categories per round")).toEqual(["1", "2", "All"]);
+      expect(perRound()).toHaveDisplayValue("All");
+      // Nothing was lost: the limit still counts for the second round.
       fireEvent.click(rounds(2));
-      expect(perRound()).toHaveValue("2");
-      fireEvent.click(rounds(1));
-      expect(perRound()).toHaveValue("2");
-    });
-
-    it("says nothing about the categories when as many fit with one round", async () => {
-      const onSend = openSettings({
-        ...inUse(BUILT_IN), // 12 categories in all
-        ...withSettings({ rounds: 2, categoriesPerRound: 6 }),
-      });
-      fireEvent.click(rounds(1));
+      expect(perRound()).toHaveDisplayValue("4");
       await settle();
-      expect(patches(onSend)).toEqual([{ rounds: 1 }]);
-    });
-
-    it("has fewer wager clues on a smaller board", async () => {
-      const onSend = openSettings({
-        ...inUse({ ...OWN, cluesPerCategory: 1 }),
-        ...withSettings({ rounds: 1, categoriesPerRound: 3, wagerClues: [3, 2] }),
-      });
-      choose("Categories per round", 1);
-      expect(choicesOf("Wager clues")).toEqual(["0", "1"]);
-      expect(screen.getByRole("combobox", { name: "Wager clues" })).toHaveValue("1");
       await settle();
-      expect(patches(onSend)).toEqual([{ categoriesPerRound: 1, wagerClues: [1, 1] }]);
+      expect(patches(onSend)).toEqual([{ rounds: 1 }, { rounds: 2 }]);
     });
 
-    it("has no second round for a pack with a single category", () => {
-      openSettings({
-        ...inUse({ ...OWN, categories: 1 }),
-        ...withSettings({ rounds: 1, categoriesPerRound: 1, wagerClues: [1, 1] }),
-      });
+    it("has no second round for a pack with one", async () => {
+      const onSend = openSettings(inUse(OWN));
+      expect(rounds(1)).toHaveAttribute("aria-pressed", "true");
+      expect(rounds(2)).toHaveAttribute("aria-pressed", "false");
       expect(rounds(2)).toBeDisabled();
+      expect(summary()).toHaveTextContent(/^1 round · 6 categories · 1 wager clue · /);
+      expect(screen.getByRole("combobox", { name: "Wager clues" })).toHaveValue("1");
+      // It has one round already. A limit would only show with the next pack that has two.
+      fireEvent.click(rounds(1));
+      await settle();
+      expect(onSend).not.toHaveBeenCalled();
+    });
+
+    it("has at most as many wager clues as clues", () => {
+      openSettings({
+        ...inUse(sized([1, 1], [2, 5])),
+        ...withSettings({ wagerClues: [3, 2] }),
+      });
+      expect(choicesOf("Wager clues, round 1")).toEqual(["0", "1"]);
+      expect(screen.getByRole("combobox", { name: "Wager clues, round 1" })).toHaveValue("1");
+      expect(choicesOf("Wager clues, round 2")).toEqual(["0", "1", "2", "3"]);
+      expect(summary()).toHaveTextContent(/ · 3 wager clues · /);
     });
 
     it("goes by the room's own copy, not by a saved pack that shrank since", () => {
-      openSettings(
-        { ...inUse(OWN), ...withSettings({ rounds: 2, categoriesPerRound: 3 }) },
-        { packs: [{ ...OWN, categories: 1 }] },
-      );
-      expect(choicesOf("Categories per round")).toEqual(["1", "2", "3"]);
+      openSettings(inUse(OWN), { packs: [sized([1, 5])] });
+      expect(choicesOf("Categories per round")).toEqual(["1", "2", "3", "4", "5", "All"]);
     });
   });
 });
@@ -353,20 +348,21 @@ describe("the question pack in the lobby", () => {
     expect(button("Start game")).toBeEnabled();
   });
 
-  it("waits for settings still on their way, which may not fit the next pack", async () => {
+  it("goes with settings still on their way, and keeps them", async () => {
     const onSend = renderLobby();
     fireEvent.click(button("Settings"));
-    choose("Time to buzz", 20);
-    choose("Time to answer", 30);
+    choose("Categories per round", 2);
     choose("Question pack", SMALL.id);
+    choose("Time to buzz", 20);
     await settle();
     await settle();
-    expect(onSend.mock.calls.map(([{ type }]) => type)).toEqual([
-      "updateSettings",
-      "updateSettings",
+    expect(onSend.mock.calls.map(([{ type }]) => type).sort()).toEqual([
       "choosePack",
+      "updateSettings",
+      "updateSettings",
     ]);
-    expect(summary()).toBeVisible();
+    expect(summary()).toHaveTextContent(/^1 round · 2 of 3 categories · /);
+    expect(screen.getByRole("combobox", { name: "Time to buzz" })).toHaveValue("20");
     expect(picker()).toHaveValue(SMALL.id);
     expect(button("Start game")).toBeEnabled();
   });
@@ -411,7 +407,7 @@ describe("the question pack in the lobby", () => {
 
   it.each([
     ["has gaps again", { ...UNFINISHED, id: OWN.id }],
-    ["was renamed since the list was loaded", { ...OWN, title: "Old name", categories: 2 }],
+    ["was renamed since the list was loaded", { ...sized([2, 5]), title: "Old name" }],
   ])("shows as the room has it when the saved pack %s", (_what, saved) => {
     renderLobby(inUse(OWN), { packs: [BUILT_IN, saved] });
     expect(picker()).toHaveDisplayValue("Scarlet's Birthday Bash · 30 clues");

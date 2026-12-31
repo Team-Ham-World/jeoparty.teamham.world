@@ -1,5 +1,6 @@
 import { MAX_PICTURE_ALT, parsePictureId } from "./pictures";
-import type { QuestionPack, ValidationError, ValidationResult } from "./types";
+import { MAX_CATEGORIES, MAX_CLUES, MAX_ROUNDS, roundSizes } from "./rounds";
+import type { QuestionPack, RoundSize, ValidationError, ValidationResult } from "./types";
 
 const liveStateFields = new Set([
   "scores",
@@ -215,19 +216,38 @@ function validate(input: unknown, { isDraft }: { isDraft: boolean }): Validation
     error("custom", "Expected a boolean.");
   }
 
-  let categoryCount: number | undefined;
-  let clueCount: number | undefined;
-  if (object(input.dimensions, "dimensions")) {
-    if (positiveInteger(input.dimensions.categories, "dimensions.categories")) {
-      categoryCount = input.dimensions.categories;
-      if (categoryCount > 12) error("dimensions.categories", "Must be at most 12 categories.");
-    }
-    if (positiveInteger(input.dimensions.cluesPerCategory, "dimensions.cluesPerCategory")) {
-      clueCount = input.dimensions.cluesPerCategory;
-      if (clueCount > 5)
-        error("dimensions.cluesPerCategory", "Must be at most 5 clues per category.");
-    }
+  function isSize(value: unknown, path: string, maxCategories: number): value is RoundSize {
+    if (!object(value, path)) return false;
+    const { categories, cluesPerCategory } = value;
+    const before = errors.length;
+    if (positiveInteger(categories, `${path}.categories`) && categories > maxCategories)
+      error(`${path}.categories`, `Must be at most ${maxCategories} categories.`);
+    if (
+      positiveInteger(cluesPerCategory, `${path}.cluesPerCategory`) &&
+      cluesPerCategory > MAX_CLUES
+    )
+      error(`${path}.cluesPerCategory`, `Must be at most ${MAX_CLUES} clues per category.`);
+    return errors.length === before;
   }
+
+  /** The size of each round, or null when what the pack says about them makes no sense. */
+  function sizes(dimensions: unknown): RoundSize[] | null {
+    if (!Array.isArray(dimensions))
+      return isSize(dimensions, "dimensions", MAX_CATEGORIES * MAX_ROUNDS)
+        ? roundSizes(dimensions)
+        : null;
+    if (dimensions.length < 1 || dimensions.length > MAX_ROUNDS)
+      error("dimensions", `Expected 1 to ${MAX_ROUNDS} rounds.`);
+    const valid = dimensions.filter((size, index) =>
+      isSize(size, `dimensions[${index}]`, MAX_CATEGORIES),
+    );
+    return valid.length === dimensions.length ? valid : null;
+  }
+
+  /** How many clues each category should have, one number per category. */
+  const clueCounts = sizes(input.dimensions)?.flatMap(({ categories, cluesPerCategory }) =>
+    Array<number>(categories).fill(cluesPerCategory),
+  );
 
   if (object(input.scoring, "scoring")) {
     const scoring = input.scoring;
@@ -263,13 +283,14 @@ function validate(input: unknown, { isDraft }: { isDraft: boolean }): Validation
   }
 
   if (array(input.categories, "categories")) {
-    if (categoryCount !== undefined && input.categories.length !== categoryCount) {
+    if (clueCounts && input.categories.length !== clueCounts.length) {
       error(
-        "dimensions.categories",
-        `Declared ${categoryCount} categories, but found ${input.categories.length}.`,
+        "dimensions",
+        `Declared ${clueCounts.length} categories, but found ${input.categories.length}.`,
       );
     }
-    if (input.categories.length > 12) error("categories", "Must be at most 12 categories.");
+    if (input.categories.length > MAX_CATEGORIES * MAX_ROUNDS)
+      error("categories", `Must be at most ${MAX_CATEGORIES * MAX_ROUNDS} categories.`);
     input.categories.forEach((category, index) => {
       const path = `categories[${index}]`;
       if (!object(category, path)) return;
@@ -277,14 +298,15 @@ function validate(input: unknown, { isDraft }: { isDraft: boolean }): Validation
       written(category.title, `${path}.title`);
       metadata(category, path);
       if (array(category.clues, `${path}.clues`)) {
-        if (clueCount !== undefined && category.clues.length !== clueCount) {
+        const expected = clueCounts?.[index];
+        if (expected !== undefined && category.clues.length !== expected) {
           error(
             `${path}.clues`,
-            `Expected ${clueCount} clues from dimensions.cluesPerCategory, but found ${category.clues.length}.`,
+            `Expected ${expected} clues from dimensions, but found ${category.clues.length}.`,
           );
         }
-        if (category.clues.length > 5)
-          error(`${path}.clues`, "Must be at most 5 clues per category.");
+        if (category.clues.length > MAX_CLUES)
+          error(`${path}.clues`, `Must be at most ${MAX_CLUES} clues per category.`);
         category.clues.forEach((value, clueIndex) =>
           clue(value, `${path}.clues[${clueIndex}]`, false),
         );

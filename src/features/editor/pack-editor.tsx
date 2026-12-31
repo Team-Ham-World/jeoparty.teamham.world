@@ -14,7 +14,6 @@ import { flushSync } from "react-dom";
 import {
   copyTitle,
   validatePackDraft,
-  type Category,
   type PictureId,
   type QuestionPack,
   type ValidationError,
@@ -23,40 +22,43 @@ import { ConfirmDialog, Dialog } from "@/features/ui/dialog";
 import { plural } from "@/features/ui/format";
 import { Icon } from "@/features/ui/icons";
 import { useToast } from "@/features/ui/toasts";
-import { ANSWER_ID, CluePanel, PANEL_ID, PROMPT_ID } from "./clue-panel";
+import { ClueDialog } from "./clue-dialog";
+import { currentField, focusEnd, isTouchScreen } from "./fields";
 import { GrowingField } from "./growing-field";
+import { growFrom, rearrange } from "./motion";
 import {
   clearStoredDraft,
   isSaveMissing,
   readStoredDraft,
   writeStoredDraft,
 } from "./pack-autosave";
-import { PackBoard, cellId, isTurned, phoneOrder, titleId } from "./pack-board";
+import { FinalBoard, RoundBoard, focusTile, tileId, titleId } from "./pack-board";
 import {
-  BOARD_COLUMNS,
-  addSecondBoard,
-  categoryName,
+  addRound,
+  clueOrder,
   contentOf,
   describeSpot,
   findClue,
   gapsIn,
-  isBlankCategory,
-  isSecondBoardWritten,
-  moveCategory,
-  nextClueId,
+  moveClue,
   openPack,
   packForSave,
-  removeCategory,
-  removeSecondBoard,
+  paysAsShown,
+  removeRound2,
+  renameRound,
   retitled,
+  roundName,
   spotAt,
-  swapClues,
-  updateCategory,
+  tabOf,
   updateClue,
+  type Sheet,
   type Spot,
+  type Tab,
 } from "./pack-draft";
 import { friendlyMessage } from "./pack-file";
+import { PackTabs, boardProps, focusTab } from "./pack-tabs";
 import { firstImageFile, storePicture } from "./picture-field";
+import { useStrayPressGuard } from "./use-stray-press-guard";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 
 const PACK_TITLE_ID = "ed-title";
@@ -64,8 +66,6 @@ const PACK_TITLE_ID = "ed-title";
 const TROUBLE_ID = "ed-trouble";
 /** Then there is nothing left to save to. */
 const DELETED = "This pack has been deleted.";
-/** Where "Add round 2" is, and then what is about round 2, right above its board. */
-const ROUND_2_ID = "ed-round-2";
 
 export interface PackEditorProps {
   initial: QuestionPack;
@@ -106,10 +106,23 @@ interface SaveError {
   validationErrors?: ValidationError[];
 }
 
+/** The pack, and the last thing that was removed for as long as its author changes nothing else. */
+interface Work {
+  sheet: Sheet;
+  removal: Removal | null;
+}
+
+interface Removal {
+  /** "Famous Barns" */
+  what: string;
+  before: Sheet;
+  tab: Tab;
+}
+
 /**
- * The pack editor: the pack as the board it will be, and the open clue beside
- * it. A pack can be saved at any time. "4 to go" counts what it still needs
- * before it can be played, and pressing it goes there.
+ * The pack editor: one round at a time, as the board it will be. A clue opens in a dialog, out of
+ * its box. A pack can be saved at any time. "4 to go" counts what it still needs before it can be
+ * played, and pressing it goes there.
  */
 export function PackEditor({
   initial,
@@ -124,28 +137,34 @@ export function PackEditor({
   draftKey,
 }: PackEditorProps) {
   const toast = useToast();
-  const [sheet, setSheet] = useState(() => openPack(initial));
+  const [{ sheet, removal }, setWork] = useState<Work>(() => ({
+    sheet: openPack(initial),
+    removal: null,
+  }));
   const [atStart] = useState(() => compareWithDraft(sheet, savedUpdatedAt, draftKey));
   // What the server has. Null while that isn't certain: a save that failed, or whose page was left,
   // may get there all the same. Then the pack counts as unsaved until the next save goes through.
   const [saved, setSaved] = useState(atStart.saved);
   const gaps = useMemo(() => gapsIn(sheet), [sheet]);
-  const [selectedId, setSelectedId] = useState(() => startingClue(sheet));
+  const [tab, setTab] = useState<Tab>(() => startingTab(sheet));
+  /** The clue in the dialog. */
+  const [openId, setOpenId] = useState<string | null>(null);
+  /** What went wrong while the dialog is open, which would cover any message on the page. */
+  const [mishap, setMishap] = useState<string | null>(null);
   const [problems, setProblems] = useState<Problem[]>(() => locate(initialErrors, sheet));
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [removing, setRemoving] = useState<Category | "round 2" | null>(null);
   const [saveConflict, setSaveConflict] = useState<string | null>(null);
   const [draftConflict, setDraftConflict] = useState<{ baseUpdatedAt: string | null } | null>(null);
   const [discardingDraft, setDiscardingDraft] = useState(false);
   // Unsaved work from an earlier visit, waiting for the author to restore or discard it.
   const [storedDraft, setStoredDraft] = useState(atStart.storedDraft);
-  const lastGap = useRef<string | null>(null);
+  const lastGap = useRef<Spot | null>(null);
   // Where the author is by now, for when the server answers.
-  const latest = useRef({ sheet, selectedId });
+  const latest = useRef({ sheet, openId });
   useEffect(() => {
-    latest.current = { sheet, selectedId };
-  }, [sheet, selectedId]);
+    latest.current = { sheet, openId };
+  }, [sheet, openId]);
   const pictureActionCount = useRef(0);
   const latestPictureAction = useRef(new Map<string, number>());
   const [uploading, setUploading] = useState<ReadonlySet<string>>(() => new Set());
@@ -153,23 +172,20 @@ export function PackEditor({
   const dirty = contentOf(sheet) !== saved;
   // The clue can be gone by now, with its category.
   const isUploading = [...uploading].some((clueId) => findClue(sheet, clueId));
-  const open = findClue(sheet, selectedId)!; // Whatever replaces or removes it selects another one.
-  /** Round 1 plays the first six categories, so round 2 begins with the seventh. */
-  const hasRound2 = sheet.categories.length > BOARD_COLUMNS;
-  const started = sheet.categories.filter((category) => !isBlankCategory(category)).length;
-  const missing = (hasRound2 ? 2 : 1) * BOARD_COLUMNS - started;
+  const found = openId ? findClue(sheet, openId) : null;
   const baseUpdatedAt = draftConflict ? draftConflict.baseUpdatedAt : savedUpdatedAt;
   const conflictMessage = draftConflict
     ? draftConflict.baseUpdatedAt === null
       ? "The saved version for this draft is unknown."
       : "This pack changed elsewhere after you started this draft."
     : saveConflict;
-  const isReady = !saving && !storedDraft && !isUploading;
+  const isReady = !saving && !starting && !storedDraft && !isUploading;
   const canSave = dirty && isReady && !conflictMessage;
-  const canHost = isReady && !starting && (dirty ? canSave : storedId !== null);
+  const canHost = isReady && (dirty ? canSave : storedId !== null);
   // During a save the server is getting another version, even if this one is the last saved one again.
   const isUnsaved = dirty || saving || isUploading;
   const guard = useUnsavedGuard(isUnsaved);
+  const strayPressGuard = useStrayPressGuard();
 
   // Browser Back and Sign out leave this page with no warning, so keep every change.
   // `saved` is a dependency so edits typed during a save are stored again afterwards.
@@ -179,13 +195,13 @@ export function PackEditor({
     else clearStoredDraft(draftKey);
   }, [draftKey, storedDraft, dirty, saving, sheet, saved, baseUpdatedAt]);
 
-  // The cursor starts in the first thing that is missing, once the question about an earlier draft
+  // The cursor starts at the first thing that is missing, once the question about an earlier draft
   // is answered. Not on a touch screen, where that would bring up the keyboard.
   const onOpened = useEffectEvent(() => {
     if (conflictMessage) return showTrouble();
     if (gaps.length === 0 || storedDraft || isTouchScreen()) return;
     const [{ categoryId, clueId }] = gaps;
-    if (clueId) focusEnd(open.clue.prompt.trim() ? ANSWER_ID : PROMPT_ID);
+    if (clueId) focusTile(clueId);
     else focusEnd(categoryId ? titleId(categoryId) : PACK_TITLE_ID);
   });
   useEffect(() => onOpened(), [storedDraft]);
@@ -196,67 +212,88 @@ export function PackEditor({
   });
   useEffect(() => onSaved(), [saved, saving]);
 
+  /** Whatever the author does. */
+  function change(next: Sheet) {
+    setWork({ sheet: next, removal: null });
+  }
+
+  /** What arrives by itself, like an uploaded picture. What Undo brings back has it as well. */
+  function mergeIn(update: (sheet: Sheet) => Sheet) {
+    setWork(({ sheet, removal }) => ({
+      sheet: update(sheet),
+      removal: removal && { ...removal, before: update(removal.before) },
+    }));
+  }
+
   /** Goes on with another version of the pack: the draft, or what the server has. */
-  function replaceWith(pack: QuestionPack): QuestionPack {
+  function replaceWith(pack: QuestionPack) {
     const next = openPack(pack);
     dropUploads();
-    setSheet(next);
-    setSelectedId(startingClue(next));
+    change(next);
+    setTab(startingTab(next));
     setProblems([]);
-    return next;
   }
 
   // ------------------------------------------------------------- moving around
 
-  function openClue(clueId: string, focus: "field" | "cell" = "field") {
-    const clue = findClue(sheet, clueId)?.clue;
-    if (!clue) return;
-    // Right away, because the cursor goes into the panel below.
-    flushSync(() => setSelectedId(clueId));
-    const panel = document.getElementById(PANEL_ID);
-    if (panel) panel.scrollTop = 0; // In a small window it scrolls.
-    const cell = document.getElementById(cellId(clueId));
-    if (focus === "cell") {
-      cell?.focus();
-      return;
-    }
-    // On a phone the panel is now below this category, and what was above it has moved.
-    if (cell && isTurned(cell)) cell.parentElement?.scrollIntoView({ block: "start" });
-    if (!clue.prompt.trim()) focusEnd(PROMPT_ID);
-    else if (!clue.answer.trim()) focusEnd(ANSWER_ID);
-    else if (!isTouchScreen()) focusEnd(PROMPT_ID);
-    else {
-      // Nothing left to write, so the keyboard doesn't have to cover half of the screen.
-      if (!panel?.contains(document.activeElement)) panel?.focus({ preventScroll: true });
-      panel?.scrollIntoView({ block: "nearest" });
-    }
+  /** The line under the tab slides over to the next one. */
+  function showTab(next: Tab) {
+    if (next === tab) return;
+    const line = () => document.querySelector(".ed-tab__line");
+    const before = line()?.getBoundingClientRect();
+    flushSync(() => setTab(next));
+    const after = line();
+    if (before && after) growFrom(after, before);
   }
 
-  function openCategory({ id, title, clues }: Category) {
-    openClue(clues[0].id);
-    if (!title.trim()) focusEnd(titleId(id));
+  function openClue(clueId: string) {
+    const tile = document.getElementById(tileId(clueId));
+    tile?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    // Right away, because a phone only brings up its keyboard while it is being tapped.
+    flushSync(() => {
+      setMishap(null);
+      setOpenId(clueId);
+    });
   }
 
-  function show({ categoryId, clueId }: Spot) {
-    const firstClueId = sheet.categories.find(({ id }) => id === categoryId)?.clues[0].id;
-    if (firstClueId) openClue(clueId ?? firstClueId);
-    if (!clueId) focusEnd(categoryId ? titleId(categoryId) : PACK_TITLE_ID);
+  function closeClue() {
+    flushSync(() => setOpenId(null));
+    if (found) focusTile(found.clue.id);
+  }
+
+  function show(spot: Spot) {
+    const { categoryId, clueId } = spot;
+    showTab(tabOf(spot, sheet) ?? tab);
+    if (clueId) openClue(clueId);
+    else focusEnd(categoryId ? titleId(categoryId) : PACK_TITLE_ID);
   }
 
   /** Pressing it again without writing anything moves on to the next gap. */
   function showNextGap() {
-    const keyOf = ({ categoryId, clueId }: Spot) => clueId ?? categoryId ?? "title";
-    const next = gaps[(gaps.findIndex((gap) => keyOf(gap) === lastGap.current) + 1) % gaps.length];
-    lastGap.current = keyOf(next);
+    const last = gaps.findIndex(
+      ({ categoryId, clueId }) =>
+        categoryId === lastGap.current?.categoryId && clueId === lastGap.current.clueId,
+    );
+    const next = gaps[(last + 1) % gaps.length];
+    lastGap.current = next;
     show(next);
   }
 
-  const nextId = nextClueId(sheet, open.clue.id);
-  function showNextClue() {
-    const next = nextId ? findClue(sheet, nextId) : null;
-    if (next?.row === 0) openCategory(next.category);
-    else if (next) openClue(next.clue.id);
+  /** From the words above the board to the first name on it. */
+  function goToBoard() {
+    const round = tab === "final" ? 0 : tab;
+    showTab(round);
+    focusEnd(titleId(sheet.rounds[round].categories[0].id));
   }
+
+  /** Wherever somebody is, they see what is in the way. */
+  function goToTrouble() {
+    flushSync(() => setOpenId(null));
+    showTrouble();
+  }
+
+  const order = clueOrder(sheet, tab);
+  const nextId = openId ? order[order.indexOf(openId) + 1] : undefined;
 
   // ------------------------------------------------------------ saving, hosting
 
@@ -275,9 +312,8 @@ export function PackEditor({
       // An author who has gone on, or is about to in another field, keeps the cursor. Pressing Save
       // again leads there.
       const now = currentField();
-      const isElsewhere =
-        latest.current.selectedId !== selectedId || (now !== null && now !== field);
-      if (latest.current.sheet === pack && !isElsewhere) showTrouble();
+      const isElsewhere = latest.current.openId !== openId || (now !== null && now !== field);
+      if (latest.current.sheet === pack && !isElsewhere) goToTrouble();
     }
 
     const candidate = packForSave(pack);
@@ -288,12 +324,13 @@ export function PackEditor({
     }
     setSaving(true);
     setProblems([]);
+    setMishap(null);
     try {
       const id = await onSave(candidate, newTitle);
       // Right away: "Back to the lobby" closes the tab next, and the browser would ask about changes
       // for as long as the page says there are some.
       flushSync(() => {
-        if (isCopy) setSheet((current) => retitled(current, pack.title, newTitle));
+        if (isCopy) mergeIn((current) => retitled(current, pack.title, newTitle));
         setSaved(contentOf(isCopy ? { ...pack, title: newTitle } : pack));
         setSaveConflict(null);
         setDraftConflict(null);
@@ -310,7 +347,7 @@ export function PackEditor({
       else if (code === "notFound" && storedId && !isCopy) stop(() => setSaveConflict(DELETED));
       else {
         guard.cancel();
-        toast(message);
+        say(message);
       }
       return null;
     } finally {
@@ -318,20 +355,34 @@ export function PackEditor({
     }
   }
 
+  /** In the dialog while that is open, because it covers the messages on the page. */
+  function say(message: string) {
+    if (latest.current.openId) setMishap(message);
+    else toast(message);
+  }
+
   async function save(): Promise<string | null> {
     // It would only fail again. The way out is above the board, which can be far up.
-    if (conflictMessage) showTrouble();
+    if (conflictMessage) goToTrouble();
     return canSave ? store() : null;
   }
 
-  // Ctrl+S, or Cmd+S on a Mac. Wherever the cursor is: the browser's own "Save page" is no use here.
-  const onSaveKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
-    if (event.key.toLowerCase() !== "s" || !(event.ctrlKey || event.metaKey)) return;
-    event.preventDefault();
-    void save();
+  const onShortcut = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    // Wherever the cursor is: the browser's own "Save page" is no use here.
+    if (key === "s") {
+      event.preventDefault();
+      void save();
+    }
+    // In a field the browser takes back what was typed there.
+    if (key === "z" && !event.shiftKey && removal && !starting && !openId && !currentField()) {
+      event.preventDefault();
+      takeBack(removal);
+    }
   });
   useEffect(() => {
-    const listen = (event: globalThis.KeyboardEvent) => onSaveKey(event);
+    const listen = (event: globalThis.KeyboardEvent) => onShortcut(event);
     document.addEventListener("keydown", listen);
     return () => document.removeEventListener("keydown", listen);
   }, []);
@@ -357,6 +408,7 @@ export function PackEditor({
   function startPictureAction(clueId: string): () => boolean {
     const action = ++pictureActionCount.current;
     latestPictureAction.current.set(clueId, action);
+    setMishap(null);
     setProblems((list) => list.filter(({ spot }) => spot.clueId !== clueId));
     return () => latestPictureAction.current.get(clueId) === action;
   }
@@ -381,15 +433,18 @@ export function PackEditor({
     markUploading(clueId, true);
     try {
       const id = await storePicture(file, onUploadPicture);
+      // Right away, so that whatever its author does next is done to the pack that has it.
       if (isLatest())
-        setSheet((current) =>
-          updateClue(current, clueId, ({ picture }) => ({
-            picture: { id, alt: picture?.alt ?? "" },
-          })),
+        flushSync(() =>
+          mergeIn((current) =>
+            updateClue(current, clueId, ({ picture }) => ({
+              picture: { id, alt: picture?.alt ?? "" },
+            })),
+          ),
         );
     } catch (error) {
       if (isLatest())
-        toast(error instanceof Error ? error.message : "Couldn’t add the picture. Try again.");
+        say(error instanceof Error ? error.message : "Couldn’t add the picture. Try again.");
     } finally {
       if (isLatest()) markUploading(clueId, false);
     }
@@ -398,7 +453,7 @@ export function PackEditor({
   function removePicture(clueId: string) {
     startPictureAction(clueId);
     markUploading(clueId, false);
-    setSheet((current) => updateClue(current, clueId, () => ({ picture: undefined })));
+    change(updateClue(sheet, clueId, () => ({ picture: undefined })));
   }
 
   function pictureTarget(clueId: string) {
@@ -416,285 +471,237 @@ export function PackEditor({
         const file = firstImageFile(event.dataTransfer.files);
         if (!file) return;
         event.preventDefault();
-        openClue(clueId, "cell");
         void attachPicture(clueId, file);
       },
     };
   }
 
-  // ------------------------------------------------------ categories and rounds
+  // ------------------------------------------------------- removing, and taking it back
 
-  /** Asks first if that throws away more than the title of a category. */
-  function askToRemove(what: Category | "round 2") {
-    const isWritten =
-      what === "round 2" ? isSecondBoardWritten(sheet) : !isBlankCategory({ ...what, title: "" });
-    if (isWritten) setRemoving(what);
-    else remove(what);
-  }
-
-  function remove(what: Category | "round 2") {
-    if (what === "round 2") removeRound();
-    else removeColumn(what);
-  }
-
-  function removeColumn({ id }: Category) {
-    const column = sheet.categories.findIndex((category) => category.id === id);
-    const next = removeCategory(sheet, id);
-    // The category that moved up into its place. In a draft that is too long there may be none.
-    const { clues } = next.categories[column] ?? next.categories[column - 1];
-    const clueId = clues[0].id;
-    flushSync(() => {
-      setSheet(next);
-      setSelectedId(clueId);
-      setRemoving(null);
+  function remove(what: string, after: Sheet, nextTab: Tab = tab) {
+    rearrange(() => {
+      setWork({ sheet: after, removal: { what, before: sheet, tab } });
+      setTab(nextTab);
     });
-    document.getElementById(cellId(clueId))?.focus();
   }
 
-  function addRound() {
-    const next = addSecondBoard(sheet);
-    const first = next.categories[BOARD_COLUMNS];
-    flushSync(() => {
-      setSheet(next);
-      setSelectedId(first.clues[0].id);
+  function takeBack({ before, tab: where }: Removal) {
+    rearrange(() => {
+      change(before);
+      setTab(where);
     });
-    focusEnd(titleId(first.id));
-    // The new board is below the first one. (jsdom can't scroll.)
-    document.getElementById(ROUND_2_ID)?.scrollIntoView?.({ block: "start" });
+    focusTab(where);
   }
 
   function removeRound() {
-    const next = removeSecondBoard(sheet);
-    flushSync(() => {
-      setSheet(next);
-      if (!findClue(next, selectedId)) setSelectedId(startingClue(next));
-      setRemoving(null);
-    });
-    document.querySelector<HTMLElement>(`#${ROUND_2_ID} button`)?.focus();
+    remove(roundName(sheet.rounds[1], 1), removeRound2(sheet), 0);
+    focusTab(0);
   }
 
-  const needed = new Set(gaps.map(({ categoryId, clueId }) => clueId ?? categoryId ?? "title"));
-  const goingName =
-    removing === null || removing === "round 2" ? "round 2" : categoryName(sheet, removing.id);
+  function addRound2() {
+    const next = addRound(sheet);
+    change(next);
+    showTab(1);
+    focusEnd(titleId(next.rounds[1].categories[0].id));
+  }
 
-  const board = (roundIndex: 0 | 1) => (
-    <PackBoard
-      key={roundIndex}
-      sheet={sheet}
-      roundIndex={roundIndex}
-      selectedId={open.clue.id}
-      needed={needed}
-      onChange={setSheet}
-      onOpen={openClue}
-      onTitle={(id, title) =>
-        setSheet(updateCategory(sheet, id, (category) => ({ ...category, title })))
-      }
-      onTitleDone={({ clues }) =>
-        openClue(
-          (clues.find(({ prompt, answer }) => !prompt.trim() || !answer.trim()) ?? clues[0]).id,
-        )
-      }
-      pictureTarget={pictureTarget}
-    />
-  );
+  const isThere = ({ spot }: Problem) =>
+    spot.clueId ? findClue(sheet, spot.clueId) : !spot.categoryId || tabOf(spot, sheet) !== null;
+  const shownProblems = problems.filter(isThere);
+  const boardParts = { sheet, onOpen: openClue, pictureTarget };
 
   return (
-    <div className="ed">
-      <div className="ed-main">
-        {/* Sticky: only what you need while writing. */}
-        <div className="ed-bar">
-          {isForLobby ? (
-            <button
-              type="button"
-              className={`btn ${canHost && !dirty && gaps.length === 0 ? "btn--primary" : ""}`}
-              aria-label="Back to the lobby"
-              disabled={!canHost}
-              aria-busy={starting || undefined}
-              onClick={host}
-            >
-              <Icon name="back" /> <span className="ed-bar__more">Back to the lobby</span>
-            </button>
-          ) : (
-            <Link className="btn btn--quiet btn--small" href="/packs" aria-label="Back to my packs">
-              <Icon name="back" /> <span className="ed-bar__more">My packs</span>
-            </Link>
-          )}
-          <div className="ed-bar__status" role="status">
-            {saving ? (
-              <span className="tag">Saving…</span>
-            ) : isUploading ? (
-              <span className="tag">Uploading picture…</span>
-            ) : dirty ? (
-              <span className="tag">
-                Unsaved <span className="ed-bar__more">changes</span>
-              </span>
-            ) : storedId !== null ? (
-              <span className="tag">
-                <Icon name="check" /> Saved
-              </span>
-            ) : null}
-          </div>
+    <div
+      className="ed"
+      {...strayPressGuard}
+      // Safari's own Undo still writes in a locked field.
+      onChangeCapture={(event) => {
+        if (starting) event.stopPropagation();
+      }}
+    >
+      <div className="ed-top">
+        {isForLobby ? null : (
+          <Link className="btn btn--quiet ed-back" href="/packs" aria-label="Back to my packs">
+            <Icon name="back" />
+          </Link>
+        )}
+        <div className="ed-words" inert={starting}>
+          <h1 className="sr-only">{storedId === null ? "New pack" : "Edit pack"}</h1>
+          <GrowingField
+            oneLine
+            id={PACK_TITLE_ID}
+            className="ed-title"
+            aria-label="Pack title"
+            placeholder="Pack title"
+            maxLength={120}
+            value={sheet.title}
+            onValue={(title) => change({ ...sheet, title })}
+            onDone={goToBoard}
+          />
+          <GrowingField
+            oneLine
+            className="ed-description"
+            aria-label="Description"
+            placeholder="Description (optional)"
+            maxLength={1000}
+            value={sheet.description}
+            onValue={(description) => change({ ...sheet, description })}
+            onDone={goToBoard}
+          />
+        </div>
+        <div className="ed-actions">
           {gaps.length > 0 ? (
             <button
               type="button"
-              className="btn num"
+              className="btn btn--quiet num"
               aria-label={`${gaps.length} to go, show the next one`}
+              disabled={starting}
               onClick={showNextGap}
             >
-              {gaps.length} to go
+              {gaps.length} to go <Icon name="next" />
             </button>
-          ) : isForLobby ? null : (
+          ) : null}
+          {isForLobby || gaps.length === 0 ? (
             <button
               type="button"
-              className={`btn ${canHost && !dirty ? "btn--primary" : ""}`}
-              aria-label="Host a game"
+              className={`btn ${canHost && !dirty && gaps.length === 0 ? "btn--primary" : ""}`}
               disabled={!canHost}
               aria-busy={starting || undefined}
               onClick={host}
             >
-              <span>
-                Host<span className="ed-bar__most"> a game</span>
-              </span>
+              {isForLobby ? "Back to the lobby" : "Host a game"}
             </button>
-          )}
+          ) : null}
           <button
             type="button"
-            className={`btn ${canSave ? "btn--primary" : ""}`}
+            className={`btn ${canSave ? "btn--primary" : dirty ? "" : "btn--quiet"}`}
             disabled={!canSave && !conflictMessage}
             aria-busy={saving || undefined}
             onClick={save}
           >
-            Save
+            {saving
+              ? "Saving…"
+              : isUploading
+                ? "Uploading picture…"
+                : dirty || storedId === null
+                  ? "Save"
+                  : "Saved"}
           </button>
-        </div>
-
-        {conflictMessage || problems.length > 0 ? (
-          <div id={TROUBLE_ID} className="ed-trouble" tabIndex={-1}>
-            {conflictMessage ? (
-              <div className="banner ed-conflict" role="alert">
-                <p>
-                  <strong>{conflictMessage}</strong> Your edits are still here.
-                </p>
-                <button
-                  type="button"
-                  className="btn btn--small"
-                  disabled={!isReady}
-                  onClick={() => void saveAsNew()}
-                >
-                  Save as a new pack
-                </button>
-                {draftConflict ? (
-                  <button
-                    type="button"
-                    className="btn btn--small"
-                    disabled={saving}
-                    onClick={() => setDiscardingDraft(true)}
-                  >
-                    Discard draft
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            {problems.length > 0 ? (
-              <section className="banner banner--bad ed-problems" role="alert">
-                <h2>{plural(problems.length, "problem")} to fix</h2>
-                <ul>
-                  {problems.slice(0, 12).map(({ spot, message }, i) => (
-                    <li key={i}>
-                      <button type="button" onClick={() => show(spot)}>
-                        {describeSpot(spot, sheet)}
-                      </button>
-                      : {message}
-                    </li>
-                  ))}
-                  {problems.length > 12 ? <li>…and {problems.length - 12} more.</li> : null}
-                </ul>
-              </section>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="ed-pack" inert={starting}>
-          <div className="ed-head">
-            <h1 className="sr-only">{storedId === null ? "New pack" : "Edit pack"}</h1>
-            <GrowingField
-              oneLine
-              id={PACK_TITLE_ID}
-              className="ed-inline ed-title"
-              data-needed={needed.has("title") || undefined}
-              aria-label="Pack title"
-              placeholder="Pack title"
-              maxLength={120}
-              value={sheet.title}
-              onValue={(title) => setSheet({ ...sheet, title })}
-              onDone={() => openCategory(sheet.categories[0])}
-            />
-            <GrowingField
-              oneLine
-              className="ed-inline ed-description"
-              aria-label="Description"
-              placeholder="Description (optional)"
-              maxLength={1000}
-              value={sheet.description ?? ""}
-              onValue={(description) => setSheet({ ...sheet, description })}
-              onDone={() => openCategory(sheet.categories[0])}
-            />
-          </div>
-
-          {board(0)}
-          {hasRound2 || started > 0 ? (
-            <div id={ROUND_2_ID} className="row ed-round-2" style={phoneOrder(BOARD_COLUMNS - 0.4)}>
-              {hasRound2 ? (
-                <>
-                  {missing > 0 ? (
-                    <span>Round 2 needs {plural(missing, "more category", "more categories")}</span>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="btn btn--small btn--quiet"
-                    onClick={() => askToRemove("round 2")}
-                  >
-                    Remove round 2
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button type="button" className="btn" disabled={missing > 0} onClick={addRound}>
-                    <Icon name="plus" /> Add round 2
-                  </button>
-                  {missing > 0 ? (
-                    <span>{plural(missing, "more category", "more categories")} first</span>
-                  ) : null}
-                </>
-              )}
-            </div>
-          ) : null}
-          {hasRound2 ? board(1) : null}
+          <span className="sr-only ed-status" role="status">
+            {saving
+              ? "Saving…"
+              : isUploading
+                ? "Uploading picture…"
+                : dirty
+                  ? "Unsaved changes"
+                  : storedId !== null
+                    ? "Saved"
+                    : null}
+          </span>
         </div>
       </div>
 
-      <CluePanel
-        sheet={sheet}
-        open={open}
-        problem={problems.find(({ spot }) => spot.clueId === open.clue.id)?.message}
-        uploading={uploading.has(open.clue.id)}
-        locked={starting}
-        onText={({ alt, ...text }) =>
-          setSheet(
-            updateClue(sheet, open.clue.id, ({ picture }) =>
-              alt !== undefined && picture ? { picture: { ...picture, alt } } : text,
-            ),
-          )
-        }
-        onMoveClue={(to) => setSheet(swapClues(sheet, open.category.id, open.row, to))}
-        onNext={nextId ? showNextClue : null}
-        onEscape={() => openClue(open.clue.id, "cell")}
-        onPicture={(file) => void attachPicture(open.clue.id, file)}
-        onRemovePicture={() => removePicture(open.clue.id)}
-        onMoveCategory={(to) => setSheet(moveCategory(sheet, open.column, to))}
-        onRemoveCategory={() => askToRemove(open.category)}
-        pictureTarget={pictureTarget(open.clue.id)}
-      />
+      {conflictMessage || shownProblems.length > 0 ? (
+        <div id={TROUBLE_ID} className="ed-trouble" tabIndex={-1}>
+          {conflictMessage ? (
+            <div className="banner ed-conflict" role="alert">
+              <p>
+                <strong>{conflictMessage}</strong> Your edits are still here.
+              </p>
+              <button
+                type="button"
+                className="btn btn--small"
+                disabled={!isReady}
+                onClick={() => void saveAsNew()}
+              >
+                Save as a new pack
+              </button>
+              {draftConflict ? (
+                <button
+                  type="button"
+                  className="btn btn--small"
+                  disabled={saving}
+                  onClick={() => setDiscardingDraft(true)}
+                >
+                  Discard draft
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {shownProblems.length > 0 ? (
+            <section className="banner banner--bad ed-problems" role="alert">
+              <h2>{plural(shownProblems.length, "problem")} to fix</h2>
+              <ul>
+                {shownProblems.slice(0, 12).map(({ spot, message }, i) => (
+                  <li key={i}>
+                    <button type="button" onClick={() => show(spot)}>
+                      {describeSpot(spot, sheet)}
+                    </button>
+                    : {message}
+                  </li>
+                ))}
+                {shownProblems.length > 12 ? <li>…and {shownProblems.length - 12} more.</li> : null}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="ed-pack" inert={starting}>
+        <PackTabs
+          sheet={sheet}
+          gaps={gaps}
+          tab={tab}
+          onTab={showTab}
+          onRename={(round, title) => change(renameRound(sheet, round, title))}
+          onAddRound={addRound2}
+          onRemoveRound={removeRound}
+        >
+          <div className="ed-undo" role="status">
+            {removal ? (
+              <>
+                <span>
+                  <b>{removal.what}</b> removed
+                </span>
+                <button type="button" onClick={() => takeBack(removal)}>
+                  Undo
+                </button>
+              </>
+            ) : null}
+          </div>
+        </PackTabs>
+        <div key={tab} className="ed-view" {...boardProps(sheet, tab)}>
+          {tab === "final" ? (
+            <FinalBoard {...boardParts} />
+          ) : (
+            <RoundBoard {...boardParts} roundIndex={tab} onChange={change} onRemove={remove} />
+          )}
+        </div>
+      </div>
+
+      {found ? (
+        <ClueDialog
+          sheet={sheet}
+          found={found}
+          problem={mishap ?? problems.find(({ spot }) => spot.clueId === found.clue.id)?.message}
+          uploading={uploading.has(found.clue.id)}
+          onText={({ alt, ...text }) =>
+            change(
+              updateClue(sheet, found.clue.id, ({ picture }) =>
+                alt !== undefined && picture ? { picture: { ...picture, alt } } : text,
+              ),
+            )
+          }
+          onMove={(to) => {
+            if (found.row !== "final") change(moveClue(sheet, found, found.row, to));
+          }}
+          onNext={nextId ? () => openClue(nextId) : null}
+          onClose={closeClue}
+          onPicture={(file) => void attachPicture(found.clue.id, file)}
+          onRemovePicture={() => removePicture(found.clue.id)}
+          pictureTarget={pictureTarget(found.clue.id)}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={discardingDraft}
@@ -708,19 +715,6 @@ export function PackEditor({
           setSaved(atStart.saved);
           setDraftConflict(null);
           setDiscardingDraft(false);
-        }}
-      />
-      <ConfirmDialog
-        open={removing !== null}
-        title={`Remove ${goingName}?`}
-        description={
-          removing === "round 2" ? "Its categories and clues go too." : "Its clues go too."
-        }
-        confirmLabel={removing === "round 2" ? "Remove round 2" : "Remove category"}
-        cancelLabel="Keep it"
-        onCancel={() => setRemoving(null)}
-        onConfirm={() => {
-          if (removing) remove(removing);
         }}
       />
       <Dialog
@@ -797,48 +791,38 @@ export function PackEditor({
   );
 }
 
-/** What the server has, or null while that isn't certain. And what this tab kept that is different. */
-function compareWithDraft(sheet: QuestionPack, updatedAt: string | null, draftKey?: string) {
+/**
+ * What the server has, or null while that isn't certain. And what this tab kept that is different.
+ * Where a game would pay something else than the board shows, the board isn't what the server has.
+ */
+function compareWithDraft(sheet: Sheet, updatedAt: string | null, draftKey?: string) {
   const content = contentOf(sheet);
-  const draft = draftKey ? readStoredDraft(draftKey) : null;
   const isCertain = !draftKey || updatedAt === null || !isSaveMissing(draftKey, updatedAt);
+  const draft = draftKey ? readStoredDraft(draftKey) : null;
+  const edits = draft && openPack(draft.pack);
+  // One from an older editor can have a change that no row shows. That is for its author to decide.
+  const isDifferent = edits && (contentOf(edits) !== content || !paysAsShown(edits));
   return {
-    saved: isCertain ? content : null,
-    storedDraft: draft && contentOf(openPack(draft.pack)) !== content ? draft : null,
+    saved: isCertain && paysAsShown(sheet) ? content : null,
+    storedDraft: isDifferent ? draft : null,
   };
 }
 
 /** An unfinished pack opens where its author stopped. */
-function startingClue(sheet: QuestionPack): string {
+function startingTab(sheet: Sheet): Tab {
   const gap = gapsIn(sheet).find(({ categoryId }) => categoryId);
-  const category = sheet.categories.find(({ id }) => id === gap?.categoryId) ?? sheet.categories[0];
-  return gap?.clueId ?? category.clues[0].id;
+  return (gap && tabOf(gap, sheet)) ?? 0;
 }
 
-const isTouchScreen = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
-
-/** Wherever on the board somebody is, they see what is in the way. (jsdom can't scroll.) */
 function showTrouble() {
   const trouble = document.getElementById(TROUBLE_ID);
   trouble?.focus({ preventScroll: true });
-  trouble?.scrollIntoView?.({ block: "start" });
+  trouble?.scrollIntoView?.({ block: "nearest" }); // jsdom can't scroll.
 }
 
-/** The text field that has the cursor. */
-const currentField = () => document.activeElement?.closest("input, textarea") ?? null;
-
-/** Puts the cursor behind what is already written. */
-function focusEnd(id: string) {
-  const field = document.getElementById(id);
-  if (!(field instanceof HTMLTextAreaElement)) return;
-  field.focus();
-  field.setSelectionRange(field.value.length, field.value.length);
-}
-
-function locate(errors: readonly ValidationError[], sheet: QuestionPack): Problem[] {
-  const saved = packForSave(sheet);
+function locate(errors: readonly ValidationError[], sheet: Sheet): Problem[] {
   return errors.map(({ path, message }) => ({
-    spot: spotAt(path, saved, sheet),
+    spot: spotAt(path, sheet),
     message: friendlyMessage(message),
   }));
 }

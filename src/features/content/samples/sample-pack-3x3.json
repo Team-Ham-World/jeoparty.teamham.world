@@ -4,10 +4,7 @@
   "title": "Ham Snack",
   "description": "Three categories, nine clues, and a final-round challenge.",
   "custom": true,
-  "dimensions": {
-    "categories": 3,
-    "cluesPerCategory": 3
-  },
+  "dimensions": [{ "categories": 3, "cluesPerCategory": 3 }],
   "scoring": {
     "defaultRoundId": "round-1",
     "notes": "Ordinary clues use tiers 1\u20133. All five scoring tiers are defined. IDs do not determine points.",

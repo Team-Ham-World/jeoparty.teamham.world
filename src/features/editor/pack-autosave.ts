@@ -23,8 +23,8 @@ function isEditablePack(value: unknown): value is QuestionPack {
 }
 
 /**
- * The editor before this one let a row go without points, or with too many. Neither can be saved,
- * and in a small pack round 2's points are out of sight. So such a row gets a number that works.
+ * An older editor let a row go without points, or with too many. Neither can be saved, and in a
+ * small pack some of them are out of sight. So such a row gets a number that works.
  */
 function withPoints(pack: QuestionPack): QuestionPack {
   const rounds = pack.scoring.rounds.map((round) => {

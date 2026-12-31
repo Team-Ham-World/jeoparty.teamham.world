@@ -60,6 +60,19 @@ describe("display announcements", () => {
   });
 });
 
+describe("a display without its room", () => {
+  it("says to reload it when nobody gave a reason, as after an update of the app", () => {
+    render(
+      <DisplayScreen
+        connection={mockConnection(displayFixture("board"), { status: "closed" })}
+        joinUrl="https://quiz.example/r/BCDFG"
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Disconnected" })).toBeVisible();
+    expect(screen.getByRole("main")).toHaveTextContent(/Reload it, or ask the host for a new link/);
+  });
+});
+
 describe("display privacy", () => {
   it.each(ids)("%s: renders no answer or hidden prompt the display view doesn't contain", (id) => {
     const { container } = render(

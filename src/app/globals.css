@@ -36,6 +36,7 @@
   --paper: #f7f5ff; /* text, and the one main button */
   --press: #e4dff5; /* paper while hovered or pressed */
   --dim: #b9b3cc; /* quieter text */
+  --quiet: #a29bb5; /* the quietest: a label right beside what it names */
   --paper-dim: #5b556e; /* quieter text on paper */
   --alert: #ff9b87; /* errors and "are you sure"; always with words */
   --paper-alert: #b42318; /* errors on paper */

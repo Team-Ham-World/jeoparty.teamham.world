@@ -1,12 +1,12 @@
 import type { EngineApi, GameEvent } from "./contract";
 import { execute, rejection } from "./commands";
-import { defaultSettings, startingSettings } from "./rules";
+import { startingSettings } from "./rules";
 import { restore } from "./restore";
 import { displayView, hostView, playerView } from "./views";
 
 export const engine: EngineApi = {
   createGame: ({ roomCode, seed, now }) => ({
-    schema: "ham-quiz/game@1",
+    schema: "ham-quiz/game@2",
     revision: 0,
     roomCode,
     rng: seed >>> 0,
@@ -28,7 +28,6 @@ export const engine: EngineApi = {
     lastEvent: null,
     updatedAt: now,
   }),
-  defaultSettings,
   apply: (state, actor, command, now) => {
     if (!Number.isFinite(now)) return { ok: false, rejection: rejection("forbidden") };
     const draft = { ...structuredClone(state), revision: state.revision + 1 };

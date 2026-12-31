@@ -30,7 +30,7 @@ describe("loadSamplePack filesystem behavior", () => {
 
     expect(result).toEqual(parseQuestionPackJson(sampleJson));
     if (!result.ok) throw new Error(JSON.stringify(result.errors));
-    expect(result.data.dimensions).toEqual({ categories: 3, cluesPerCategory: 3 });
+    expect(result.data.dimensions).toEqual([{ categories: 3, cluesPerCategory: 3 }]);
     expect(result.data.categories.flatMap((category) => category.clues)).toHaveLength(9);
     expect(result.data.categories.map((category) => category.finalClue)).toHaveLength(3);
   });

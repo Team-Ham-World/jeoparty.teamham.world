@@ -58,13 +58,11 @@ export function HostLobby({
     withPatch,
   );
   const settings = withPatch(view.settings, changes.choice ?? {});
-  /** After any settings still on their way: they belong to the pack before, and may not fit this one. */
-  async function choosePack(packId: string) {
-    await changes.settled();
-    return actions.run({ type: "choosePack", packId }, { wait: true });
-  }
-  const pack = useLiveChoice<string>(revision, choosePack);
+  const pack = useLiveChoice<string>(revision, (packId) =>
+    actions.run({ type: "choosePack", packId }, { wait: true }),
+  );
   const isChanging = pack.isWaiting || changes.isWaiting;
+  const rounds = view.pack?.rounds ?? [];
   const hasSlowPing = view.players.some(
     (player) => player.connected && pingStatus(pings[player.id] ?? null).kind === "slow",
   );
@@ -145,7 +143,7 @@ export function HostLobby({
             onChoose={pack.choose}
           />
           <div className="host-setup">
-            <p>{describeSettings(settings, view.pack?.dimensions ?? null)}</p>
+            <p>{describeSettings(settings, rounds)}</p>
             <button
               type="button"
               className="btn btn--small"
@@ -166,9 +164,8 @@ export function HostLobby({
         >
           <LobbySettings
             settings={settings}
-            pack={view.pack?.dimensions ?? null}
-            // Another pack can bring other settings, so they wait for it.
-            disabled={!actions.can("updateSettings") || pack.isWaiting}
+            pack={rounds}
+            disabled={!actions.can("updateSettings")}
             onChange={changes.choose}
           />
         </section>
@@ -235,7 +232,7 @@ function PackPicker({
   const inUse = view.pack;
   // The pack in use shows as the room has it. The list may be older, or its author has gone on since.
   const listed = packs.map((pack) =>
-    pack.id === inUse?.id ? { ...pack, title: inUse.title, ...inUse.dimensions, toGo: 0 } : pack,
+    pack.id === inUse?.id ? { ...pack, title: inUse.title, rounds: inUse.rounds, toGo: 0 } : pack,
   );
   const isListed = listed.some((pack) => pack.id === inUse?.id);
   // The one the menu shows, which may still be on its way into the room. If it was saved with gaps

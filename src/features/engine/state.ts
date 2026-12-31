@@ -29,7 +29,7 @@ export interface FinalState {
 
 /** Internal, persisted data. Only role-specific views may leave the server. */
 export interface GameState {
-  readonly schema: "ham-quiz/game@1";
+  readonly schema: "ham-quiz/game@2";
   readonly revision: number;
   readonly roomCode: string;
   rng: number;

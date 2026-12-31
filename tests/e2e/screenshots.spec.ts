@@ -24,7 +24,9 @@ import {
   openDisplay,
   openSettings,
   pickClue,
+  savePack,
   setTimers,
+  shrinkBoard,
   signIn,
   writeClue,
   yourTurn,
@@ -257,6 +259,11 @@ test("pack screens", async ({ browser }) => {
   await signIn(P, author.name, "/packs");
   await P.getByRole("button", { name: "Copy to my packs" }).first().click();
   await P.waitForURL(/\/packs\/(?!new$)[^/]+$/);
+  await P.getByLabel("Description").fill("A little of everything, with a shorter second round.");
+  await P.getByRole("tab", { name: "Round 2" }).click();
+  await shrinkBoard(P, { categories: 4, rows: 4 });
+  await savePack(P);
+  await snap(P, "packs-editor-round-2");
   await P.goto("/packs");
   await expect(P.locator(".pack-card")).toHaveCount(3);
   await snap(P, "packs-list");
@@ -277,4 +284,6 @@ test("pack screens", async ({ browser }) => {
     answer: "What is 100?",
   });
   await snap(P, "packs-editor");
+  await P.getByRole("button", { name: /^Kitchen Science for 200/ }).click();
+  await snap(P, "packs-editor-clue");
 });

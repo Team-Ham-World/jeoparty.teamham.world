@@ -1,3 +1,4 @@
+import { clueCount } from "@/features/content";
 import type { PackSummary } from "@/features/network/protocol";
 import { plural } from "./format";
 
@@ -16,10 +17,10 @@ export function PackOptions({ packs }: { packs: readonly PackSummary[] }) {
     if (group.length === 0) return null;
     return (
       <optgroup key={source} label={label}>
-        {group.map(({ id, title, categories, cluesPerCategory, toGo }) => (
+        {group.map(({ id, title, rounds, toGo }) => (
           <option key={id} value={id} disabled={toGo > 0}>
             {title.trim() || "Untitled pack"} ·{" "}
-            {toGo > 0 ? `${toGo} to go` : plural(categories * cluesPerCategory, "clue")}
+            {toGo > 0 ? `${toGo} to go` : plural(clueCount(rounds), "clue")}
           </option>
         ))}
       </optgroup>

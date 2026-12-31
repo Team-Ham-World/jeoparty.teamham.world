@@ -33,10 +33,14 @@ export async function device(
   browser: Browser,
   name: string,
   viewport = PHONE,
+  /** For `touchscreen.tap`, and whatever the page does differently for fingers. */
+  { isTouch = false } = {},
 ): Promise<Person & { errors: string[] }> {
   const context = await browser.newContext({
     baseURL: baseURL(),
     viewport,
+    hasTouch: isTouch,
+    isMobile: isTouch,
     reducedMotion: "reduce",
   });
   const page = await context.newPage();
@@ -122,21 +126,47 @@ export async function setTimers(
   if (seconds.final) await host.getByLabel("Final answer").selectOption(String(seconds.final));
 }
 
-/** Pack editor: opens a clue on the board, by the start of its name, and writes it. */
+/** Pack editor: a new pack starts as a full board. This takes away what the test doesn't need. */
+export async function shrinkBoard(
+  author: Page,
+  { categories, rows }: { categories: number; rows: number },
+): Promise<void> {
+  for (const [fields, remove, wanted] of [
+    [author.getByLabel(/^Category \d+ title$/), /^Remove (?!round|the row)/, categories],
+    [author.getByLabel(/^Points in row/), /^Remove the row/, rows],
+  ] as const) {
+    for (let count = await fields.count(); count > wanted; count--) {
+      await fields.last().click(); // The buttons only show while the cursor is there.
+      await author.getByRole("button", { name: remove }).last().click();
+      await expect(fields).toHaveCount(count - 1);
+    }
+  }
+}
+
+/** The middle of something on the screen, whatever may be in front of it there. */
+export async function middleOf(target: Locator): Promise<[x: number, y: number]> {
+  const box = (await target.boundingBox())!;
+  return [box.x + box.width / 2, box.y + box.height / 2];
+}
+
+/** Pack editor: opens a clue by the start of its box's name, writes it, and goes back to the board. */
 export async function writeClue(
   author: Page,
-  cell: string,
+  box: string,
   { clue, answer }: { clue: string; answer: string },
 ): Promise<void> {
-  await author.getByRole("button", { name: new RegExp(`^${cell},`) }).click();
-  await author.getByLabel("Clue", { exact: true }).fill(clue);
-  await author.getByLabel("Answer", { exact: true }).fill(answer);
+  await author.getByRole("button", { name: new RegExp(`^${box},`) }).click();
+  const dialog = author.getByRole("dialog");
+  await dialog.getByLabel("Clue", { exact: true }).fill(clue);
+  await dialog.getByLabel("Answer", { exact: true }).fill(answer);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
 }
 
 /** Pack editor: saves, and waits until the server has it. A new pack gets its own address. */
 export async function savePack(author: Page): Promise<void> {
   await author.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(author.locator(".ed-bar__status")).toHaveText("Saved");
+  await expect(author.locator(".ed-status")).toHaveText("Saved");
   await author.waitForURL(/\/packs\/(?!new$)[^/]+$/);
 }
 

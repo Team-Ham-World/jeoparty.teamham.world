@@ -52,16 +52,23 @@ export interface ScoringConfig extends ContentMetadata {
   rounds: ScoringRound[];
 }
 
+/** Every category in a round has the same number of clues. */
+export interface RoundSize {
+  categories: number;
+  cluesPerCategory: number;
+}
+
 export interface QuestionPack extends ContentMetadata {
   schemaVersion: "3.0.0";
   id: string;
   title: string;
   description?: string;
   custom?: boolean;
-  dimensions: {
-    categories: number;
-    cluesPerCategory: number;
-  };
+  /**
+   * The size of each round. `categories` lists the first round's, then the second's.
+   * An older pack has one size for all its categories: read both with `roundSizes`.
+   */
+  dimensions: RoundSize[] | RoundSize;
   scoring: ScoringConfig;
   categories: Category[];
 }

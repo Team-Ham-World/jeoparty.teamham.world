@@ -6,6 +6,7 @@
  * display views the way the engine filters them: answers and wager prompts
  * are removed, not hidden. Fixtures must type-check against contract.ts.
  */
+import type { RoundSize } from "@/features/content";
 import type {
   AttemptView,
   BoardView,
@@ -290,10 +291,11 @@ type ViewRound = { index: number; total: number; title: string } | null;
 
 const REVISION = 60;
 const ROUND_1: ViewRound = { index: 0, total: 2, title: "Round 1" };
+const FULL_ROUND: RoundSize = { categories: 6, cluesPerCategory: 5 };
 const DEFAULT_PACK = {
   id: "pack-ham",
   title: "HAM Party Pack",
-  dimensions: { categories: 12, cluesPerCategory: 5 },
+  rounds: [FULL_ROUND, FULL_ROUND],
 };
 
 function common(spec: Spec) {
@@ -1018,8 +1020,7 @@ export const PACKS: PackSummary[] = [
     id: "pack-ham",
     title: "HAM Party Pack",
     description: "Twelve categories of internet lore, kitchen science and questionable trivia.",
-    categories: 12,
-    cluesPerCategory: 5,
+    rounds: [FULL_ROUND, FULL_ROUND],
     toGo: 0,
     source: "builtIn",
     updatedAt: null,
@@ -1028,8 +1029,7 @@ export const PACKS: PackSummary[] = [
     id: "pack-small",
     title: "Team Ham Small Trivia Pack",
     description: "Three categories with three clues each. Good for a quick test game.",
-    categories: 3,
-    cluesPerCategory: 3,
+    rounds: [{ categories: 3, cluesPerCategory: 3 }],
     toGo: 0,
     source: "builtIn",
     updatedAt: null,
@@ -1038,8 +1038,7 @@ export const PACKS: PackSummary[] = [
     id: "pack-mine-1",
     title: "Scarlet's Birthday Bash",
     description: null,
-    categories: 6,
-    cluesPerCategory: 5,
+    rounds: [FULL_ROUND],
     toGo: 0,
     source: "mine",
     updatedAt: "2026-11-02T18:20:00.000Z",
@@ -1048,8 +1047,7 @@ export const PACKS: PackSummary[] = [
     id: "pack-mine-2",
     title: "Kitchen Disasters",
     description: null,
-    categories: 4,
-    cluesPerCategory: 5,
+    rounds: [{ categories: 5, cluesPerCategory: 4 }, FULL_ROUND],
     toGo: 12,
     source: "mine",
     updatedAt: "2026-10-28T09:05:00.000Z",

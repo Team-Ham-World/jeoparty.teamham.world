@@ -38,8 +38,4 @@ export const press = (key: string, options = {}) =>
 export const click = (name: string | RegExp) => act(async () => fireEvent.click(button(name)));
 
 /** The editor's save-state live region (the toast region is a status too). */
-export function saveStatus() {
-  const region = screen.getAllByRole("status").find((el) => el.closest(".ed-bar"));
-  if (!region) throw new Error("No save status in the editor bar");
-  return region;
-}
+export const saveStatus = () => document.querySelector<HTMLElement>(".ed-status")!;

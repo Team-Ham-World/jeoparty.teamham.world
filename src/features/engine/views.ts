@@ -1,4 +1,4 @@
-import { pictureSrc } from "@/features/content";
+import { pictureSrc, roundSizes } from "@/features/content";
 import type { Command, FinalView, HostView, PlayerView, ViewCommon } from "./contract";
 import { MIN_WAGER, promptView } from "./contract";
 import type { GameState } from "./state";
@@ -55,9 +55,7 @@ function common(s: GameState, now: number, host: boolean): ViewCommon {
     players: s.players,
     waitingPlayers: s.waitingPlayers.map((p) => ({ id: p.id, name: p.name })),
     controllerId: s.controllerId,
-    round: board
-      ? { index: s.roundIndex, total: s.settings.rounds, title: board.roundTitle }
-      : null,
+    round: board ? { index: s.roundIndex, total: s.boards.length, title: board.roundTitle } : null,
     timer: s.timer
       ? {
           ...s.timer,
@@ -175,7 +173,9 @@ export function hostView(s: GameState, now: number): HostView {
   return structuredClone({
     ...common(s, now, true),
     audience: "host",
-    pack: s.pack ? { id: s.pack.id, title: s.pack.title, dimensions: s.pack.dimensions } : null,
+    pack: s.pack
+      ? { id: s.pack.id, title: s.pack.title, rounds: roundSizes(s.pack.dimensions) }
+      : null,
     board: currentBoard(s),
     settings: s.settings,
     allowedCommands: allowedCommands(s, now),

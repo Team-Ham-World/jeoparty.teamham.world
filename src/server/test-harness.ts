@@ -8,13 +8,13 @@ import type {
   GameSettings,
   ViewCommon,
 } from "@/features/engine/contract";
-import type { QuestionPack } from "@/features/content";
+import { roundSizes, type QuestionPack } from "@/features/content";
 import { createApp } from "./app";
 import { loadConfig } from "./config";
 
 /** The fake engine's own state. It crosses the EngineApi boundary as an opaque GameState. */
 interface FakeState {
-  schema: "ham-quiz/game@1";
+  schema: "ham-quiz/game@2";
   revision: number;
   roomCode: string;
   players: { id: string; name: string; score: number; connected: boolean }[];
@@ -68,7 +68,7 @@ export function fakeEngine() {
   const api: EngineApi = {
     createGame: ({ roomCode }) =>
       write({
-        schema: "ham-quiz/game@1",
+        schema: "ham-quiz/game@2",
         roomCode,
         revision: 0,
         players: [],
@@ -79,7 +79,6 @@ export function fakeEngine() {
         pack: null,
         deadline: null,
       }),
-    defaultSettings: () => settings,
     apply(raw, actor, cmd) {
       applied.push(cmd);
       const s = structuredClone(read(raw));
@@ -128,7 +127,7 @@ export function fakeEngine() {
       const { pack } = read(s);
       return {
         ...common(s, now),
-        pack: pack ? { id: pack.id, title: pack.title, dimensions: pack.dimensions } : null,
+        pack: pack ? { id: pack.id, title: pack.title, rounds: roundSizes(pack.dimensions) } : null,
         audience: "host",
         board: null,
         settings,
@@ -163,7 +162,7 @@ export function fakeEngine() {
       board: null,
     }),
     restore: (raw) =>
-      typeof raw === "object" && raw !== null && "schema" in raw && raw.schema === "ham-quiz/game@1"
+      typeof raw === "object" && raw !== null && "schema" in raw && raw.schema === "ham-quiz/game@2"
         ? (raw as unknown as GameState)
         : null,
   };

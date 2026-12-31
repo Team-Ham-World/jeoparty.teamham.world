@@ -1,10 +1,11 @@
 import type { KeyboardEvent, TextareaHTMLAttributes } from "react";
+import { isComposing } from "./fields";
 
 /**
- * A text field that is as tall as its text, so nothing typed in it is ever
- * hidden. The copy of the text beside it (`data-text`, see `.ed-grow` in
- * editor.css) sets the height. Enter runs `onDone`; Shift+Enter starts a new
- * line where that makes sense.
+ * A text field without a box of its own: what is typed looks the way it will stand there. It is as
+ * tall as its text, so nothing in it is ever hidden. The copy of the text beside it (`data-text`,
+ * see `.ed-grow` in editor.css) sets the height. Enter runs `onDone`; Shift+Enter starts a new line
+ * where that makes sense.
  */
 export function GrowingField({
   value,
@@ -22,7 +23,7 @@ export function GrowingField({
   oneLine?: boolean;
 } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange" | "onKeyDown">) {
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    if (event.key !== "Enter" || isComposing(event)) return;
     if (event.shiftKey && !oneLine) return;
     event.preventDefault();
     onDone();

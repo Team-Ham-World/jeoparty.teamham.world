@@ -50,7 +50,7 @@ An hourly sweep removes pictures older than 7 days after their last upload when 
 
 `GET` and `HEAD /api/pictures/:id` are public. The random URL reaches players and the TV only when the prompt is public; anyone who has already seen it can fetch it again. Responses use `Content-Type: image/jpeg`, `Content-Length`, `Cache-Control: private, max-age=31536000, immutable`, `Cross-Origin-Resource-Policy: same-origin`, and the normal security headers. Browser caches may retain a picture after cleanup. Shared caches must respect `private`; the extensionless route also falls outside Cloudflare's default static-file cache. No fetch-time room or stage check is performed.
 
-Content validation rejects titles/IDs/authors/tags over 120 characters, prompts/answers over 500, notes/descriptions over 1000, more than 12 categories, more than 5 clues per category, or more than 4 scoring rounds. Validation returns `400 invalidPack` with field errors. A pack can be saved with blanks; only creating a room or choosing it for one needs it finished. Both built-in packs meet these limits. Pack lists read stored summaries; existing summaries are backfilled once on startup. The server indexes player/waiting membership by public ID for name synchronization.
+Content validation rejects titles/IDs/authors/tags over 120 characters, prompts/answers over 500, notes/descriptions over 1000, more than two rounds, more than 6 categories in a round, more than 5 clues per category, or more than 4 scoring rounds. Validation returns `400 invalidPack` with field errors. A pack can be saved with blanks; only creating a room or choosing it for one needs it finished. Both built-in packs meet these limits. Pack lists read stored summaries; existing summaries are backfilled once on startup. The server indexes player/waiting membership by public ID for name synchronization.
 
 A host can keep three rooms open, including finished rooms until closed or expired. A fourth returns `409 conflict`; 500 total open rooms returns `429 rateLimited`. The home page lists the rooms a host has open (`GET /api/rooms`), and each has a Close room button that calls `POST /api/rooms/:code/leave` to release capacity. No new API error codes are introduced.
 
@@ -115,6 +115,12 @@ SELECT code FROM quarantined_rooms WHERE state_json LIKE '%"picture"%';
 Inspect any returned rows and rename unrelated extension fields before deploying. The new validator reserves `picture`; incompatible stored packs fail validation and incompatible room states go to quarantine. Saves without a picture field restore with `picture: null` in the active clue and final state.
 
 Since the change of 2026-12-28 a saved pack may have blanks, or a final clue in only some categories. Older images refuse to open such packs. Rolling back past that change leaves them closed until the newer image is back, unless the matching database backup is restored too.
+
+Since the change of 2026-12-31 a pack says how big each of its rounds is. Older packs keep working and get the new form the next time they are saved. Open rooms get it as soon as the newer image starts. Older images can't read it: they refuse to open such packs, list them without a size, and quarantine every room that was open. So rolling back past this change needs the matching database backup too, or it ends the open rooms and leaves those packs closed until the newer image is back.
+
+That change also has a new wire protocol, so every page that was open during the update has to be reloaded once. The host's page and the phones say so. A TV that was left on says it is disconnected and asks for a new link instead, but reloading it is enough.
+
+Before that update, whoever is writing a pack should save it. The new editor gives all clues in a row the same value. In a pack that has different ones there, from a file or from before 2026-12-29, a value that was changed but not saved can be missing after "Restore". The backup shows whether there are such packs: in them, a clue's `tier` isn't its place in the category.
 
 Migrations are numbered in `src/server/storage.ts` and applied transactionally. Append new migrations after release; do not edit an applied version. Roll back the image and database together if the old image cannot read the current schema.
 
